@@ -32,3 +32,12 @@ export const messages = pgTable(
   ],
 );
 export type MessageRow = typeof messages.$inferSelect;
+
+// A snapshot of incoming IDs avoids reopening on webhook retries or hiding late arrivals.
+export const settlements = pgTable("thread_settlements", {
+  thread: uuid().primaryKey(),
+  receivedDigest: text("received_digest").notNull(),
+  settledAt: timestamp("settled_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});

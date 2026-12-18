@@ -15,6 +15,7 @@
 }
 @theme inline {
   --color-background: var(--background);
+  --color-outgoing: var(--outgoing);
   --color-panel: var(--panel);
   --color-elevated: var(--elevated);
   --color-foreground: var(--foreground);
@@ -35,6 +36,7 @@
 :root,
 .dark {
   --background: #08090a;
+  --outgoing: #19352e;
   --panel: #101112;
   --elevated: #161718;
   --foreground: #f7f8f8;
@@ -53,6 +55,7 @@
 }
 .light {
   --background: #f5f6f7;
+  --outgoing: #d9f1e7;
   --panel: #fff;
   --elevated: #fafafb;
   --foreground: #161719;

@@ -20,3 +20,9 @@ The single App Router page selects the workspace gate or authenticated mailbox. 
 - Reuse the Base UI button and input wrappers in components/ui. Workspace owns identity, theme, icon actions, avatars and timestamps. MailList owns search and row presentation. ConversationBar, History, Composer and EmptyConversation own the reader. app/ui.tsx coordinates actions and drafts.
 - Dark is the first-run theme. The theme button persists the choice in this browser. Respect reduced motion, avoid moving rows on hover and retain visible focus indicators. Slash focuses search outside text fields. Escape clears search. Back restores focus to the originating row. Enter in a reply inserts a newline.
 - Test both themes with the sample inbox. Check narrow screens, long drafts, failed sends, keyboard-only navigation, and refresh while editing. Never send live mail for a visual check.
+
+## Conversation and triage
+
+- Use the shadcn Message, Bubble and MessageScroller primitives for plain-text mail. Align incoming mail left and outgoing mail right. Keep sender, time and delivery labels readable independently of color.
+- Keep the row selection and Settle action as sibling controls. Reveal the action on hover or keyboard focus and keep it available on touch devices. The reader toolbar offers the same action.
+- Count active threads in Inbox. Keep Settled collapsed by default in a separate scrollable region. Reveal matching settled results during search and preserve the query when collapsing them.

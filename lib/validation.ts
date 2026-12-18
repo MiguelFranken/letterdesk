@@ -34,3 +34,8 @@ export const emailEvent = z.object({
   data: z.object({ email_id: z.uuid() }),
 });
 export const passwordInput = z.string().min(1).max(512);
+export const settlementInput = z.object({
+  thread: z.uuid(),
+  settled: z.boolean(),
+  received: z.array(z.uuid()).min(1),
+});

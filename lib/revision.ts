@@ -1,10 +1,32 @@
 import { createHash } from "node:crypto";
 import type { MessageRow } from "@/db/schema";
 
-// Mail content is immutable. Delivery status is the only mutable field displayed.
-export function inboxRevision(rows: Pick<MessageRow, "id" | "status">[]) {
+export function receivedDigest(ids: string[]) {
+  return createHash("sha256")
+    .update([...ids].sort().join(","))
+    .digest("hex");
+}
+type RevisionRow = Pick<MessageRow, "id" | "status"> & {
+  settlement?: string | null;
+};
+export function inboxRevision(rows: RevisionRow[]) {
   const digest = createHash("sha256");
-  for (const key of rows.map((m) => m.id + ":" + m.status).sort())
+  for (const key of rows
+    .map((m) => [m.id, m.status, m.settlement ?? ""].join(":"))
+    .sort())
     digest.update(key + "\n");
   return digest.digest("hex");
+}
+export function settledThreads(rows: (RevisionRow & { thread: string })[]) {
+  const received = new Map<string, string[]>();
+  for (const row of rows) {
+    if (!row.settlement || row.status !== "received") continue;
+    const group = received.get(row.thread) ?? [];
+    group.push(row.id);
+    received.set(row.thread, group);
+  }
+  const snapshots = new Map(rows.map((row) => [row.thread, row.settlement]));
+  return Array.from(received)
+    .filter(([id, ids]) => receivedDigest(ids) === snapshots.get(id))
+    .map(([id]) => id);
 }

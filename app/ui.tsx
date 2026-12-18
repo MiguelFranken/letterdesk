@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { Badge } from "@/components/ui/badge";
-import { unlock, logout, reply, sync } from "./actions";
+import { setSettled, unlock, logout, reply, sync } from "./actions";
 import type { Message } from "@/lib/mail";
 
 const samples: Message[] = [
@@ -128,6 +128,7 @@ export function Gate() {
 export function Desk({
   messages,
   connected,
+  settledIds = [],
   revision,
   bridge = false,
   webhook,
@@ -136,6 +137,7 @@ export function Desk({
 }: {
   messages: Message[];
   connected: boolean;
+  settledIds?: string[];
   revision?: string;
   bridge?: boolean;
   webhook: boolean;
@@ -149,9 +151,13 @@ export function Desk({
     [busy, run] = useTransition();
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [local, setLocal] = useState<Message[]>([]);
+  const [demoSettled, setDemoSettled] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [searchExpanded, setSearchExpanded] = useState(true);
+  const settled = new Set(demo ? demoSettled : settledIds);
   const all = [...local, ...messages];
   const ids = Array.from(new Set(all.map((m) => m.thread)));
-  const threads = ids
+  const matched = ids
     .map((id) => all.filter((m) => m.thread === id))
     .filter((ms) =>
       ms.some((m) =>
@@ -161,6 +167,10 @@ export function Desk({
           .includes(query.toLowerCase()),
       ),
     );
+  const activeThreads = matched.filter((ms) => !settled.has(ms[0].thread));
+  const closed = matched.filter((ms) => settled.has(ms[0].thread));
+  const showClosed = query ? searchExpanded && closed.length > 0 : expanded;
+  const threads = showClosed ? [...activeThreads, ...closed] : activeThreads;
   const thread =
     threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
   const current = thread.find((m) => m.status === "received");
@@ -188,6 +198,40 @@ export function Desk({
   function refresh() {
     router.refresh();
     notify("");
+  }
+  function changeState(ms: Message[]) {
+    const id = ms[0].thread;
+    const closing = !settled.has(id);
+    run(async () => {
+      try {
+        if (demo)
+          setDemoSettled((prev) =>
+            closing ? [...prev, id] : prev.filter((x) => x !== id),
+          );
+        else if (
+          !(await setSettled({
+            thread: id,
+            settled: closing,
+            received: ms
+              .filter((m) => m.status === "received")
+              .map((m) => m.id),
+          }))
+        ) {
+          notify("New mail arrived. Review the conversation before settling.");
+          return;
+        }
+        notify("");
+        if (closing && current?.thread === id) {
+          const next = activeThreads.find((group) => group[0].thread !== id);
+          select(next?.[0].thread);
+          if (window.matchMedia("(max-width: 47.99rem)").matches)
+            select(undefined);
+        }
+        if (!closing && current?.thread === id) select(id);
+      } catch {
+        notify("Could not update the conversation. Try again.");
+      }
+    });
   }
   const position = threads.indexOf(thread);
   const returnTo = useRef<string | null>(null);
@@ -249,9 +293,22 @@ export function Desk({
         </header>
         <MailList
           query={query}
-          search={search}
-          count={ids.length}
-          threads={threads}
+          search={(value) => {
+            search(value);
+            setSearchExpanded(true);
+          }}
+          count={ids.filter((id) => !settled.has(id)).length}
+          threads={activeThreads}
+          closed={closed}
+          expanded={showClosed}
+          setExpanded={(value) => {
+            if (query) setSearchExpanded(value);
+            else setExpanded(value);
+            if (!value && current && settled.has(current.thread))
+              select(undefined);
+          }}
+          changeState={changeState}
+          busy={busy}
           active={current?.thread}
           select={open}
           status={status}
@@ -296,6 +353,9 @@ export function Desk({
         {current ? (
           <>
             <ConversationBar
+              settled={settled.has(current.thread)}
+              changeState={() => changeState(thread)}
+              busy={busy}
               position={position}
               total={threads.length}
               move={(step) => open(threads[position + step][0].thread)}
@@ -342,6 +402,7 @@ export function Desk({
           </>
         ) : (
           <EmptyConversation
+            allSettled={ids.length > 0 && !query && !activeThreads.length}
             query={query}
             bridge={bridge}
             connected={connected}

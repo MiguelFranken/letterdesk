@@ -1,8 +1,8 @@
-import { inboxRevision } from "@/lib/revision";
+import { inboxRevision, settledThreads } from "@/lib/revision";
 import { authenticated } from "@/lib/session";
 import { db } from "@/lib/db";
-import { messages } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { messages, settlements } from "@/db/schema";
 import { Desk, Gate } from "./ui";
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -15,15 +15,18 @@ export default async function Page() {
       sender: messages.sender,
       recipient: messages.recipient,
       body: messages.body,
+      settlement: settlements.receivedDigest,
       status: messages.status,
       created_at: messages.created_at,
     })
     .from(messages)
+    .leftJoin(settlements, eq(messages.thread, settlements.thread))
     .orderBy(desc(messages.created_at));
   return (
     <Desk
       revision={inboxRevision(rows)}
-      messages={rows.map((m) => ({
+      settledIds={settledThreads(rows)}
+      messages={rows.map(({ settlement: _, ...m }) => ({
         ...m,
         created_at: m.created_at.toISOString(),
       }))}

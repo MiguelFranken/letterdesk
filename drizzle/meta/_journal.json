@@ -8,6 +8,13 @@
       "when": 1797592706812,
       "tag": "0000_mailbox",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797595348357,
+      "tag": "0001_thread_settlements",
+      "breakpoints": true
     }
   ]
 }

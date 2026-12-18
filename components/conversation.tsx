@@ -1,4 +1,21 @@
 import {
+  Message as ChatMessage,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+} from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerViewport,
+  MessageScrollerContent,
+  MessageScrollerProvider,
+  MessageScrollerItem,
+  MessageScrollerButton,
+} from "@/components/ui/message-scroller";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { cn } from "@/lib/utils";
+import {
+  RotateCcw,
   ArrowLeft,
   ChevronDown,
   ChevronUp,
@@ -19,11 +36,17 @@ import { Avatar, Timestamp, Tool } from "./workspace";
 import type { Message } from "@/lib/mail";
 
 export function ConversationBar({
+  settled,
+  changeState,
+  busy,
   position,
   total,
   move,
   back,
 }: {
+  settled: boolean;
+  changeState: () => void;
+  busy: boolean;
   position: number;
   total: number;
   move: (step: number) => void;
@@ -42,7 +65,13 @@ export function ConversationBar({
         size={16}
         className="hidden text-muted-foreground md:block"
       />
-      <span className="font-medium text-body">Conversation</span>
+      <span className="hidden font-medium text-body lg:inline">
+        Conversation
+      </span>
+      <Button variant="ghost" onClick={changeState} disabled={busy}>
+        {settled ? <RotateCcw /> : <Check />}
+        {settled ? "Reopen" : "Settle"}
+      </Button>
       <span className="ml-auto mr-1 font-mono text-xs text-muted-foreground">
         {position + 1} / {total}
       </span>
@@ -94,44 +123,85 @@ export function History({
   thread: Message[];
 }) {
   return (
-    <div
-      key={current.thread}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-4 md:px-8 md:pt-8 lg:px-12"
-    >
-      <div className="mx-auto max-w-reading">
+    <>
+      <div className="shrink-0 px-5 pt-4 pb-2 sm:px-8 lg:px-12">
         <h2
           tabIndex={-1}
           id="subject"
-          className="mb-6 text-xl leading-tight font-heading tracking-tight wrap-anywhere md:text-2xl"
+          title={current.subject}
+          className="mx-auto line-clamp-2 max-w-reading text-lg leading-tight font-heading tracking-tight wrap-anywhere md:text-xl"
         >
           {current.subject || "(No subject)"}
         </h2>
-        <div className="divide-y divide-subtle">
-          {[...thread].reverse().map((m) => (
-            <article key={m.id} className="py-6 first:pt-0">
-              <header className="flex items-center gap-3">
-                <Avatar email={m.sender} own={m.status !== "received"} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-ui font-medium wrap-anywhere">
-                    {m.sender}
-                  </div>
-                  <div className="text-xs leading-5 wrap-anywhere text-muted-foreground">
-                    To {m.recipient}
-                  </div>
-                </div>
-                <Timestamp value={m.created_at} extended />
-              </header>
-              <div className="mt-4 flex flex-col items-start gap-3 sm:pl-10">
-                <p className="max-w-prose text-reading whitespace-pre-wrap text-body wrap-anywhere">
-                  {m.body}
-                </p>
-                <Delivery status={m.status} />
-              </div>
-            </article>
-          ))}
-        </div>
       </div>
-    </div>
+      <MessageScrollerProvider
+        key={current.thread}
+        defaultScrollPosition="end"
+        autoScroll
+      >
+        <MessageScroller className="flex-1">
+          <MessageScrollerViewport
+            aria-label="Message history"
+            role="region"
+            tabIndex={0}
+            className="focus-visible:-outline-offset-2"
+          >
+            <MessageScrollerContent className="px-3 py-5 sm:px-8 lg:px-12">
+              {[...thread].reverse().map((m) => {
+                const own = m.status !== "received";
+                const align = own ? "end" : "start";
+                return (
+                  <MessageScrollerItem key={m.id} messageId={m.id}>
+                    <article className="mx-auto max-w-reading">
+                      <ChatMessage align={align}>
+                        <div className="hidden sm:block">
+                          <Avatar email={m.sender} own={own} />
+                        </div>
+                        <MessageContent className="gap-1.5">
+                          <MessageHeader
+                            className={cn(
+                              "gap-1.5 text-body wrap-anywhere",
+                              own && "self-end text-right",
+                            )}
+                          >
+                            <span>
+                              {own ? "You · " : ""}
+                              {m.sender}
+                            </span>
+                            <span className="sr-only">To {m.recipient}</span>
+                          </MessageHeader>
+                          <Bubble
+                            align={align}
+                            variant={own ? "outgoing" : "muted"}
+                            className="max-w-[90%] sm:max-w-[80%]"
+                          >
+                            <BubbleContent
+                              className={cn(
+                                "border-border px-4 py-3 text-reading leading-relaxed whitespace-pre-wrap text-body wrap-anywhere",
+                                own ? "rounded-tr-sm" : "rounded-tl-sm",
+                              )}
+                            >
+                              {m.body}
+                            </BubbleContent>
+                          </Bubble>
+                          <MessageFooter
+                            className={cn("flex-wrap gap-2", own && "self-end")}
+                          >
+                            <Timestamp value={m.created_at} extended />
+                            <Delivery status={m.status} />
+                          </MessageFooter>
+                        </MessageContent>
+                      </ChatMessage>
+                    </article>
+                  </MessageScrollerItem>
+                );
+              })}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton className="motion-reduce:transition-none" />
+        </MessageScroller>
+      </MessageScrollerProvider>
+    </>
   );
 }
 
@@ -199,33 +269,45 @@ export function Composer({
 }
 
 export function EmptyConversation({
+  allSettled,
   query,
   bridge,
   connected,
 }: {
+  allSettled: boolean;
   query: string;
   bridge: boolean;
   connected: boolean;
 }) {
-  const Icon = query ? SearchX : connected || bridge ? Mail : LockKeyhole;
+  const Icon = allSettled
+    ? Check
+    : query
+      ? SearchX
+      : connected || bridge
+        ? Mail
+        : LockKeyhole;
   return (
     <div className="m-auto flex max-w-sm flex-col items-center gap-2 p-6 text-center">
       <Icon size={22} className="mb-2 text-muted-foreground" />
       <h2 className="text-base font-heading">
-        {query
-          ? "No matching conversations"
-          : connected || bridge
-            ? "Your inbox is clear"
-            : "Connect Resend"}
+        {allSettled
+          ? "All conversations settled"
+          : query
+            ? "No matching conversations"
+            : connected || bridge
+              ? "Your inbox is clear"
+              : "Connect Resend"}
       </h2>
       <p className="text-ui text-muted-foreground">
-        {query
-          ? "Try another sender, subject or phrase."
-          : bridge
-            ? "New messages appear here automatically after the bridge forwards them."
-            : connected
-              ? "Sync mail to check for new conversations."
-              : "Configure a receiving address and API key in your deployment to start syncing mail."}
+        {allSettled
+          ? "Open Settled to review or reopen a conversation."
+          : query
+            ? "Try another sender, subject or phrase."
+            : bridge
+              ? "New messages appear here automatically after the bridge forwards them."
+              : connected
+                ? "Sync mail to check for new conversations."
+                : "Configure a receiving address and API key in your deployment to start syncing mail."}
       </p>
     </div>
   );

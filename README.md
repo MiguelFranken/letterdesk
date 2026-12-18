@@ -2,6 +2,12 @@
 
 A small, self-hosted email inbox built with Next.js, shadcn/ui (Base UI), Neon Postgres, Resend and Vercel Workflows. Try **Explore a sample inbox** without credentials. Sample replies stay in browser memory.
 
+## Settling conversations
+
+Hover over a row or focus it with the keyboard to **Settle** it. On touch screens use the visible action. Expand **Settled** at the bottom of the inbox to review or reopen a thread. Search includes settled conversations. Settlement is shared across the workspace and has no effect on external mailboxes.
+
+Run `pnpm db:migrate` before deploying this version. The thread_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
+
 ## Run locally
 
 1. Install Node.js 24+ and pnpm 10. Run `pnpm install --frozen-lockfile`.

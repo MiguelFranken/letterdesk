@@ -1,7 +1,8 @@
 "use server";
-import { messages } from "@/db/schema";
+import { receivedDigest } from "@/lib/revision";
+import { messages, settlements } from "@/db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { passwordInput, replyInput } from "@/lib/validation";
+import { passwordInput, replyInput, settlementInput } from "@/lib/validation";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
@@ -93,4 +94,39 @@ export async function reply(thread: string, text: string, id: string) {
     }
   }
   revalidatePath("/");
+}
+
+export async function setSettled(input: unknown) {
+  if (!(await authenticated())) throw Error("Unavailable");
+  const { thread, settled, received } = settlementInput.parse(input);
+  const database = db();
+  const digest = receivedDigest(received);
+  if (settled) {
+    const rows = await database
+      .select({ id: messages.id })
+      .from(messages)
+      .where(and(eq(messages.thread, thread), eq(messages.status, "received")));
+    if (receivedDigest(rows.map((m) => m.id)) !== digest) {
+      revalidatePath("/");
+      return false;
+    }
+    await database
+      .insert(settlements)
+      .values({ thread, receivedDigest: digest })
+      .onConflictDoUpdate({
+        target: settlements.thread,
+        set: { receivedDigest: digest, settledAt: new Date() },
+      });
+  } else {
+    await database
+      .delete(settlements)
+      .where(
+        and(
+          eq(settlements.thread, thread),
+          eq(settlements.receivedDigest, digest),
+        ),
+      );
+  }
+  revalidatePath("/");
+  return true;
 }
