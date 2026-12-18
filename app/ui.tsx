@@ -1,4 +1,5 @@
 "use client";
+import { useInboxPolling } from "./use-inbox-polling";
 import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -130,6 +131,7 @@ function stamp(date: string) {
 export function Desk({
   messages,
   connected,
+  revision,
   bridge = false,
   webhook,
   demo = false,
@@ -137,6 +139,7 @@ export function Desk({
 }: {
   messages: Message[];
   connected: boolean;
+  revision?: string;
   bridge?: boolean;
   webhook: boolean;
   demo?: boolean;
@@ -171,20 +174,20 @@ export function Desk({
         m.status === "pending" &&
         Date.now() - Date.parse(m.created_at) < 120000,
     ) || note.startsWith("Importing");
+  const [slow, setSlow] = useState(false);
+  const updates = useInboxPolling(
+    !demo && (bridge || webhook || waiting) ? revision : undefined,
+    waiting && !slow,
+  );
   useEffect(() => {
-    if (!waiting || demo) return;
-    const interval = setInterval(() => {
-      if (!document.hidden) router.refresh();
-    }, 3500);
+    setSlow(false);
+    if (!waiting) return;
     const end = setTimeout(() => {
-      clearInterval(interval);
-      notify("Refresh to check for further updates.");
+      setSlow(true);
+      notify((prev) => (prev.startsWith("Importing") ? "" : prev));
     }, 30000);
-    return () => {
-      clearInterval(interval);
-      clearTimeout(end);
-    };
-  }, [waiting, demo, router]);
+    return () => clearTimeout(end);
+  }, [waiting]);
   function refresh() {
     router.refresh();
     notify("");
@@ -312,8 +315,8 @@ export function Desk({
             {note ||
               (demo
                 ? "Sample mail only. Replies stay in this tab."
-                : bridge
-                  ? "Refresh to see new mail."
+                : bridge || webhook || waiting
+                  ? updates
                   : connected
                     ? "Sync checks the latest 20 received emails."
                     : "Resend is not connected.")}
@@ -417,9 +420,10 @@ export function Desk({
                   }
                   value={draft}
                   maxLength={30000}
-                  onChange={(e) =>
-                    setDrafts({ ...drafts, [current.thread]: e.target.value })
-                  }
+                  onChange={(e) => {
+                    select(current.thread);
+                    setDrafts({ ...drafts, [current.thread]: e.target.value });
+                  }}
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
@@ -443,7 +447,7 @@ export function Desk({
               </h2>
               <p className="text-muted-foreground">
                 {bridge
-                  ? "New messages appear here after the bridge forwards them. Refresh to check for mail."
+                  ? "New messages appear here automatically after the bridge forwards them."
                   : connected
                     ? "Sync mail to check for new conversations."
                     : "Configure a receiving address and API key in your deployment to start syncing mail."}

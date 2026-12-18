@@ -1,3 +1,4 @@
+import { inboxRevision } from "@/lib/revision";
 import { authenticated } from "@/lib/session";
 import { db } from "@/lib/db";
 import { messages } from "@/db/schema";
@@ -21,6 +22,7 @@ export default async function Page() {
     .orderBy(desc(messages.created_at));
   return (
     <Desk
+      revision={inboxRevision(rows)}
       messages={rows.map((m) => ({
         ...m,
         created_at: m.created_at.toISOString(),
