@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { address } from "@/lib/mail";
-import { db } from "@/lib/db";
+import { inbound } from "@/lib/validation";
+import { saveIncoming } from "@/lib/inbound";
 
 export async function POST(request: Request) {
   const secret = process.env.LETTERDESK_BRIDGE_SECRET;
@@ -20,34 +21,19 @@ export async function POST(request: Request) {
     .digest();
   if (!timingSafeEqual(digest, Buffer.from(signature, "hex")))
     return status(401);
-  let m;
+  let body: unknown;
   try {
-    m = JSON.parse(raw);
-    if (
-      !m.id ||
-      ![m.id, m.text, m.subject, m.createdAt, m.sender, m.recipient].every(
-        (x) => typeof x === "string",
-      ) ||
-      ![m.parent, m.messageId].every(
-        (x) => x === null || typeof x === "string",
-      ) ||
-      !Number.isFinite(Date.parse(m.createdAt)) ||
-      address(m.sender) !== m.sender ||
-      address(m.recipient) !== m.recipient
-    )
-      return status(422);
-    if (
-      process.env.INBOX_ADDRESS &&
-      address(process.env.INBOX_ADDRESS) !== m.recipient
-    )
-      return status(403);
+    body = JSON.parse(raw);
   } catch {
     return status(422);
   }
-  await db()`insert into messages(thread,provider_id,internet_id,sender,recipient,subject,body,status,created_at)
- values(coalesce((select thread from messages where internet_id=${m.parent} and
- ((sender=${m.sender} and recipient=${m.recipient}) or (sender=${m.recipient} and recipient=${m.sender})) limit 1),gen_random_uuid()),
- ${m.id},${m.messageId},${m.sender},${m.recipient},${m.subject},${m.text},'received',${m.createdAt})
- on conflict(provider_id) do nothing`;
+  const parsed = inbound.safeParse(body);
+  if (!parsed.success) return status(422);
+  if (
+    process.env.INBOX_ADDRESS &&
+    address(process.env.INBOX_ADDRESS) !== parsed.data.recipient
+  )
+    return status(403);
+  await saveIncoming(parsed.data);
   return status(204);
 }

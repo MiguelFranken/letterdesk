@@ -1,3 +1,7 @@
+import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
+import { messages } from "@/db/schema";
+import { inbound } from "./validation";
+import { saveIncoming } from "./inbound";
 import { db, mail } from "./db";
 import { address, parentId, replyHeaders } from "./mail";
 
@@ -8,8 +12,14 @@ export async function receive(id: string) {
 
 async function importEmail(id: string) {
   "use step";
-  const sql = db();
-  if ((await sql`select id from messages where provider_id=${id}`).length)
+  if (
+    (
+      await db()
+        .select({ id: messages.id })
+        .from(messages)
+        .where(eq(messages.providerId, id))
+    ).length
+  )
     return;
   const { data: m, error } = await mail().emails.receiving.get(id);
   if (error) throw Error(error.name);
@@ -29,13 +39,19 @@ async function importEmail(id: string) {
       .replace(/\s+/g, " ")
       .trim() ||
     "(No text content)";
-  await sql`insert into messages(thread,provider_id,internet_id,sender,recipient,subject,body,status,created_at)
- values(coalesce((select thread from messages where internet_id=${parent} and
- ((sender=${sender} and recipient=${inbox}) or (sender=${inbox} and recipient=${sender})) limit 1),gen_random_uuid()),
- ${id},${m.message_id},${sender},${inbox},${m.subject},${body},'received',${m.created_at})
- on conflict do nothing`;
+  await saveIncoming(
+    inbound.parse({
+      id,
+      messageId: m.message_id,
+      sender,
+      recipient: inbox,
+      subject: m.subject,
+      text: body,
+      parent,
+      createdAt: new Date(m.created_at).toISOString(),
+    }),
+  );
 }
-
 export async function deliver(id: string) {
   "use workflow";
   try {
@@ -48,23 +64,52 @@ export async function deliver(id: string) {
 }
 async function fail(id: string) {
   "use step";
-  await db()`update messages set status='failed' where id=${id} and status='pending'`;
+  await db()
+    .update(messages)
+    .set({ status: "failed" })
+    .where(and(eq(messages.id, id), eq(messages.status, "pending")));
 }
 async function sendReply(id: string) {
   "use step";
-  const sql = db();
-  const [m] =
-    await sql`select m.*,p.internet_id as parent from messages m join lateral
- (select internet_id from messages where thread=m.thread and status='received' and created_at<=m.created_at order by created_at desc limit 1)p on true
- where m.id=${id} and m.status='pending' and m.created_at>now()-interval '23 hours'`;
+  const database = db();
+  const [m] = await database
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.id, id),
+        eq(messages.status, "pending"),
+        gt(messages.created_at, sql`now()-interval '23 hours'`),
+      ),
+    )
+    .limit(1);
   if (!m) {
     if (
-      (await sql`select id from messages where id=${id} and status='sent'`)
-        .length
+      (
+        await database
+          .select({ id: messages.id })
+          .from(messages)
+          .where(and(eq(messages.id, id), eq(messages.status, "sent")))
+      ).length
     )
       return;
     throw Error("Expired reply");
   }
+  const [parent] = await database
+    .select({ internetId: messages.internetId })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.thread, m.thread),
+        eq(messages.status, "received"),
+        eq(messages.sender, m.recipient),
+        eq(messages.recipient, m.sender),
+        lte(messages.created_at, m.created_at),
+      ),
+    )
+    .orderBy(desc(messages.created_at))
+    .limit(1);
+  if (!parent) throw Error("Missing parent");
   if (m.sender !== address(process.env.INBOX_ADDRESS!))
     throw Error("Mailbox changed");
   const { data, error } = await mail().emails.send(
@@ -73,18 +118,30 @@ async function sendReply(id: string) {
       to: m.recipient,
       text: m.body,
       subject: m.subject,
-      headers: replyHeaders(m.parent),
+      headers: replyHeaders(parent.internetId),
     },
     { idempotencyKey: id },
   );
   if (error) throw Error(error.name);
-  await sql`update messages set status='sent', provider_id=${data.id} where id=${id}`;
+  await database
+    .update(messages)
+    .set({ status: "sent", providerId: data.id })
+    .where(eq(messages.id, id));
 }
 async function updateHeaders(id: string) {
   "use step";
-  const sql = db();
-  const [m] = await sql`select provider_id from messages where id=${id}`;
-  const { data, error } = await mail().emails.get(m.provider_id);
+  // A bridge deployment uses a sending-only key without permission to read sent mail.
+  if (process.env.LETTERDESK_BRIDGE_SECRET) return;
+  const database = db();
+  const [m] = await database
+    .select({ providerId: messages.providerId })
+    .from(messages)
+    .where(eq(messages.id, id));
+  if (!m?.providerId) throw Error("Missing provider ID");
+  const { data, error } = await mail().emails.get(m.providerId);
   if (error || !data.message_id) throw Error("Message-ID unavailable");
-  await sql`update messages set internet_id=${data.message_id} where id=${id}`;
+  await database
+    .update(messages)
+    .set({ internetId: data.message_id })
+    .where(eq(messages.id, id));
 }

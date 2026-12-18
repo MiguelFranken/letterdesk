@@ -1,4 +1,7 @@
 "use server";
+import { messages } from "@/db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { passwordInput, replyInput } from "@/lib/validation";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
@@ -8,7 +11,8 @@ import { deliver, receive } from "@/lib/process";
 import { address, subjectLine } from "@/lib/mail";
 
 export async function unlock(form: FormData) {
-  if (!(await login(String(form.get("password"))))) return false;
+  const parsed = passwordInput.safeParse(form.get("password"));
+  if (!parsed.success || !(await login(parsed.data))) return false;
   revalidatePath("/");
   return true;
 }
@@ -26,6 +30,8 @@ async function mailbox() {
   return address(process.env.INBOX_ADDRESS);
 }
 export async function sync() {
+  if (process.env.LETTERDESK_BRIDGE_SECRET)
+    throw Error("Manual import disabled");
   const inbox = await mailbox();
   const { data, error } = await mail().emails.receiving.list({ limit: 20 });
   if (error) throw Error(error.name);
@@ -37,27 +43,53 @@ export async function sync() {
     )
     .map((m) => m.id)
     .reverse();
-  const existing =
-    await db()`select provider_id from messages where provider_id=any(${ids}::text[])`;
-  const fresh = ids.filter((id) => !existing.some((m) => m.provider_id === id));
+  if (!ids.length) return 0;
+  const existing = await db()
+    .select({ providerId: messages.providerId })
+    .from(messages)
+    .where(inArray(messages.providerId, ids));
+  const fresh = ids.filter((id) => !existing.some((m) => m.providerId === id));
   for (const id of fresh) await start(receive, [id]);
   return fresh.length;
 }
 export async function reply(thread: string, text: string, id: string) {
   const inbox = await mailbox();
-  if (!text.trim() || text.length > 30000) throw Error("Invalid reply");
-  const sql = db();
-  const [m] =
-    await sql`select * from messages where thread=${thread} and recipient=${inbox} and status='received' order by created_at desc limit 1`;
+  const input = replyInput.parse({ thread, text, id });
+  const database = db();
+  const [m] = await database
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.thread, input.thread),
+        eq(messages.recipient, inbox),
+        eq(messages.status, "received"),
+      ),
+    )
+    .orderBy(desc(messages.created_at))
+    .limit(1);
   if (!m) throw Error("Unknown thread");
-  const inserted =
-    await sql`insert into messages(id,thread,sender,recipient,subject,body,status)
- values(${id},${thread},${inbox},${m.sender},${subjectLine(m.subject)},${text.trim()},'pending') on conflict do nothing returning id`;
+  const inserted = await database
+    .insert(messages)
+    .values({
+      id: input.id,
+      thread: input.thread,
+      sender: inbox,
+      recipient: m.sender,
+      subject: subjectLine(m.subject),
+      body: input.text,
+      status: "pending",
+    })
+    .onConflictDoNothing()
+    .returning({ id: messages.id });
   if (inserted.length) {
     try {
-      await start(deliver, [id]);
+      await start(deliver, [input.id]);
     } catch {
-      await sql`update messages set status='failed' where id=${id} and status='pending'`;
+      await database
+        .update(messages)
+        .set({ status: "failed" })
+        .where(and(eq(messages.id, input.id), eq(messages.status, "pending")));
     }
   }
   revalidatePath("/");

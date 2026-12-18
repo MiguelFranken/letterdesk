@@ -1,3 +1,4 @@
+import { emailEvent } from "@/lib/validation";
 import { start } from "workflow/api";
 import { receive } from "@/lib/process";
 import { mail } from "@/lib/db";
@@ -23,7 +24,10 @@ export async function POST(req: Request) {
   } catch {
     return new Response(null, { status: 401 });
   }
-  if (event.type === "email.received")
-    await start(receive, [event.data.email_id]);
+  if (event.type === "email.received") {
+    const parsed = emailEvent.safeParse(event);
+    if (!parsed.success) return new Response(null, { status: 422 });
+    await start(receive, [parsed.data.data.email_id]);
+  }
   return new Response(null, { status: 204 });
 }

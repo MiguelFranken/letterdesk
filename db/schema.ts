@@ -1,0 +1,34 @@
+import { sql } from "drizzle-orm";
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  index,
+  check,
+} from "drizzle-orm/pg-core";
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    thread: uuid().notNull(),
+    providerId: text("provider_id").unique("messages_provider_id_key"),
+    internetId: text("internet_id"),
+    sender: text().notNull(),
+    recipient: text().notNull(),
+    subject: text().notNull(),
+    body: text().notNull(),
+    status: text({ enum: ["received", "pending", "sent", "failed"] }).notNull(),
+    created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check(
+      "messages_status_check",
+      sql`${t.status} in ('received','pending','sent','failed')`,
+    ),
+    index("thread_time").on(t.thread, t.created_at),
+    index("internet_id").on(t.internetId),
+  ],
+);
+export type MessageRow = typeof messages.$inferSelect;

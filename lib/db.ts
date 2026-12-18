@@ -1,8 +1,11 @@
-import { neon } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/neon-http";
 import { Resend } from "resend";
+import { z } from "zod";
 export function db() {
-  return neon(process.env.DATABASE_URL!);
+  return drizzle(
+    z.url({ protocol: /^postgres(ql)?$/ }).parse(process.env.DATABASE_URL),
+  );
 }
 export function mail() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return new Resend(z.string().min(1).parse(process.env.RESEND_API_KEY));
 }

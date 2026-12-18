@@ -1,3 +1,4 @@
+import type { MessageRow } from "@/db/schema";
 export function address(value: string) {
   const mail = (value.match(/<([^<>]+)>\s*$/)?.[1] ?? value)
     .trim()
@@ -22,13 +23,7 @@ export function subjectLine(subject: string) {
   const safe = subject.replace(/[\r\n]/g, " ");
   return /^re:/i.test(safe) ? safe : "Re: " + safe;
 }
-export type Message = {
-  id: string;
-  thread: string;
-  subject: string;
-  sender: string;
-  recipient: string;
-  body: string;
-  status: "received" | "sent" | "pending" | "failed";
-  created_at: string;
-};
+export type Message = Omit<
+  MessageRow,
+  "providerId" | "internetId" | "created_at"
+> & { created_at: string };

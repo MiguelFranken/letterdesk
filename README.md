@@ -6,9 +6,15 @@ A small, self-hosted email inbox built with Next.js, shadcn/ui (Base UI), Neon P
 
 1. Install Node.js 24+ and pnpm 10. Run `pnpm install --frozen-lockfile`.
 2. Copy `.env.example` to `.env.local`. Generate a unique workspace password with `openssl rand -hex 32`. Set INBOX_PASSWORD and DATABASE_URL. Use an isolated development database.
-3. Apply [schema.sql](schema.sql) in the Neon SQL editor. Enable scale to zero. There are no scheduled sync jobs.
+3. Export a direct development DATABASE_URL in your shell and run `pnpm db:migrate`. Enable scale to zero. There are no scheduled sync jobs.
 4. Run `pnpm dev`. For Vercel, import the repo with the Next.js preset, set production variables and deploy. Keep secrets out of untrusted previews.
 5. Run `pnpm test`, `pnpm typecheck` and `pnpm build` before contributing. Optional project skills can be restored with `npx skills@latest install` if supported by your CLI. See [skills-lock.json](skills-lock.json) for sources. The installed Workflow package includes documentation in `node_modules/workflow/docs`.
+
+## Database changes
+
+Edit [the typed Drizzle schema](db/schema.ts), then run `pnpm db:generate --name describe_change`. Review the SQL and commit it together with the generated snapshot and journal. Never edit an applied migration. The initial migration uses IF NOT EXISTS to adopt the matching pre-Drizzle messages table. Verify legacy schemas before adoption.
+
+CI checks for missing migrations and runs migrations twice on temporary Postgres. For releases, apply reviewed, backward-compatible migrations with `pnpm db:migrate` using a direct DATABASE_URL before deploying dependent code. Only the migration process needs that direct connection for its session lock. The app can use pooled Neon HTTP. Builds and previews do not migrate production. Apply destructive changes in a later release once older code no longer needs those columns.
 
 ## Connect one mailbox
 
@@ -28,6 +34,6 @@ MIT licensed.
 
 ## Optional signed bridge
 
-Existing mail processors can POST new messages to `/api/webhooks/bridge` instead of registering another provider webhook. Set a unique random LETTERDESK_BRIDGE_SECRET of at least 32 characters on both services. Do not reuse the provider signing secret. The bridge works without a Resend API key. Configure INBOX_ADDRESS to constrain the receiving mailbox. Only configure a sending key when ready for manual replies.
+Existing mail processors can POST new messages to `/api/webhooks/bridge` instead of registering another provider webhook. Set a unique random LETTERDESK_BRIDGE_SECRET of at least 32 characters on both services. Do not reuse the provider signing secret. The bridge works without a Resend API key. Configure INBOX_ADDRESS to constrain the receiving mailbox. For manual replies, configure INBOX_ADDRESS and a domain-restricted sending-only RESEND_API_KEY. Bridge mode disables manual import and skips reading sent mail. Outbound replies include the incoming Message-ID, but follow-up messages referencing only a sent Message-ID may start a new thread.
 
 Send JSON containing string fields id (provider email ID), recipient, sender (both lowercase addresses), subject, text, createdAt (ISO timestamp) and nullable messageId and parent (RFC Message-ID and In-Reply-To). Pass the current Unix time in milliseconds as X-Bridge-Time and the lowercase hex HMAC-SHA256 of `timestamp + "." + rawBody` as X-Bridge-Signature. The receiver accepts five minutes of skew and returns 204 after inserting or deduplicating. Retry using the same provider ID and a fresh signature. No attachments or automatic replies.
