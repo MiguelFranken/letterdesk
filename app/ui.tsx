@@ -1,22 +1,21 @@
 "use client";
 import { useInboxPolling } from "./use-inbox-polling";
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowRight, LogOut, RefreshCw, LockKeyhole } from "lucide-react";
+import { Brand, ThemeToggle, Tool } from "@/components/workspace";
+import { MailList } from "@/components/mail-list";
 import {
-  Mail,
-  ArrowLeft,
-  ArrowRight,
-  Inbox,
-  LogOut,
-  RefreshCw,
-  Send,
-  LockKeyhole,
-  Search,
-  Reply,
-} from "lucide-react";
+  Composer,
+  History,
+  ConversationBar,
+  EmptyConversation,
+} from "@/components/conversation";
+import { cn } from "@/lib/utils";
+import { Field } from "@base-ui/react/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+
 import { Badge } from "@/components/ui/badge";
 import { unlock, logout, reply, sync } from "./actions";
 import type { Message } from "@/lib/mail";
@@ -48,16 +47,6 @@ const samples: Message[] = [
   created_at: "2026-04-0" + (9 - i) + "T10:00:00Z",
 }));
 
-function Brand() {
-  return (
-    <div className="flex items-center gap-2 font-semibold tracking-tight">
-      <span className="grid size-8 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <Mail size={18} />
-      </span>
-      Letterdesk
-    </div>
-  );
-}
 export function Gate() {
   const [error, setError] = useState(false),
     [demo, setDemo] = useState(false);
@@ -73,19 +62,25 @@ export function Gate() {
       />
     );
   return (
-    <main className="grid min-h-dvh place-items-center bg-muted p-5">
-      <section className="flex w-full max-w-sm flex-col gap-7 rounded-3xl border bg-background p-8 shadow-sm">
+    <main className="flex min-h-dvh flex-col">
+      <header className="flex items-center justify-between p-4 sm:px-6">
         <Brand />
+        <ThemeToggle />
+      </header>
+      <section className="m-auto flex w-full max-w-sm flex-col gap-6 px-6 pt-6 pb-20">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <div className="mb-5 grid size-10 place-items-center rounded-xl border border-input bg-elevated text-body">
+            <LockKeyhole size={19} aria-hidden />
+          </div>
+          <h1 className="text-2xl font-heading tracking-tight">
             Open your inbox
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Sign in with your workspace password.
           </p>
         </div>
         <form
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
@@ -94,39 +89,41 @@ export function Gate() {
             });
           }}
         >
-          <label className="flex flex-col gap-2 text-sm font-medium">
-            Password
+          <Field.Root invalid={error} className="flex flex-col gap-2">
+            <Field.Label className="text-ui font-medium text-body">
+              Password
+            </Field.Label>
             <Input
               name="password"
               type="password"
               required
               autoComplete="current-password"
+              aria-invalid={error}
+              aria-describedby={error ? "login-error" : undefined}
             />
-          </label>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              Check your password and try again.
-            </p>
-          )}
-          <Button size="lg" disabled={busy} type="submit">
+            {error && (
+              <p
+                id="login-error"
+                role="alert"
+                className="text-ui text-destructive"
+              >
+                Check your password and try again.
+              </p>
+            )}
+          </Field.Root>
+          <Button type="submit" size="lg" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
             <ArrowRight />
           </Button>
         </form>
-        <Button variant="outline" onClick={() => setDemo(true)}>
-          Explore a sample inbox
-        </Button>
+        <div className="grid border-t pt-5">
+          <Button variant="outline" size="lg" onClick={() => setDemo(true)}>
+            Explore a sample inbox
+          </Button>
+        </div>
       </section>
     </main>
   );
-}
-
-function stamp(date: string) {
-  return new Date(date).toLocaleDateString("en-GB", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
 }
 export function Desk({
   messages,
@@ -192,46 +189,75 @@ export function Desk({
     router.refresh();
     notify("");
   }
+  const position = threads.indexOf(thread);
+  const returnTo = useRef<string | null>(null);
+  function open(id: string) {
+    select(id);
+    requestAnimationFrame(() => {
+      if (window.matchMedia("(max-width: 47.99rem)").matches)
+        document.getElementById("subject")?.focus({ preventScroll: true });
+    });
+  }
+  function back() {
+    returnTo.current = current?.thread ?? "";
+    select(undefined);
+  }
+  useEffect(() => {
+    if (selected || returnTo.current === null) return;
+    const row = document.getElementById("thread-" + returnTo.current);
+    returnTo.current = null;
+    (row ?? document.getElementById("mail-search"))?.focus();
+  }, [selected]);
+  const status =
+    note ||
+    (demo
+      ? "Sample mail only. Replies stay in this tab."
+      : bridge || webhook || waiting
+        ? updates
+        : connected
+          ? "Sync checks the latest 20 received emails."
+          : "Resend is not connected.");
   return (
-    <main className="flex h-dvh flex-col text-sm">
-      <header className="flex items-center justify-between border-b px-4 py-3 md:px-6">
-        <Brand />
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary">
-            {demo
-              ? "Demo"
-              : bridge
-                ? "Bridge configured"
-                : connected
-                  ? webhook
-                    ? "Webhook enabled"
-                    : "Manual sync"
-                  : "Disconnected"}
-          </Badge>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Exit inbox"
-            onClick={() => (demo ? exit?.() : run(() => logout()))}
-          >
-            <LogOut />
-          </Button>
-        </div>
-      </header>
-      <div className="flex min-h-0 flex-1">
-        <aside
-          className={
-            (selected ? "hidden md:flex" : "flex") +
-            " w-full flex-col gap-4 overflow-auto border-r bg-muted/50 p-4 md:w-80 lg:w-96"
-          }
-        >
-          <div className="flex items-center justify-between">
-            <h1 className="flex items-center gap-2 text-lg font-semibold">
-              <Inbox size={18} /> Inbox{" "}
-              <Badge variant="outline">{ids.length}</Badge>
-            </h1>
-            {!demo && (
-              <div className="flex gap-1">
+    <main className="flex h-dvh overflow-hidden md:gap-1 md:py-2 md:pr-2">
+      <aside
+        className={cn(
+          "w-full shrink-0 flex-col md:flex md:w-mailbox",
+          selected && current ? "hidden" : "flex",
+        )}
+      >
+        <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 px-3 md:pl-4">
+          <Brand />
+          <div className="flex min-w-0 items-center gap-0.5">
+            <Badge className="mr-1 text-center">
+              {demo
+                ? "Demo"
+                : bridge
+                  ? "Bridge configured"
+                  : connected
+                    ? webhook
+                      ? "Webhook enabled"
+                      : "Manual sync"
+                    : "Disconnected"}
+            </Badge>
+            <ThemeToggle />
+            <Tool
+              label="Exit inbox"
+              icon={LogOut}
+              onClick={() => (demo ? exit?.() : run(() => logout()))}
+            />
+          </div>
+        </header>
+        <MailList
+          query={query}
+          search={search}
+          count={ids.length}
+          threads={threads}
+          active={current?.thread}
+          select={open}
+          status={status}
+          actions={
+            !demo && (
+              <>
                 {connected && !bridge && (
                   <Button
                     disabled={busy}
@@ -253,209 +279,75 @@ export function Desk({
                     Sync mail
                   </Button>
                 )}
-                <Button
-                  aria-label="Refresh"
-                  variant="ghost"
-                  size="icon"
-                  onClick={refresh}
-                >
-                  <RefreshCw />
-                </Button>
-              </div>
-            )}
-          </div>
-          <label className="relative">
-            <Search
-              className="absolute left-3 top-2.5 text-muted-foreground"
-              size={15}
-            />
-            <Input
-              aria-label="Search mail"
-              className="bg-background pl-9"
-              placeholder="Search mail"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          <div className="flex flex-col gap-1">
-            {threads.map((ms) => {
-              const latest = ms[0],
-                person = ms.find((m) => m.status === "received");
-              return (
-                <button
-                  key={latest.id}
-                  aria-pressed={latest.thread === current?.thread}
-                  className="flex flex-col gap-1 rounded-xl border border-transparent p-3 text-left transition-colors hover:bg-muted aria-pressed:border-border aria-pressed:bg-background aria-pressed:shadow-xs"
-                  onClick={() => select(latest.thread)}
-                >
-                  <div className="flex w-full items-center gap-2">
-                    <strong className="truncate font-medium">
-                      {person?.sender}
-                    </strong>
-                    <time className="ml-auto shrink-0 text-xs text-muted-foreground">
-                      {stamp(latest.created_at)}
-                    </time>
-                  </div>
-                  <span className="w-full truncate font-semibold">
-                    {latest.subject || "(No subject)"}
-                  </span>
-                  <span className="line-clamp-2 text-muted-foreground">
-                    {latest.body}
-                  </span>
-                </button>
-              );
-            })}
-            {!threads.length && (
-              <p className="p-3 text-muted-foreground">
-                {query ? "No matches" : "No conversations yet"}
-              </p>
-            )}
-          </div>
-          <p className="mt-auto text-xs text-muted-foreground" role="status">
-            {note ||
-              (demo
-                ? "Sample mail only. Replies stay in this tab."
-                : bridge || webhook || waiting
-                  ? updates
-                  : connected
-                    ? "Sync checks the latest 20 received emails."
-                    : "Resend is not connected.")}
-          </p>
-        </aside>
-        <section
-          className={
-            (selected ? "flex" : "hidden md:flex") + " min-w-0 flex-1 flex-col"
+
+                <Tool label="Refresh" icon={RefreshCw} onClick={refresh} />
+              </>
+            )
           }
-        >
-          {current ? (
-            <>
-              <div className="flex items-center gap-2 border-b p-5">
-                <Button
-                  aria-label="Back"
-                  variant="ghost"
-                  size="icon"
-                  className="md:hidden"
-                  onClick={() => select(undefined)}
-                >
-                  <ArrowLeft />
-                </Button>
-                <h2 className="truncate text-lg font-semibold tracking-tight">
-                  {current.subject || "(No subject)"}
-                </h2>
-              </div>
-              <div className="flex-1 overflow-auto p-5 md:p-8">
-                {[...thread].reverse().map((m) => (
-                  <article
-                    key={m.id}
-                    className="mx-auto mb-6 max-w-3xl border-b pb-6"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent font-semibold uppercase">
-                        {m.sender[0]}
-                      </span>
-                      <span className="truncate font-medium">{m.sender}</span>
-                      <time className="ml-auto shrink-0 text-xs text-muted-foreground">
-                        {stamp(m.created_at)}
-                      </time>
-                    </div>
-                    <p className="mt-5 leading-6 whitespace-pre-wrap wrap-anywhere">
-                      {m.body}
-                    </p>
-                    {m.status !== "received" && (
-                      <Badge
-                        variant={
-                          m.status === "failed" ? "destructive" : "secondary"
-                        }
-                        className="mt-3"
-                      >
-                        {m.status === "failed"
-                          ? "Delivery unconfirmed · check Resend before resending"
-                          : m.status}
-                      </Badge>
-                    )}
-                  </article>
-                ))}
-              </div>
-              <form
-                className="m-4 flex flex-col gap-3 rounded-2xl border p-4 shadow-sm md:m-7"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!draft.trim() || busy) return;
-                  const id = crypto.randomUUID();
-                  run(async () => {
-                    try {
-                      if (demo)
-                        setLocal((prev) => [
-                          {
-                            ...current,
-                            id,
-                            sender: current.recipient,
-                            recipient: current.sender,
-                            created_at: new Date().toISOString(),
-                            body: draft,
-                            status: "sent",
-                          },
-                          ...prev,
-                        ]);
-                      else await reply(current.thread, draft, id);
-                      setDrafts((prev) => ({ ...prev, [current.thread]: "" }));
-                      notify("");
-                    } catch {
-                      notify("Check delivery before trying again.");
-                    }
-                  });
-                }}
-              >
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Reply size={14} />
-                  <span className="truncate">{current.sender}</span>
-                </span>
-                <Textarea
-                  aria-label="Reply"
-                  disabled={busy}
-                  placeholder={
-                    !connected && !demo
-                      ? "Read only · sending is not configured"
-                      : "Write a reply…"
+        />
+      </aside>
+      <section
+        aria-label="Conversation"
+        className={cn(
+          "min-w-0 flex-1 flex-col overflow-hidden bg-panel md:flex md:rounded-xl md:border",
+          selected && current ? "flex" : "hidden",
+        )}
+      >
+        {current ? (
+          <>
+            <ConversationBar
+              position={position}
+              total={threads.length}
+              move={(step) => open(threads[position + step][0].thread)}
+              back={back}
+            />
+            <History thread={thread} current={current} />
+            <Composer
+              recipient={current.sender}
+              draft={draft}
+              enabled={demo || connected}
+              demo={demo}
+              note={note}
+              busy={busy}
+              onDraft={(value) => {
+                select(current.thread);
+                setDrafts({ ...drafts, [current.thread]: value });
+              }}
+              send={() => {
+                const id = crypto.randomUUID();
+                run(async () => {
+                  try {
+                    if (demo)
+                      setLocal((prev) => [
+                        {
+                          ...current,
+                          id,
+                          sender: current.recipient,
+                          recipient: current.sender,
+                          created_at: new Date().toISOString(),
+                          body: draft,
+                          status: "sent",
+                        },
+                        ...prev,
+                      ]);
+                    else await reply(current.thread, draft, id);
+                    setDrafts((prev) => ({ ...prev, [current.thread]: "" }));
+                    notify("");
+                  } catch {
+                    notify("Check delivery before trying again.");
                   }
-                  value={draft}
-                  maxLength={30000}
-                  onChange={(e) => {
-                    select(current.thread);
-                    setDrafts({ ...drafts, [current.thread]: e.target.value });
-                  }}
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    {demo ? "Demo only · nothing will be sent" : note}
-                  </span>
-                  <Button
-                    type="submit"
-                    disabled={busy || !draft.trim() || (!connected && !demo)}
-                  >
-                    <Send />
-                    {demo ? "Simulate reply" : "Send reply"}
-                  </Button>
-                </div>
-              </form>
-            </>
-          ) : (
-            <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
-              <LockKeyhole className="text-muted-foreground" />
-              <h2 className="text-xl font-semibold">
-                {connected || bridge ? "Your inbox is clear" : "Connect Resend"}
-              </h2>
-              <p className="text-muted-foreground">
-                {bridge
-                  ? "New messages appear here automatically after the bridge forwards them."
-                  : connected
-                    ? "Sync mail to check for new conversations."
-                    : "Configure a receiving address and API key in your deployment to start syncing mail."}
-              </p>
-            </div>
-          )}
-        </section>
-      </div>
+                });
+              }}
+            />
+          </>
+        ) : (
+          <EmptyConversation
+            query={query}
+            bridge={bridge}
+            connected={connected}
+          />
+        )}
+      </section>
     </main>
   );
 }

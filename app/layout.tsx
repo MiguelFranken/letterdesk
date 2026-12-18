@@ -1,4 +1,6 @@
-import "@fontsource-variable/geist";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import { ThemeProvider } from "next-themes";
 import "./globals.css";
 export const metadata = {
   title: "Letterdesk · Inbox",
@@ -6,9 +8,16 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body style={{ fontFamily: "Geist Variable, sans-serif" }}>
-        {children}
+    <html lang="en" suppressHydrationWarning>
+      <body className="bg-background font-sans text-sm text-foreground antialiased">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem={false}
+          storageKey="letterdesk-theme"
+        >
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );
