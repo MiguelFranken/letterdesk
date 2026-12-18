@@ -25,3 +25,9 @@ The handler acknowledges after Workflow accepts the event. Steps retrieve mail, 
 Experimental single workspace, single shared password, 12-hour sessions. Use a strong random password and restrict access. No per-agent permissions, attachment downloads, bulk historical sync or Instagram yet. The inbox loads the full mailbox and is intended for small volumes. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
 
 MIT licensed.
+
+## Optional signed bridge
+
+Existing mail processors can POST new messages to `/api/webhooks/bridge` instead of registering another provider webhook. Set a unique random LETTERDESK_BRIDGE_SECRET of at least 32 characters on both services. Do not reuse the provider signing secret. The bridge works without a Resend API key. Configure INBOX_ADDRESS to constrain the receiving mailbox. Only configure a sending key when ready for manual replies.
+
+Send JSON containing string fields id (provider email ID), recipient, sender (both lowercase addresses), subject, text, createdAt (ISO timestamp) and nullable messageId and parent (RFC Message-ID and In-Reply-To). Pass the current Unix time in milliseconds as X-Bridge-Time and the lowercase hex HMAC-SHA256 of `timestamp + "." + rawBody` as X-Bridge-Signature. The receiver accepts five minutes of skew and returns 204 after inserting or deduplicating. Retry using the same provider ID and a fresh signature. No attachments or automatic replies.

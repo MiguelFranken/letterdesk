@@ -130,12 +130,14 @@ function stamp(date: string) {
 export function Desk({
   messages,
   connected,
+  bridge = false,
   webhook,
   demo = false,
   exit,
 }: {
   messages: Message[];
   connected: boolean;
+  bridge?: boolean;
   webhook: boolean;
   demo?: boolean;
   exit?: () => void;
@@ -195,11 +197,13 @@ export function Desk({
           <Badge variant="secondary">
             {demo
               ? "Demo"
-              : connected
-                ? webhook
-                  ? "Webhook enabled"
-                  : "Manual sync"
-                : "Disconnected"}
+              : bridge
+                ? "Bridge configured"
+                : connected
+                  ? webhook
+                    ? "Webhook enabled"
+                    : "Manual sync"
+                  : "Disconnected"}
           </Badge>
           <Button
             variant="ghost"
@@ -225,7 +229,7 @@ export function Desk({
             </h1>
             {!demo && (
               <div className="flex gap-1">
-                {connected && (
+                {connected && !bridge && (
                   <Button
                     disabled={busy}
                     variant="outline"
@@ -308,9 +312,11 @@ export function Desk({
             {note ||
               (demo
                 ? "Sample mail only. Replies stay in this tab."
-                : connected
-                  ? "Sync checks the latest 20 received emails."
-                  : "Resend is not connected.")}
+                : bridge
+                  ? "Refresh to see new mail."
+                  : connected
+                    ? "Sync checks the latest 20 received emails."
+                    : "Resend is not connected.")}
           </p>
         </aside>
         <section
@@ -404,7 +410,11 @@ export function Desk({
                 <Textarea
                   aria-label="Reply"
                   disabled={busy}
-                  placeholder="Write a reply…"
+                  placeholder={
+                    !connected && !demo
+                      ? "Read only · sending is not configured"
+                      : "Write a reply…"
+                  }
                   value={draft}
                   maxLength={30000}
                   onChange={(e) =>
@@ -429,12 +439,14 @@ export function Desk({
             <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
               <LockKeyhole className="text-muted-foreground" />
               <h2 className="text-xl font-semibold">
-                {connected ? "Your inbox is clear" : "Connect Resend"}
+                {connected || bridge ? "Your inbox is clear" : "Connect Resend"}
               </h2>
               <p className="text-muted-foreground">
-                {connected
-                  ? "Sync mail to check for new conversations."
-                  : "Configure a receiving address and API key in your deployment to start syncing mail."}
+                {bridge
+                  ? "New messages appear here after the bridge forwards them. Refresh to check for mail."
+                  : connected
+                    ? "Sync mail to check for new conversations."
+                    : "Configure a receiving address and API key in your deployment to start syncing mail."}
               </p>
             </div>
           )}

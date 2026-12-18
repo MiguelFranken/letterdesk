@@ -16,6 +16,7 @@ export default async function Page() {
         })) as Message[]
       }
       connected={!!(process.env.INBOX_ADDRESS && process.env.RESEND_API_KEY)}
+      bridge={!!process.env.LETTERDESK_BRIDGE_SECRET}
       webhook={!!process.env.RESEND_WEBHOOK_SECRET}
     />
   );
