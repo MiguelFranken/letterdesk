@@ -99,7 +99,7 @@ function Delivery({ status }: { status: Message["status"] }) {
     return (
       <Badge variant="destructive">
         <TriangleAlert />
-        Delivery unconfirmed · check Resend before resending
+        Delivery unconfirmed · check before sending again
       </Badge>
     );
   return status === "sent" ? (
@@ -244,7 +244,7 @@ export function Composer({
           aria-label="Reply"
           disabled={busy}
           placeholder={
-            enabled ? "Write a reply…" : "Read only · sending is not configured"
+            enabled ? "Write a reply…" : "Replies are unavailable"
           }
           value={draft}
           maxLength={30000}
@@ -271,19 +271,19 @@ export function Composer({
 export function EmptyConversation({
   allSettled,
   query,
-  bridge,
+  automatic,
   connected,
 }: {
   allSettled: boolean;
   query: string;
-  bridge: boolean;
+  automatic: boolean;
   connected: boolean;
 }) {
   const Icon = allSettled
     ? Check
     : query
       ? SearchX
-      : connected || bridge
+      : connected || automatic
         ? Mail
         : LockKeyhole;
   return (
@@ -294,20 +294,20 @@ export function EmptyConversation({
           ? "All conversations settled"
           : query
             ? "No matching conversations"
-            : connected || bridge
+            : connected || automatic
               ? "Your inbox is clear"
-              : "Connect Resend"}
+              : "Inbox unavailable"}
       </h2>
       <p className="text-ui text-muted-foreground">
         {allSettled
           ? "Open Settled to review or reopen a conversation."
           : query
             ? "Try another sender, subject or phrase."
-            : bridge
-              ? "New messages appear here automatically after the bridge forwards them."
+            : automatic
+              ? "New messages will appear here."
               : connected
                 ? "Sync mail to check for new conversations."
-                : "Configure a receiving address and API key in your deployment to start syncing mail."}
+                : "Ask your workspace administrator to connect this inbox."}
       </p>
     </div>
   );

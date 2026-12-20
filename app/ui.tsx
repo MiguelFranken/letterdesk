@@ -182,7 +182,7 @@ export function Desk({
         Date.now() - Date.parse(m.created_at) < 120000,
     ) || note.startsWith("Importing");
   const [slow, setSlow] = useState(false);
-  const updates = useInboxPolling(
+  const offline = useInboxPolling(
     !demo && (bridge || webhook || waiting) ? revision : undefined,
     waiting && !slow,
   );
@@ -252,15 +252,7 @@ export function Desk({
     returnTo.current = null;
     (row ?? document.getElementById("mail-search"))?.focus();
   }, [selected]);
-  const status =
-    note ||
-    (demo
-      ? "Sample mail only. Replies stay in this tab."
-      : bridge || webhook || waiting
-        ? updates
-        : connected
-          ? "Sync checks the latest 20 received emails."
-          : "Resend is not connected.");
+  const status = note || (offline ? "Can’t refresh the inbox. Retrying…" : "");
   return (
     <main className="flex h-dvh overflow-hidden md:gap-1 md:py-2 md:pr-2">
       <aside
@@ -272,17 +264,7 @@ export function Desk({
         <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 px-3 md:pl-4">
           <Brand />
           <div className="flex min-w-0 items-center gap-0.5">
-            <Badge className="mr-1 text-center">
-              {demo
-                ? "Demo"
-                : bridge
-                  ? "Bridge configured"
-                  : connected
-                    ? webhook
-                      ? "Webhook enabled"
-                      : "Manual sync"
-                    : "Disconnected"}
-            </Badge>
+            {demo && <Badge className="mr-1">Demo</Badge>}
             <ThemeToggle />
             <Tool
               label="Exit inbox"
@@ -328,7 +310,7 @@ export function Desk({
                           );
                           router.refresh();
                         } catch {
-                          notify("Sync failed. Check the Resend connection.");
+                          notify("Couldn’t load new messages. Try again.");
                         }
                       })
                     }
@@ -404,7 +386,7 @@ export function Desk({
           <EmptyConversation
             allSettled={ids.length > 0 && !query && !activeThreads.length}
             query={query}
-            bridge={bridge}
+            automatic={bridge || webhook}
             connected={connected}
           />
         )}

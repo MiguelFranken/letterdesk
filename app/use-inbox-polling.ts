@@ -6,7 +6,6 @@ const idleMs = 5 * 60_000;
 export function useInboxPolling(revision: string | undefined, fast: boolean) {
   const router = useRouter();
   const [offline, setOffline] = useState(false);
-  const [paused, setPaused] = useState(false);
   const lastActivity = useRef(0);
   useEffect(() => {
     if (!revision) return;
@@ -15,16 +14,12 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
     let timer: ReturnType<typeof setTimeout>;
     let pending: AbortController | undefined;
     let failures = 0;
-    setPaused(false);
 
     function schedule() {
       clearTimeout(timer);
       if (disposed || document.hidden) return;
       const remaining = idleMs - (Date.now() - lastActivity.current);
-      if (remaining <= 0) {
-        setPaused(true);
-        return;
-      }
+      if (remaining <= 0) return;
       const interval = failures
         ? Math.min(120000, 30000 * 2 ** (failures - 1))
         : fast
@@ -34,10 +29,7 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
     }
     async function check() {
       if (disposed || document.hidden || pending) return;
-      if (Date.now() - lastActivity.current >= idleMs) {
-        setPaused(true);
-        return;
-      }
+      if (Date.now() - lastActivity.current >= idleMs) return;
       pending = new AbortController();
       const abort = setTimeout(() => pending?.abort(), 12000);
       try {
@@ -73,7 +65,6 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
       const idle = Date.now() - lastActivity.current >= idleMs;
       lastActivity.current = Date.now();
       if (idle) {
-        setPaused(false);
         void check();
       }
     }
@@ -81,7 +72,6 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
       clearTimeout(timer);
       if (document.hidden) return;
       lastActivity.current = Date.now();
-      setPaused(false);
       void check();
     }
     const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
@@ -101,11 +91,5 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
       window.removeEventListener("focus", resume);
     };
   }, [revision, fast, router]);
-  return paused
-    ? "Updates paused while idle"
-    : offline
-      ? "Connection interrupted · retrying…"
-      : fast
-        ? "Checking for updates…"
-        : "Checks every 30 seconds while active";
+  return Boolean(revision) && offline;
 }

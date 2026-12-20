@@ -216,7 +216,7 @@ export function MailList({
         </CollapsibleContent>
       </Collapsible>
       <p
-        className="shrink-0 border-t px-4 py-3 text-xs leading-5 text-muted-foreground"
+        className="shrink-0 text-xs leading-5 text-muted-foreground not-empty:border-t not-empty:px-4 not-empty:py-3"
         role="status"
       >
         {status}
