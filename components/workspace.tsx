@@ -75,7 +75,7 @@ export function Avatar({
           : "bg-selected text-body",
       )}
     >
-      {email[0]}
+      {own ? <Mail aria-hidden size={14} /> : email[0]}
     </span>
   );
 }

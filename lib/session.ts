@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { headers } from "next/headers";
@@ -34,7 +35,7 @@ let instance: ReturnType<typeof createAuth> | undefined;
 export function auth() {
   return (instance ??= createAuth());
 }
-export async function identity() {
+export const identity = cache(async function identity() {
   const session = await auth().api.getSession({ headers: await headers() });
   if (!session) return null;
   const [row] = await db()
@@ -49,7 +50,7 @@ export async function identity() {
   return row
     ? { ...row, name: session.user.name, email: session.user.email }
     : null;
-}
+});
 export async function requireIdentity() {
   const who = await identity();
   if (!who) throw Error("Sign in required");

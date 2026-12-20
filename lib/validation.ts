@@ -39,6 +39,7 @@ export const settlementInput = z.object({
   received: z.array(z.uuid()).min(1),
 });
 export const noteInput = z.strictObject({
+  id: z.uuid().optional(),
   thread: z.uuid(),
   body: z.string().trim().min(1).max(10000),
 });

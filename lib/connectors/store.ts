@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { connectors } from "@/db/schema";
-import { scoped } from "../db";
+import { scoped, type Transaction } from "../db";
 import { unseal, seal } from "./vault";
 import type { catalog } from "./catalog";
 
@@ -16,10 +16,12 @@ type Adapter<C, S> = {
 export function connectorStore<C, S>(adapter: Adapter<C, S>) {
   const match = (tenant: string) =>
     and(eq(connectors.tenantId, tenant), eq(connectors.kind, adapter.kind));
-  async function readConnector(tenant: string) {
-    const [row] = await scoped(tenant, (tx) =>
-      tx.select().from(connectors).where(match(tenant)),
-    );
+  async function readConnector(tenant: string, transaction?: Transaction) {
+    const read = (tx: Transaction) =>
+      tx.select().from(connectors).where(match(tenant));
+    const [row] = await (transaction
+      ? read(transaction)
+      : scoped(tenant, read));
     if (!row) return null;
     const config = adapter.validate.parse(unseal(tenant, row.kind, row.config));
     return {

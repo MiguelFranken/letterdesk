@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { InternalNote } from "@/db/schema";
 import { NoteEntry, NoteForm, type NoteEditor } from "./internal-note";
 import {
   Message as ChatMessage,
   MessageContent,
-  MessageFooter,
   MessageHeader,
 } from "@/components/ui/message";
 import {
@@ -18,6 +17,7 @@ import {
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
 import {
+  PanelLeftOpen,
   RotateCcw,
   ArrowLeft,
   ChevronDown,
@@ -36,10 +36,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, Timestamp, Tool } from "./workspace";
+import { Avatar, Tool } from "./workspace";
 import type { Message } from "@/lib/mail";
 
 export function ConversationBar({
+  openSidebar,
   settled,
   changeState,
   busy,
@@ -48,6 +49,7 @@ export function ConversationBar({
   move,
   back,
 }: {
+  openSidebar?: () => void;
   settled: boolean;
   changeState: () => void;
   busy: boolean;
@@ -64,6 +66,14 @@ export function ConversationBar({
         onClick={back}
         className="md:hidden"
       />
+      {openSidebar && (
+        <Tool
+          icon={PanelLeftOpen}
+          label="Open sidebar"
+          className="hidden md:inline-flex"
+          onClick={openSidebar}
+        />
+      )}
       <Mail
         aria-hidden
         size={16}
@@ -97,29 +107,92 @@ export function ConversationBar({
   );
 }
 
-function Delivery({ status }: { status: Message["status"] }) {
-  if (status === "received") return null;
-  if (status === "failed")
-    return (
-      <Badge variant="destructive">
-        <TriangleAlert />
-        Delivery unconfirmed · check before sending again
-      </Badge>
-    );
-  return status === "sent" ? (
-    <Badge variant="success">
-      <Check />
-      Sent
-    </Badge>
-  ) : (
-    <Badge variant="pending">
-      <Clock3 />
-      Pending
-    </Badge>
+const dateLabel = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const clock = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+});
+
+function ChatEntry({ message: m }: { message: Message }) {
+  const own = m.status !== "received";
+  const align = own ? "end" : "start";
+  const date = new Date(m.created_at);
+  return (
+    <article>
+      <ChatMessage align={align} className="items-start gap-2.5">
+        <Avatar email={m.sender} own={own} />
+        <MessageContent
+          className={cn("gap-1", own ? "items-end" : "items-start")}
+        >
+          <MessageHeader
+            className={cn("h-7 gap-2 px-0", own && "flex-row-reverse")}
+          >
+            <span
+              className="truncate text-ui font-heading text-body"
+              title={m.sender}
+            >
+              {own ? "You" : m.sender}
+            </span>
+            <span className="sr-only">
+              From {m.sender} to {m.recipient}
+            </span>
+            <time
+              dateTime={m.created_at}
+              title={date.toUTCString()}
+              className="shrink-0 font-normal tabular-nums"
+            >
+              {clock.format(date)}
+              <span className="sr-only"> UTC</span>
+            </time>
+            {m.status === "sent" && (
+              <span
+                className="flex items-center gap-1 font-normal text-identity"
+                title="Sent"
+              >
+                <Check size={14} aria-hidden />
+                <span className="sr-only">Sent</span>
+              </span>
+            )}
+            {m.status === "pending" && (
+              <span className="flex items-center gap-1 font-normal text-warning">
+                <Clock3 size={13} aria-hidden />
+                Pending
+              </span>
+            )}
+          </MessageHeader>
+          <Bubble
+            align={align}
+            variant={own ? "outgoing" : "muted"}
+            className="max-w-[95%] sm:max-w-[84%]"
+          >
+            <BubbleContent
+              className={cn(
+                "border-border px-3.5 py-2.5 text-reading leading-6 whitespace-pre-wrap text-body wrap-anywhere",
+                own ? "rounded-tr-sm" : "rounded-tl-sm",
+              )}
+            >
+              {m.body}
+            </BubbleContent>
+          </Bubble>
+          {m.status === "failed" && (
+            <Badge variant="destructive">
+              <TriangleAlert />
+              Delivery unconfirmed · check before sending again
+            </Badge>
+          )}
+        </MessageContent>
+      </ChatMessage>
+    </article>
   );
 }
 
-export function History({
+export const History = memo(function History({
   notes,
   current,
   thread,
@@ -128,9 +201,14 @@ export function History({
   notes: InternalNote[];
   thread: Message[];
 }) {
+  const entries: (Message | InternalNote)[] = thread.slice().reverse();
+  if (notes.length) {
+    entries.push(...notes);
+    entries.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
   return (
     <>
-      <div className="shrink-0 px-5 pt-4 pb-2 sm:px-8 lg:px-12">
+      <div className="shrink-0 px-3 pt-5 pb-2 sm:px-8 lg:px-12">
         <h2
           tabIndex={-1}
           id="subject"
@@ -152,72 +230,32 @@ export function History({
             tabIndex={0}
             className="focus-visible:-outline-offset-2"
           >
-            <MessageScrollerContent className="px-3 py-5 sm:px-8 lg:px-12">
-              {[...thread.slice().reverse(), ...notes]
-                .sort(
-                  (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
-                )
-                .map((m) => {
-                  if ("author" in m)
-                    return (
-                      <MessageScrollerItem
-                        key={"note-" + m.id}
-                        messageId={"note-" + m.id}
-                      >
+            <MessageScrollerContent className="gap-5 px-3 pt-2 pb-6 sm:px-8 lg:px-12">
+              {entries.map((m, i) => {
+                const id = ("author" in m ? "note-" : "") + m.id;
+                const newDay =
+                  !i ||
+                  entries[i - 1].created_at.slice(0, 10) !==
+                    m.created_at.slice(0, 10);
+                return (
+                  <MessageScrollerItem key={id} messageId={id}>
+                    <div className="mx-auto max-w-reading">
+                      {newDay && (
+                        <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                          <time dateTime={m.created_at.slice(0, 10)}>
+                            {dateLabel.format(new Date(m.created_at))}
+                          </time>
+                        </div>
+                      )}
+                      {"author" in m ? (
                         <NoteEntry note={m} />
-                      </MessageScrollerItem>
-                    );
-                  const own = m.status !== "received";
-                  const align = own ? "end" : "start";
-                  return (
-                    <MessageScrollerItem key={m.id} messageId={m.id}>
-                      <article className="mx-auto max-w-reading">
-                        <ChatMessage align={align}>
-                          <div className="hidden sm:block">
-                            <Avatar email={m.sender} own={own} />
-                          </div>
-                          <MessageContent className="gap-1.5">
-                            <MessageHeader
-                              className={cn(
-                                "gap-1.5 text-body wrap-anywhere",
-                                own && "self-end text-right",
-                              )}
-                            >
-                              <span>
-                                {own ? "You · " : ""}
-                                {m.sender}
-                              </span>
-                              <span className="sr-only">To {m.recipient}</span>
-                            </MessageHeader>
-                            <Bubble
-                              align={align}
-                              variant={own ? "outgoing" : "muted"}
-                              className="max-w-[90%] sm:max-w-[80%]"
-                            >
-                              <BubbleContent
-                                className={cn(
-                                  "border-border px-4 py-3 text-reading leading-relaxed whitespace-pre-wrap text-body wrap-anywhere",
-                                  own ? "rounded-tr-sm" : "rounded-tl-sm",
-                                )}
-                              >
-                                {m.body}
-                              </BubbleContent>
-                            </Bubble>
-                            <MessageFooter
-                              className={cn(
-                                "flex-wrap gap-2",
-                                own && "self-end",
-                              )}
-                            >
-                              <Timestamp value={m.created_at} extended />
-                              <Delivery status={m.status} />
-                            </MessageFooter>
-                          </MessageContent>
-                        </ChatMessage>
-                      </article>
-                    </MessageScrollerItem>
-                  );
-                })}
+                      ) : (
+                        <ChatEntry message={m} />
+                      )}
+                    </div>
+                  </MessageScrollerItem>
+                );
+              })}
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton className="motion-reduce:transition-none" />
@@ -225,7 +263,7 @@ export function History({
       </MessageScrollerProvider>
     </>
   );
-}
+});
 
 export function Composer({
   internal,
@@ -253,7 +291,7 @@ export function Composer({
     <div className="shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12">
       <div
         className={cn(
-          "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-3 overflow-y-auto rounded-xl border p-3 motion-safe:transition-colors sm:p-4",
+          "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-3 motion-safe:transition-colors",
           privateMode
             ? "border-warning/30 bg-warning/5 focus-within:border-warning"
             : "border-input bg-elevated focus-within:border-ring",
@@ -284,24 +322,33 @@ export function Composer({
             <Lock />
             Internal note
           </Button>
+          {!privateMode && (
+            <span
+              className="ml-auto hidden min-w-0 truncate px-1 text-xs text-muted-foreground lg:block"
+              title={recipient}
+            >
+              To {recipient}
+            </span>
+          )}
         </div>
         {privateMode ? (
           <NoteForm editor={internal} busy={busy} />
         ) : (
           <form
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (enabled && draft.trim() && !busy) send();
             }}
           >
-            <div className="flex items-center gap-2 text-ui text-muted-foreground">
+            <div className="flex items-center gap-2 text-ui text-muted-foreground lg:hidden">
               <span className="shrink-0">To</span>
               <span className="truncate text-body" title={recipient}>
                 {recipient}
               </span>
             </div>
             <Textarea
+              className="min-h-12 px-1 py-1"
               aria-label="Reply"
               disabled={busy}
               placeholder={

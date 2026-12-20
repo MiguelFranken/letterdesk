@@ -10,29 +10,38 @@ export default async function Page() {
   const who = await identity();
   if (!who) return <Gate />;
 
-  const [rows, privateNotes] = await scoped(who.tenant, async (database) => {
-    const rows = await database
-      .select({
-        id: messages.id,
-        thread: messages.thread,
-        subject: messages.subject,
-        sender: messages.sender,
-        recipient: messages.recipient,
-        body: messages.body,
-        settlement: settlements.receivedDigest,
-        status: messages.status,
-        created_at: messages.created_at,
-      })
-      .from(messages)
-      .leftJoin(settlements, eq(messages.thread, settlements.thread))
-      .orderBy(desc(messages.created_at));
-    const privateNotes = await database.select().from(notes);
-    return [rows, privateNotes] as const;
-  });
-  const connector = await readConnector(who.tenant);
+  const [rows, privateNotes, connector] = await scoped(
+    who.tenant,
+    async (database) => {
+      const rows = await database
+        .select({
+          id: messages.id,
+          thread: messages.thread,
+          subject: messages.subject,
+          sender: messages.sender,
+          recipient: messages.recipient,
+          body: messages.body,
+          settlement: settlements.receivedDigest,
+          status: messages.status,
+          created_at: messages.created_at,
+        })
+        .from(messages)
+        .leftJoin(settlements, eq(messages.thread, settlements.thread))
+        .orderBy(desc(messages.created_at));
+      const privateNotes = await database.select().from(notes);
+      return [
+        rows,
+        privateNotes,
+        await readConnector(who.tenant, database),
+      ] as const;
+    },
+  );
+
   return (
     <Desk
       key={who.tenant}
+      account={{ name: who.name, email: who.email }}
+      mailbox={connector?.config.address}
       revision={inboxRevision(rows, privateNotes)}
       notes={privateNotes.map((n) => ({
         id: n.id,

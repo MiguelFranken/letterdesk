@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+
 import { Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ export function ResendSettings({
   const [status, setStatus] = useState("");
   const [copied, copy] = useState(false);
   const [busy, run] = useTransition();
-  const router = useRouter();
+
   const endpoint =
     base +
     "/api/webhooks/" +
@@ -51,7 +51,6 @@ export function ResendSettings({
             ))
               input.value = "";
             setStatus("Changes saved");
-            router.refresh();
           } catch {
             setStatus("Couldn’t save changes. Sign in again and retry.");
           }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Lock, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,27 +38,27 @@ export function NoteForm({
   editor: NoteEditor;
   busy: boolean;
 }) {
-  const [saving, setSaving] = useState(false);
+  const [saving, save] = useTransition();
   const [error, setError] = useState(false);
   const disabled = busy || saving;
   return (
     <form
-      className="flex flex-col gap-3"
-      onSubmit={async (e) => {
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
         e.preventDefault();
         if (disabled || !editor.body.trim()) return;
-        setSaving(true);
-        setError(false);
-        try {
-          await editor.save();
-        } catch {
-          setError(true);
-        } finally {
-          setSaving(false);
-        }
+        save(async () => {
+          setError(false);
+          try {
+            await editor.save();
+          } catch {
+            setError(true);
+          }
+        });
       }}
     >
       <Textarea
+        className="min-h-12 px-1 py-1"
         aria-label="Note text"
         placeholder="Leave a note for your team…"
         required

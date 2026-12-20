@@ -23,7 +23,7 @@ export function db() {
   return drizzle(pool);
 }
 
-type Transaction = Parameters<
+export type Transaction = Parameters<
   Parameters<ReturnType<typeof db>["transaction"]>[0]
 >[0];
 export function scoped<T>(
