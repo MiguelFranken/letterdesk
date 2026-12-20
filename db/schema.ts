@@ -41,3 +41,19 @@ export const settlements = pgTable("thread_settlements", {
     .defaultNow()
     .notNull(),
 });
+
+// Private handoff context never enters the mail or delivery tables.
+export const notes = pgTable(
+  "conversation_notes",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    thread: uuid().notNull(),
+    author: text().notNull(),
+    body: text().notNull(),
+    created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("note_thread_time").on(t.thread, t.created_at)],
+);
+export type InternalNote = Omit<typeof notes.$inferSelect, "created_at"> & {
+  created_at: string;
+};

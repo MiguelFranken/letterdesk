@@ -9,12 +9,17 @@ export function receivedDigest(ids: string[]) {
 type RevisionRow = Pick<MessageRow, "id" | "status"> & {
   settlement?: string | null;
 };
-export function inboxRevision(rows: RevisionRow[]) {
+export function inboxRevision(
+  rows: RevisionRow[],
+  notes: { id: string }[] = [],
+) {
   const digest = createHash("sha256");
   for (const key of rows
     .map((m) => [m.id, m.status, m.settlement ?? ""].join(":"))
     .sort())
     digest.update(key + "\n");
+  for (const id of notes.map((n) => n.id).sort())
+    digest.update("note:" + id + "\n");
   return digest.digest("hex");
 }
 export function settledThreads(rows: (RevisionRow & { thread: string })[]) {

@@ -1,3 +1,6 @@
+import { useState } from "react";
+import type { InternalNote } from "@/db/schema";
+import { NoteEntry, NoteForm, type NoteEditor } from "./internal-note";
 import {
   Message as ChatMessage,
   MessageContent,
@@ -26,6 +29,7 @@ import {
   Reply,
   Send,
   LockKeyhole,
+  Lock,
   SearchX,
   LoaderCircle,
 } from "lucide-react";
@@ -116,10 +120,12 @@ function Delivery({ status }: { status: Message["status"] }) {
 }
 
 export function History({
+  notes,
   current,
   thread,
 }: {
   current: Message;
+  notes: InternalNote[];
   thread: Message[];
 }) {
   return (
@@ -147,55 +153,71 @@ export function History({
             className="focus-visible:-outline-offset-2"
           >
             <MessageScrollerContent className="px-3 py-5 sm:px-8 lg:px-12">
-              {[...thread].reverse().map((m) => {
-                const own = m.status !== "received";
-                const align = own ? "end" : "start";
-                return (
-                  <MessageScrollerItem key={m.id} messageId={m.id}>
-                    <article className="mx-auto max-w-reading">
-                      <ChatMessage align={align}>
-                        <div className="hidden sm:block">
-                          <Avatar email={m.sender} own={own} />
-                        </div>
-                        <MessageContent className="gap-1.5">
-                          <MessageHeader
-                            className={cn(
-                              "gap-1.5 text-body wrap-anywhere",
-                              own && "self-end text-right",
-                            )}
-                          >
-                            <span>
-                              {own ? "You · " : ""}
-                              {m.sender}
-                            </span>
-                            <span className="sr-only">To {m.recipient}</span>
-                          </MessageHeader>
-                          <Bubble
-                            align={align}
-                            variant={own ? "outgoing" : "muted"}
-                            className="max-w-[90%] sm:max-w-[80%]"
-                          >
-                            <BubbleContent
+              {[...thread.slice().reverse(), ...notes]
+                .sort(
+                  (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+                )
+                .map((m) => {
+                  if ("author" in m)
+                    return (
+                      <MessageScrollerItem
+                        key={"note-" + m.id}
+                        messageId={"note-" + m.id}
+                      >
+                        <NoteEntry note={m} />
+                      </MessageScrollerItem>
+                    );
+                  const own = m.status !== "received";
+                  const align = own ? "end" : "start";
+                  return (
+                    <MessageScrollerItem key={m.id} messageId={m.id}>
+                      <article className="mx-auto max-w-reading">
+                        <ChatMessage align={align}>
+                          <div className="hidden sm:block">
+                            <Avatar email={m.sender} own={own} />
+                          </div>
+                          <MessageContent className="gap-1.5">
+                            <MessageHeader
                               className={cn(
-                                "border-border px-4 py-3 text-reading leading-relaxed whitespace-pre-wrap text-body wrap-anywhere",
-                                own ? "rounded-tr-sm" : "rounded-tl-sm",
+                                "gap-1.5 text-body wrap-anywhere",
+                                own && "self-end text-right",
                               )}
                             >
-                              {m.body}
-                            </BubbleContent>
-                          </Bubble>
-                          <MessageFooter
-                            className={cn("flex-wrap gap-2", own && "self-end")}
-                          >
-                            <Timestamp value={m.created_at} extended />
-                            <Delivery status={m.status} />
-                          </MessageFooter>
-                        </MessageContent>
-                      </ChatMessage>
-                    </article>
-                  </MessageScrollerItem>
-                );
-              })}
+                              <span>
+                                {own ? "You · " : ""}
+                                {m.sender}
+                              </span>
+                              <span className="sr-only">To {m.recipient}</span>
+                            </MessageHeader>
+                            <Bubble
+                              align={align}
+                              variant={own ? "outgoing" : "muted"}
+                              className="max-w-[90%] sm:max-w-[80%]"
+                            >
+                              <BubbleContent
+                                className={cn(
+                                  "border-border px-4 py-3 text-reading leading-relaxed whitespace-pre-wrap text-body wrap-anywhere",
+                                  own ? "rounded-tr-sm" : "rounded-tl-sm",
+                                )}
+                              >
+                                {m.body}
+                              </BubbleContent>
+                            </Bubble>
+                            <MessageFooter
+                              className={cn(
+                                "flex-wrap gap-2",
+                                own && "self-end",
+                              )}
+                            >
+                              <Timestamp value={m.created_at} extended />
+                              <Delivery status={m.status} />
+                            </MessageFooter>
+                          </MessageContent>
+                        </ChatMessage>
+                      </article>
+                    </MessageScrollerItem>
+                  );
+                })}
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton className="motion-reduce:transition-none" />
@@ -206,6 +228,7 @@ export function History({
 }
 
 export function Composer({
+  internal,
   recipient,
   draft,
   onDraft,
@@ -215,6 +238,7 @@ export function Composer({
   demo,
   note,
 }: {
+  internal: NoteEditor;
   recipient: string;
   draft: string;
   onDraft: (value: string) => void;
@@ -224,46 +248,88 @@ export function Composer({
   demo: boolean;
   note: string;
 }) {
+  const [privateMode, setPrivateMode] = useState(false);
   return (
     <div className="shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (enabled && draft.trim() && !busy) send();
-        }}
-        className="mx-auto flex max-w-reading flex-col gap-3 rounded-xl border border-input bg-elevated p-3 focus-within:border-ring motion-safe:transition-colors sm:p-4"
+      <div
+        className={cn(
+          "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-3 overflow-y-auto rounded-xl border p-3 motion-safe:transition-colors sm:p-4",
+          privateMode
+            ? "border-warning/30 bg-warning/5 focus-within:border-warning"
+            : "border-input bg-elevated focus-within:border-ring",
+        )}
       >
-        <div className="flex items-center gap-2 text-ui text-muted-foreground">
-          <Reply size={15} aria-hidden />
-          <span className="shrink-0">Reply to</span>
-          <span className="truncate text-body" title={recipient}>
-            {recipient}
-          </span>
-        </div>
-        <Textarea
-          aria-label="Reply"
-          disabled={busy}
-          placeholder={
-            enabled ? "Write a reply…" : "Replies are unavailable"
-          }
-          value={draft}
-          maxLength={30000}
-          onChange={(e) => onDraft(e.target.value)}
-        />
-        <div className="flex items-center justify-between gap-2">
-          <span role="status" className="text-xs text-muted-foreground">
-            {demo ? "Demo only · nothing will be sent" : note}
-          </span>
-          <Button type="submit" disabled={busy || !draft.trim() || !enabled}>
-            {busy ? (
-              <LoaderCircle className="motion-safe:animate-spin" />
-            ) : (
-              <Send />
-            )}
-            {demo ? "Simulate reply" : "Send reply"}
+        <div
+          role="group"
+          aria-label="Compose"
+          className="flex items-center gap-1"
+        >
+          <Button
+            type="button"
+            aria-pressed={!privateMode}
+            variant="ghost"
+            className="px-2 aria-pressed:bg-selected aria-pressed:text-foreground"
+            onClick={() => setPrivateMode(false)}
+          >
+            <Reply />
+            Reply
+          </Button>
+          <Button
+            type="button"
+            aria-pressed={privateMode}
+            variant="ghost"
+            className="px-2 aria-pressed:bg-warning/10 aria-pressed:text-warning"
+            onClick={() => setPrivateMode(true)}
+          >
+            <Lock />
+            Internal note
           </Button>
         </div>
-      </form>
+        {privateMode ? (
+          <NoteForm editor={internal} busy={busy} />
+        ) : (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (enabled && draft.trim() && !busy) send();
+            }}
+          >
+            <div className="flex items-center gap-2 text-ui text-muted-foreground">
+              <span className="shrink-0">To</span>
+              <span className="truncate text-body" title={recipient}>
+                {recipient}
+              </span>
+            </div>
+            <Textarea
+              aria-label="Reply"
+              disabled={busy}
+              placeholder={
+                enabled ? "Write a reply…" : "Replies are unavailable"
+              }
+              value={draft}
+              maxLength={30000}
+              onChange={(e) => onDraft(e.target.value)}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span role="status" className="text-xs text-muted-foreground">
+                {demo ? "Demo only · nothing will be sent" : note}
+              </span>
+              <Button
+                type="submit"
+                disabled={busy || !draft.trim() || !enabled}
+              >
+                {busy ? (
+                  <LoaderCircle className="motion-safe:animate-spin" />
+                ) : (
+                  <Send />
+                )}
+                {demo ? "Simulate reply" : "Send reply"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

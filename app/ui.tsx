@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { Badge } from "@/components/ui/badge";
-import { setSettled, unlock, logout, reply, sync } from "./actions";
+import type { InternalNote } from "@/db/schema";
+import { addNote, setSettled, unlock, logout, reply, sync } from "./actions";
 import type { Message } from "@/lib/mail";
 
 const samples: Message[] = [
@@ -128,6 +129,7 @@ export function Gate() {
 export function Desk({
   messages,
   connected,
+  notes = [],
   settledIds = [],
   revision,
   bridge = false,
@@ -137,6 +139,7 @@ export function Desk({
 }: {
   messages: Message[];
   connected: boolean;
+  notes?: InternalNote[];
   settledIds?: string[];
   revision?: string;
   bridge?: boolean;
@@ -151,6 +154,9 @@ export function Desk({
     [busy, run] = useTransition();
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [local, setLocal] = useState<Message[]>([]);
+  const [demoNotes, setDemoNotes] = useState<InternalNote[]>([]);
+  const [author, setAuthor] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [demoSettled, setDemoSettled] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(true);
@@ -343,8 +349,43 @@ export function Desk({
               move={(step) => open(threads[position + step][0].thread)}
               back={back}
             />
-            <History thread={thread} current={current} />
+            <History
+              thread={thread}
+              current={current}
+              notes={(demo ? demoNotes : notes).filter(
+                (n) => n.thread === current.thread,
+              )}
+            />
             <Composer
+              key={current.thread}
+              internal={{
+                author,
+                setAuthor,
+                body: noteDrafts[current.thread] ?? "",
+                setBody: (body) => {
+                  select(current.thread);
+                  setNoteDrafts((prev) => ({
+                    ...prev,
+                    [current.thread]: body,
+                  }));
+                },
+                save: async () => {
+                  const data = {
+                    thread: current.thread,
+                    author: author.trim(),
+                    body: noteDrafts[current.thread].trim(),
+                  };
+                  if (demo) {
+                    const entry = {
+                      ...data,
+                      id: crypto.randomUUID(),
+                      created_at: new Date().toISOString(),
+                    };
+                    setDemoNotes((prev) => [...prev, entry]);
+                  } else await addNote(data);
+                  setNoteDrafts((prev) => ({ ...prev, [data.thread]: "" }));
+                },
+              }}
               recipient={current.sender}
               draft={draft}
               enabled={demo || connected}

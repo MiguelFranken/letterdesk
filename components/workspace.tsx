@@ -104,9 +104,7 @@ export function Timestamp({
       className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums"
     >
       {day.format(date)}
-      {extended && (
-        <span className="hidden sm:inline"> · {time.format(date)} UTC</span>
-      )}
+      {extended && <span> · {time.format(date)} UTC</span>}
     </time>
   );
 }

@@ -51,3 +51,9 @@ An active authenticated tab checks a private revision endpoint every 30 seconds 
 ## Interface
 
 See [the design system](DESIGN.md) for screen states, theme tokens, navigation and accessibility checks.
+
+## Internal notes
+
+Select **Internal note**, enter your display name and add a team-only note. With the shared workspace login, author names are self-reported. The name is held in memory while the inbox is open. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
+
+Run `pnpm db:migrate` before updating. Private notes live in `conversation_notes`. Merge them only when rendering history. Keep replies, quoting, inbox previews, settlement and any Needs reply logic based solely on customer mail. Demo notes stay in memory.

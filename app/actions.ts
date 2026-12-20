@@ -1,8 +1,13 @@
 "use server";
 import { receivedDigest } from "@/lib/revision";
-import { messages, settlements } from "@/db/schema";
+import { messages, notes, settlements } from "@/db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { passwordInput, replyInput, settlementInput } from "@/lib/validation";
+import {
+  noteInput,
+  passwordInput,
+  replyInput,
+  settlementInput,
+} from "@/lib/validation";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
@@ -129,4 +134,20 @@ export async function setSettled(input: unknown) {
   }
   revalidatePath("/");
   return true;
+}
+
+export async function addNote(input: unknown) {
+  if (!(await authenticated())) throw Error("Unavailable");
+  const data = noteInput.parse(input);
+  const database = db();
+  const [parent] = await database
+    .select({ id: messages.id })
+    .from(messages)
+    .where(
+      and(eq(messages.thread, data.thread), eq(messages.status, "received")),
+    )
+    .limit(1);
+  if (!parent) throw Error("Unknown thread");
+  await database.insert(notes).values(data);
+  revalidatePath("/");
 }

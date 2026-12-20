@@ -15,6 +15,13 @@
       "when": 1797595348357,
       "tag": "0001_thread_settlements",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797805658538,
+      "tag": "0002_conversation_notes",
+      "breakpoints": true
     }
   ]
 }
