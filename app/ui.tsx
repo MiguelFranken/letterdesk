@@ -155,7 +155,6 @@ export function Desk({
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [local, setLocal] = useState<Message[]>([]);
   const [demoNotes, setDemoNotes] = useState<InternalNote[]>([]);
-  const [author, setAuthor] = useState("");
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [demoSettled, setDemoSettled] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(false);
@@ -359,8 +358,6 @@ export function Desk({
             <Composer
               key={current.thread}
               internal={{
-                author,
-                setAuthor,
                 body: noteDrafts[current.thread] ?? "",
                 setBody: (body) => {
                   select(current.thread);
@@ -372,12 +369,12 @@ export function Desk({
                 save: async () => {
                   const data = {
                     thread: current.thread,
-                    author: author.trim(),
                     body: noteDrafts[current.thread].trim(),
                   };
                   if (demo) {
                     const entry = {
                       ...data,
+                      author: "Team",
                       id: crypto.randomUUID(),
                       created_at: new Date().toISOString(),
                     };

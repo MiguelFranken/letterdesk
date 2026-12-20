@@ -54,6 +54,6 @@ See [the design system](DESIGN.md) for screen states, theme tokens, navigation a
 
 ## Internal notes
 
-Select **Internal note**, enter your display name and add a team-only note. With the shared workspace login, author names are self-reported. The name is held in memory while the inbox is open. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
+Select **Internal note**, type your message and choose **Add note**. Notes use the shared workspace identity **Team**. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
 
 Run `pnpm db:migrate` before updating. Private notes live in `conversation_notes`. Merge them only when rendering history. Keep replies, quoting, inbox previews, settlement and any Needs reply logic based solely on customer mail. Demo notes stay in memory.

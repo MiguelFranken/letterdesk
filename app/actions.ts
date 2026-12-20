@@ -148,6 +148,6 @@ export async function addNote(input: unknown) {
     )
     .limit(1);
   if (!parent) throw Error("Unknown thread");
-  await database.insert(notes).values(data);
+  await database.insert(notes).values({ ...data, author: "Team" });
   revalidatePath("/");
 }

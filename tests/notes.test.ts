@@ -5,15 +5,14 @@ import { noteInput, replyInput } from "../lib/validation";
 import { inboxRevision, receivedDigest, settledThreads } from "../lib/revision";
 
 test("private notes have no customer delivery fields and cannot be parsed as replies", () => {
-  const note = { thread: randomUUID(), author: " Ava ", body: " Handoff " };
+  const note = { thread: randomUUID(), body: " Handoff " };
   assert.deepEqual(noteInput.parse(note), {
     ...note,
-    author: "Ava",
     body: "Handoff",
   });
   assert.equal(replyInput.safeParse(note).success, false);
   for (const invalid of [
-    { author: " " },
+    { author: "Fake" },
     { body: " " },
     { thread: "unknown" },
     { body: "x".repeat(10001) },
