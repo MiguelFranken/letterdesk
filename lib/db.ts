@@ -1,11 +1,38 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { Resend } from "resend";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { sql } from "drizzle-orm";
+import { Pool } from "pg";
 import { z } from "zod";
+
+let pool: Pool | undefined;
 export function db() {
-  return drizzle(
-    z.url({ protocol: /^postgres(ql)?$/ }).parse(process.env.DATABASE_URL),
-  );
+  if (!pool) {
+    const url = new URL(
+      z.string().url().parse(process.env.LETTERDESK_DATABASE_URL),
+    );
+    if (url.username !== "letterdesk_runtime")
+      throw Error("Restricted database role required");
+    if (url.hostname.endsWith(".neon.tech"))
+      url.searchParams.set("sslmode", "verify-full");
+    pool = new Pool({
+      connectionString: url.href,
+      max: 4,
+      idleTimeoutMillis: 5000,
+      connectionTimeoutMillis: 10000,
+    });
+  }
+  return drizzle(pool);
 }
-export function mail() {
-  return new Resend(z.string().min(1).parse(process.env.RESEND_API_KEY));
+
+type Transaction = Parameters<
+  Parameters<ReturnType<typeof db>["transaction"]>[0]
+>[0];
+export function scoped<T>(
+  tenant: string,
+  run: (tx: Transaction) => Promise<T>,
+) {
+  const id = z.uuid().parse(tenant);
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id',${id},true)`);
+    return run(tx);
+  });
 }

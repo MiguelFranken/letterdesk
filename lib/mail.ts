@@ -25,5 +25,5 @@ export function subjectLine(subject: string) {
 }
 export type Message = Omit<
   MessageRow,
-  "providerId" | "internetId" | "created_at"
+  "tenantId" | "providerId" | "internetId" | "created_at"
 > & { created_at: string };

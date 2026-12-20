@@ -1,33 +1,57 @@
-import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "node:crypto";
-function sign(value: string) {
-  return createHmac("sha256", process.env.INBOX_PASSWORD!)
-    .update(value)
-    .digest("hex");
-}
-export async function authenticated() {
-  if (!process.env.INBOX_PASSWORD) return false;
-  const [expiry, signature] = (
-    (await cookies()).get("session")?.value ?? ""
-  ).split(".");
-  return Number(expiry) > Date.now() && signature === sign(expiry);
-}
-export async function login(password: string) {
-  if (
-    !process.env.INBOX_PASSWORD ||
-    !timingSafeEqual(
-      Buffer.from(sign(password)),
-      Buffer.from(sign(process.env.INBOX_PASSWORD)),
-    )
-  )
-    return false;
-  const expiry = String(Date.now() + 43200000);
-  (await cookies()).set("session", expiry + "." + sign(expiry), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 43200,
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { headers } from "next/headers";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import * as schema from "@/db/auth";
+import { membership, tenants } from "@/db/schema";
+import { db } from "./db";
+function createAuth() {
+  const baseURL = z.url().parse(process.env.BETTER_AUTH_URL);
+  return betterAuth({
+    baseURL,
+    secret: z.string().min(32).parse(process.env.BETTER_AUTH_SECRET),
+    database: drizzleAdapter(db(), { provider: "pg", schema }),
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: 12,
+      maxPasswordLength: 128,
+    },
+    session: { expiresIn: 43200, updateAge: 3600 },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      customRules: { "/sign-in/email": { window: 60, max: 6 } },
+    },
+    advanced: {
+      cookiePrefix: "letterdesk",
+      ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip"] },
+    },
   });
-  return true;
+}
+let instance: ReturnType<typeof createAuth> | undefined;
+export function auth() {
+  return (instance ??= createAuth());
+}
+export async function identity() {
+  const session = await auth().api.getSession({ headers: await headers() });
+  if (!session) return null;
+  const [row] = await db()
+    .select({
+      tenant: membership.tenantId,
+      owner: membership.owner,
+      workspace: tenants.name,
+    })
+    .from(membership)
+    .innerJoin(tenants, eq(tenants.id, membership.tenantId))
+    .where(eq(membership.userId, session.user.id));
+  return row
+    ? { ...row, name: session.user.name, email: session.user.email }
+    : null;
+}
+export async function requireIdentity() {
+  const who = await identity();
+  if (!who) throw Error("Sign in required");
+  return who;
 }

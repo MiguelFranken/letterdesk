@@ -2,7 +2,13 @@
 import { useInboxPolling } from "./use-inbox-polling";
 import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, LogOut, RefreshCw, LockKeyhole } from "lucide-react";
+import {
+  Settings,
+  ArrowRight,
+  LogOut,
+  RefreshCw,
+  LockKeyhole,
+} from "lucide-react";
 import { Brand, ThemeToggle, Tool } from "@/components/workspace";
 import { MailList } from "@/components/mail-list";
 import {
@@ -18,7 +24,7 @@ import { Input } from "@/components/ui/input";
 
 import { Badge } from "@/components/ui/badge";
 import type { InternalNote } from "@/db/schema";
-import { addNote, setSettled, unlock, logout, reply, sync } from "./actions";
+import { addNote, setSettled, reply, sync } from "./actions";
 import type { Message } from "@/lib/mail";
 
 const samples: Message[] = [
@@ -77,19 +83,35 @@ export function Gate() {
             Open your inbox
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Sign in with your workspace password.
+            Sign in to your workspace.
           </p>
         </div>
         <form
+          method="post"
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
             run(async () => {
-              setError(!(await unlock(form)));
+              const response = await fetch("/api/auth/sign-in/email", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  email: form.get("email"),
+                  password: form.get("password"),
+                }),
+              }).catch(() => null);
+              if (response?.ok) window.location.replace("/");
+              else setError(true);
             });
           }}
         >
+          <Field.Root className="flex flex-col gap-2">
+            <Field.Label className="text-ui font-medium text-body">
+              Email
+            </Field.Label>
+            <Input name="email" type="email" autoComplete="username" required />
+          </Field.Root>
           <Field.Root invalid={error} className="flex flex-col gap-2">
             <Field.Label className="text-ui font-medium text-body">
               Password
@@ -108,7 +130,7 @@ export function Gate() {
                 role="alert"
                 className="text-ui text-destructive"
               >
-                Check your password and try again.
+                Check your email and password or try again later.
               </p>
             )}
           </Field.Root>
@@ -270,11 +292,30 @@ export function Desk({
           <Brand />
           <div className="flex min-w-0 items-center gap-0.5">
             {demo && <Badge className="mr-1">Demo</Badge>}
+            {!demo && (
+              <Tool
+                label="Settings"
+                icon={Settings}
+                onClick={() => window.location.assign("/settings")}
+              />
+            )}
             <ThemeToggle />
             <Tool
               label="Exit inbox"
               icon={LogOut}
-              onClick={() => (demo ? exit?.() : run(() => logout()))}
+              onClick={() =>
+                demo
+                  ? exit?.()
+                  : run(async () => {
+                      const res = await fetch("/api/auth/sign-out", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: "{}",
+                      }).catch(() => null);
+                      if (res?.ok) window.location.replace("/");
+                      else notify("Sign out failed. Try again.");
+                    })
+              }
             />
           </div>
         </header>

@@ -36,6 +36,15 @@ jobs:
         run: |
           pnpm db:migrate
           pnpm db:migrate
-      - run: pnpm test
+      - name: Verify tenant boundaries with a restricted role
+        env:
+          DATABASE_URL: postgres://postgres:local_ci_only@localhost:5432/postgres
+          LETTERDESK_DATABASE_URL: postgres://letterdesk_runtime:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef@localhost:5432/postgres
+          CONNECTOR_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          DELIVERY_TEST_TENANT: 00000000-0000-4000-8000-000000000001
+          ISOLATION_TEST_TENANT: 00000000-0000-4000-8000-000000000001
+        run: |
+          node db/setup-runtime.mjs
+          pnpm test
       - run: pnpm typecheck
       - run: pnpm build

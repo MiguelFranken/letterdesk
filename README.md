@@ -6,41 +6,51 @@ A small, self-hosted email inbox built with Next.js, shadcn/ui (Base UI), Neon P
 
 Hover over a row or focus it with the keyboard to **Settle** it. On touch screens use the visible action. Expand **Settled** at the bottom of the inbox to review or reopen a thread. Search includes settled conversations. Settlement is shared across the workspace and has no effect on external mailboxes.
 
-Run `pnpm db:migrate` before deploying this version. The thread_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
+Run `pnpm db:migrate` before deploying this version. The workspace_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
 
 ## Run locally
 
-1. Install Node.js 24+ and pnpm 10. Run `pnpm install --frozen-lockfile`.
-2. Copy `.env.example` to `.env.local`. Generate a unique workspace password with `openssl rand -hex 32`. Set INBOX_PASSWORD and DATABASE_URL. Use an isolated development database.
-3. Export a direct development DATABASE_URL in your shell and run `pnpm db:migrate`. Enable scale to zero. There are no scheduled sync jobs.
-4. Run `pnpm dev`. For Vercel, import the repo with the Next.js preset, set production variables and deploy. Keep secrets out of untrusted previews.
-5. Run `pnpm test`, `pnpm typecheck` and `pnpm build` before contributing. Optional project skills can be restored with `npx skills@latest install` if supported by your CLI. See [skills-lock.json](skills-lock.json) for sources. The installed Workflow package includes documentation in `node_modules/workflow/docs`.
+Use Node.js 24+, pnpm 10 and a disposable Postgres database. Install with `pnpm install --frozen-lockfile`. Use a private operator shell for provisioning. Never give the web process migration credentials.
 
-## Database changes
+1. Export a direct administrator `DATABASE_URL`. Run `pnpm db:migrate` to apply the checked-in Drizzle migrations. For Neon use a direct endpoint and verify-full TLS.
+2. Set `LETTERDESK_DATABASE_URL` to the same database using login `letterdesk_runtime` and a new 64-character hexadecimal password from `openssl rand -hex 32`. The app supports a pooled endpoint. Run `node db/setup-runtime.mjs` as administrator to create the role and grant limited access. Keep the role separate from the table owner.
+3. Generate independent `BETTER_AUTH_SECRET` and `CONNECTOR_KEY` values using the same random command once per secret. Back up the connector key securely. Changing it without re-encrypting existing settings makes them unreadable.
+4. Set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD` (12–128 characters) and `WORKSPACE_NAME` in the operator shell. Run `pnpm exec tsx db/provision.ts` to create a workspace and its first owner. Repeat with a different email for another workspace. Public sign-up is disabled.
+5. Put only the four runtime variables from .env.example in .env.local or Vercel. Set `BETTER_AUTH_URL` to the exact origin without a trailing slash. Start with `pnpm dev`. Keep production secrets out of previews. Set a new password under Settings → Account.
 
-Edit [the typed Drizzle schema](db/schema.ts), then run `pnpm db:generate --name describe_change`. Review the SQL and commit it together with the generated snapshot and journal. Never edit an applied migration. The initial migration uses IF NOT EXISTS to adopt the matching pre-Drizzle messages table. Verify legacy schemas before adoption.
+## Upgrade the original inbox
 
-CI checks for missing migrations and runs migrations twice on temporary Postgres. For releases, apply reviewed, backward-compatible migrations with `pnpm db:migrate` using a direct DATABASE_URL before deploying dependent code. Only the migration process needs that direct connection for its session lock. The app can use pooled Neon HTTP. Builds and previews do not migrate production. Apply destructive changes in a later release once older code no longer needs those columns.
+Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm exec tsx db/provision.ts --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the connector settings.
 
-## Connect one mailbox
+After validating sign-in and mail routing on the new deployment, execute db/finish-rollout.sql as migration owner before provisioning other tenants. This removes the old view names and temporary global uniqueness indexes. Earlier builds cannot read the renamed mail tables. Keep deployments using the shared password retired.
 
-Set INBOX_ADDRESS to a verified sending and receiving address. Set RESEND_API_KEY to a dedicated key with access to retrieve received emails and send replies. Redeploy after configuration changes. A full-access key can access your whole Resend team. Use a separate test account for development.
+## Connectors
 
-- **Manual sync** checks the newest 20 received messages across the account and imports matching mail. It does not change DNS or webhook settings. Use Refresh after a workflow runs.
-- **Automatic intake** requires a spare webhook slot. Add a new Resend endpoint for `email.received` at `https://your-host/api/webhooks/resend`. Set RESEND_WEBHOOK_SECRET to that endpoint's signing secret, redeploy and replay missed events. Leave existing endpoints intact. The route returns 503 when unconfigured and 401 for invalid signatures.
-- **Send reply** sends real plain text to the displayed reply address, which may come from Reply-To. Review it carefully. Replies are never automatic. A second inbox may also reply independently.
+In Settings, the owner sets a verified Resend sender and receiving mailbox, an API key and a receiving mode. Saving checks the format. A configured connection still requires the correct provider permissions and domain setup. Disabling it stops new intake and sending. Reconfiguration invalidates queued work using the old version.
+
+- **Signed forwarding bridge** uses a sending-only key and a unique random signing secret shared with your existing processor.
+- **Resend webhook** requires a full-access key and the webhook signing secret. Subscribe to email.received at the receiving URL displayed in Settings.
+- **Manual import** uses a full-access key. Sync mail checks the newest 20 received messages for matching recipients.
+
+The workspace ID in a receiving URL only selects a configuration. Signature and mailbox checks determine whether to accept mail. Unqualified webhook URLs resolve only to the original workspace. Generic webhook and Instagram adapters are placeholders.
+
+Add future adapters to lib/connectors/catalog.ts. Provide a server-side schema, field mapping, public summary and provider client following resend.ts. Use connectorStore for versioned, authenticated encryption scoped to the tenant and adapter. Never pass the private config to client components or workflow arguments.
+
+## Access and testing
+
+Better Auth email/password accounts have one workspace membership per user. Only owners can change connectors. Runtime mail, notes, settlements and connectors use Postgres row-level security with transaction-local workspace scope. Derive this scope from the signed-in user for every server action. Test with `pnpm typecheck`, `pnpm db:check`, `pnpm test` and `pnpm build`. CI runs the restricted-role and simulated delivery tests on disposable Postgres. Never set DELIVERY_TEST_TENANT on a live mailbox.
 
 The handler acknowledges after Workflow accepts the event. Steps retrieve mail, deduplicate on provider ID and link replies via In-Reply-To. Outgoing mail uses the stored reply UUID as a Resend idempotency key. Sent means provider acceptance. Inspect failed or stuck jobs in Vercel Workflows and verify Resend delivery before resending. A crash between saving a pending reply and starting the workflow can require manual recovery.
 
 ## Scope
 
-Experimental single workspace, single shared password, 12-hour sessions. Use a strong random password and restrict access. No per-agent permissions, attachment downloads, bulk historical sync or Instagram yet. The inbox loads the full mailbox and is intended for small volumes. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
+One mailbox per workspace. No self-service onboarding, attachment downloads, bulk historical sync or Instagram yet. The inbox loads the full mailbox and is intended for small volumes. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
 
 MIT licensed.
 
 ## Optional signed bridge
 
-Existing mail processors can POST new messages to `/api/webhooks/bridge` instead of registering another provider webhook. Set a unique random LETTERDESK_BRIDGE_SECRET of at least 32 characters on both services. Do not reuse the provider signing secret. The bridge works without a Resend API key. Configure INBOX_ADDRESS to constrain the receiving mailbox. For manual replies, configure INBOX_ADDRESS and a domain-restricted sending-only RESEND_API_KEY. Bridge mode disables manual import and skips reading sent mail. Outbound replies include the incoming Message-ID, but follow-up messages referencing only a sent Message-ID may start a new thread.
+Use the bridge receiving URL in Settings. Configure a unique signing secret of at least 32 characters on both services. Bridge mode skips reading sent mail. A reply referencing only an outbound Message-ID may start a new thread.
 
 Send JSON containing string fields id (provider email ID), recipient, sender (both lowercase addresses), subject, text, createdAt (ISO timestamp) and nullable messageId and parent (RFC Message-ID and In-Reply-To). Pass the current Unix time in milliseconds as X-Bridge-Time and the lowercase hex HMAC-SHA256 of `timestamp + "." + rawBody` as X-Bridge-Signature. The receiver accepts five minutes of skew and returns 204 after inserting or deduplicating. Retry using the same provider ID and a fresh signature. No attachments or automatic replies.
 
@@ -54,6 +64,6 @@ See [the design system](DESIGN.md) for screen states, theme tokens, navigation a
 
 ## Internal notes
 
-Select **Internal note**, type your message and choose **Add note**. Notes use the shared workspace identity **Team**. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
+Select **Internal note**, type your message and choose **Add note**. New notes use the signed-in author’s name. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
 
-Run `pnpm db:migrate` before updating. Private notes live in `conversation_notes`. Merge them only when rendering history. Keep replies, quoting, inbox previews, settlement and any Needs reply logic based solely on customer mail. Demo notes stay in memory.
+Run `pnpm db:migrate` before updating. Private notes live in `workspace_notes`. Merge them only when rendering history. Keep replies, quoting, inbox previews, settlement and any Needs reply logic based solely on customer mail. Demo notes stay in memory.

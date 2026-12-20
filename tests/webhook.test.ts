@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHmac } from "node:crypto";
-import { POST } from "../app/api/webhooks/resend/route";
+import { verifyEvent } from "../lib/connectors/ingress";
 
 test("webhook fails closed and verifies raw event signatures without sending mail", async () => {
-  delete process.env.RESEND_WEBHOOK_SECRET;
   const body = JSON.stringify({ type: "email.sent", data: {} });
   const request = (signature: string) =>
     new Request("https://example.org", {
@@ -17,14 +16,18 @@ test("webhook fails closed and verifies raw event signatures without sending mai
       },
     });
   const time = String(Math.floor(Date.now() / 1000));
-  assert.equal((await POST(request("bad"))).status, 503);
-  process.env.RESEND_WEBHOOK_SECRET =
-    "whsec_" + Buffer.from("test").toString("base64");
-  process.env.RESEND_API_KEY = "test";
-  process.env.INBOX_ADDRESS = "inbox@example.org";
-  assert.equal((await POST(request("bad"))).status, 401);
+  const config = {
+    mode: "webhook" as const,
+    apiKey: "test",
+    address: "inbox@example.org",
+    secret: "whsec_" + Buffer.from("test").toString("base64"),
+  };
+  await assert.rejects(verifyEvent(request("bad"), config));
   const signature = createHmac("sha256", "test")
     .update("evt_test." + time + "." + body)
     .digest("base64");
-  assert.equal((await POST(request(signature))).status, 204);
+  assert.equal(
+    (await verifyEvent(request(signature), config)).type,
+    "email.sent",
+  );
 });

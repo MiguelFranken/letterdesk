@@ -2,28 +2,34 @@ import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
 import { inbound } from "./validation";
 import { saveIncoming } from "./inbound";
-import { db, mail } from "./db";
+import { scoped } from "./db";
+import { active, resendAdapter } from "./connectors/resend";
 import { address, parentId, replyHeaders } from "./mail";
 
-export async function receive(id: string) {
+export async function receive(tenant: string, version: string, id: string) {
   "use workflow";
-  await importEmail(id);
+  await importEmail(tenant, version, id);
 }
 
-async function importEmail(id: string) {
+async function importEmail(tenant: string, version: string, id: string) {
   "use step";
+  const { config } = await active(tenant, version);
   if (
     (
-      await db()
-        .select({ id: messages.id })
-        .from(messages)
-        .where(eq(messages.providerId, id))
+      await scoped(tenant, (tx) =>
+        tx
+          .select({ id: messages.id })
+          .from(messages)
+          .where(eq(messages.providerId, id)),
+      )
     ).length
   )
     return;
-  const { data: m, error } = await mail().emails.receiving.get(id);
+  const { data: m, error } = await resendAdapter
+    .client(config)
+    .emails.receiving.get(id);
   if (error) throw Error(error.name);
-  const inbox = address(process.env.INBOX_ADDRESS!);
+  const inbox = config.address;
   if (
     !(m.received_for?.length ? m.received_for : m.to).some(
       (v) => v.trim().toLowerCase() === inbox,
@@ -40,6 +46,7 @@ async function importEmail(id: string) {
       .trim() ||
     "(No text content)";
   await saveIncoming(
+    tenant,
     inbound.parse({
       id,
       messageId: m.message_id,
@@ -52,67 +59,81 @@ async function importEmail(id: string) {
     }),
   );
 }
-export async function deliver(id: string) {
+export async function deliver(tenant: string, version: string, id: string) {
   "use workflow";
   try {
-    await sendReply(id);
+    await sendReply(tenant, version, id);
   } catch {
-    await fail(id);
+    await fail(tenant, id);
     return;
   }
-  await updateHeaders(id);
+  await updateHeaders(tenant, version, id);
 }
-async function fail(id: string) {
+async function fail(tenant: string, id: string) {
   "use step";
-  await db()
-    .update(messages)
-    .set({ status: "failed" })
-    .where(and(eq(messages.id, id), eq(messages.status, "pending")));
+  await scoped(tenant, (tx) =>
+    tx
+      .update(messages)
+      .set({ status: "failed" })
+      .where(and(eq(messages.id, id), eq(messages.status, "pending"))),
+  );
 }
-async function sendReply(id: string) {
+async function sendReply(tenant: string, version: string, id: string) {
   "use step";
-  const database = db();
-  const [m] = await database
-    .select()
-    .from(messages)
-    .where(
-      and(
-        eq(messages.id, id),
-        eq(messages.status, "pending"),
-        gt(messages.created_at, sql`now()-interval '23 hours'`),
-      ),
-    )
-    .limit(1);
+  const { config } = await active(tenant, version);
+  const [m] = await scoped(tenant, (tx) =>
+    tx
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.id, id),
+          eq(messages.status, "pending"),
+          gt(messages.created_at, sql`now()-interval '23 hours'`),
+        ),
+      )
+      .limit(1),
+  );
   if (!m) {
     if (
       (
-        await database
-          .select({ id: messages.id })
-          .from(messages)
-          .where(and(eq(messages.id, id), eq(messages.status, "sent")))
+        await scoped(tenant, (tx) =>
+          tx
+            .select({ id: messages.id })
+            .from(messages)
+            .where(and(eq(messages.id, id), eq(messages.status, "sent"))),
+        )
       ).length
     )
       return;
     throw Error("Expired reply");
   }
-  const [parent] = await database
-    .select({ internetId: messages.internetId })
-    .from(messages)
-    .where(
-      and(
-        eq(messages.thread, m.thread),
-        eq(messages.status, "received"),
-        eq(messages.sender, m.recipient),
-        eq(messages.recipient, m.sender),
-        lte(messages.created_at, m.created_at),
-      ),
-    )
-    .orderBy(desc(messages.created_at))
-    .limit(1);
+  const [parent] = await scoped(tenant, (tx) =>
+    tx
+      .select({ internetId: messages.internetId })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.thread, m.thread),
+          eq(messages.status, "received"),
+          eq(messages.sender, m.recipient),
+          eq(messages.recipient, m.sender),
+          // Compare in Postgres to preserve sub-millisecond precision.
+          lte(
+            messages.created_at,
+            tx
+              .select({ at: messages.created_at })
+              .from(messages)
+              .where(eq(messages.id, id)),
+          ),
+        ),
+      )
+      .orderBy(desc(messages.created_at))
+      .limit(1),
+  );
   if (!parent) throw Error("Missing parent");
-  if (m.sender !== address(process.env.INBOX_ADDRESS!))
-    throw Error("Mailbox changed");
-  const { data, error } = await mail().emails.send(
+  if (m.sender !== config.address) throw Error("Mailbox changed");
+  const { data, error } = await resendAdapter.client(config).emails.send(
     {
       from: m.sender,
       to: m.recipient,
@@ -123,25 +144,33 @@ async function sendReply(id: string) {
     { idempotencyKey: id },
   );
   if (error) throw Error(error.name);
-  await database
-    .update(messages)
-    .set({ status: "sent", providerId: data.id })
-    .where(eq(messages.id, id));
+  await scoped(tenant, (tx) =>
+    tx
+      .update(messages)
+      .set({ status: "sent", providerId: data.id })
+      .where(eq(messages.id, id)),
+  );
 }
-async function updateHeaders(id: string) {
+async function updateHeaders(tenant: string, version: string, id: string) {
   "use step";
   // A bridge deployment uses a sending-only key without permission to read sent mail.
-  if (process.env.LETTERDESK_BRIDGE_SECRET) return;
-  const database = db();
-  const [m] = await database
-    .select({ providerId: messages.providerId })
-    .from(messages)
-    .where(eq(messages.id, id));
+  const { config } = await active(tenant, version);
+  if (config.mode === "bridge") return;
+  const [m] = await scoped(tenant, (tx) =>
+    tx
+      .select({ providerId: messages.providerId })
+      .from(messages)
+      .where(eq(messages.id, id)),
+  );
   if (!m?.providerId) throw Error("Missing provider ID");
-  const { data, error } = await mail().emails.get(m.providerId);
+  const { data, error } = await resendAdapter
+    .client(config)
+    .emails.get(m.providerId);
   if (error || !data.message_id) throw Error("Message-ID unavailable");
-  await database
-    .update(messages)
-    .set({ internetId: data.message_id })
-    .where(eq(messages.id, id));
+  await scoped(tenant, (tx) =>
+    tx
+      .update(messages)
+      .set({ internetId: data.message_id })
+      .where(eq(messages.id, id)),
+  );
 }

@@ -18,6 +18,8 @@ async function main() {
     await client.query(
       "select pg_advisory_lock(hashtext('letterdesk:migrations'))",
     );
+    if (process.argv.includes("--rolling"))
+      await client.query("set letterdesk.rolling = 'on'");
     await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
     console.log("Migrations complete");
   } finally {
