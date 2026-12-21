@@ -534,7 +534,7 @@ export function Desk({
           suggestion={suggestion}
           recipient={current.sender}
           enabled={demo || (connected && current.recipient === mailbox)}
-          sendReply={async (body, id) => {
+          sendReply={async (body, id, original) => {
             if (demo)
               setLocal((prev) => [
                 {
@@ -548,7 +548,7 @@ export function Desk({
                 },
                 ...prev,
               ]);
-            else await reply(current.thread, body, id, current.id);
+            else await reply(current.thread, body, id, current.id, original);
           }}
           key={current.id}
           thread={current.thread}

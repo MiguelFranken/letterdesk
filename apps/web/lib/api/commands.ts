@@ -1,3 +1,4 @@
+import { configured } from "@/lib/team-memory";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { drafts, messages, settlements, apiReceipts } from "@/db/schema";
 import { receivedDigest } from "@/lib/revision";
@@ -7,6 +8,7 @@ import { replyInput } from "@/lib/validation";
 import { active } from "@/lib/channels/resend";
 import { lockThread, unanswered, addReplyDraft } from "@/lib/reply-drafts";
 import { start } from "workflow/api";
+import { seal } from "@/lib/vault";
 import { deliver } from "@/lib/process";
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
@@ -60,9 +62,17 @@ async function insertReply(
 
   return queued;
 }
-async function dispatch(tenant: string, version: string, id: string) {
+async function dispatch(
+  tenant: string,
+  version: string,
+  id: string,
+  learning?: string,
+) {
   try {
-    await start(deliver, [tenant, version, id]);
+    await start(
+      deliver,
+      learning ? [tenant, version, id, learning] : [tenant, version, id],
+    );
   } catch {
     await scoped(tenant, (tx) =>
       tx
@@ -78,8 +88,13 @@ export async function queueReply(
   id: string,
   content: string | { team: string; version: string },
   source?: string,
+  learning?: { team: string; draft?: string },
 ) {
   const { config, version } = await active(tenant);
+  const context =
+    learning && configured()
+      ? seal(tenant, "learn:" + id, learning)
+      : undefined;
   const inserted = await scoped(tenant, async (tx) => {
     await lockThread(tx, tenant, z.uuid().parse(thread));
     let text: string;
@@ -103,7 +118,7 @@ export async function queueReply(
     }
     return insertReply(tx, tenant, thread, id, text, config, source);
   });
-  if (inserted.length) await dispatch(tenant, version, id);
+  if (inserted.length) await dispatch(tenant, version, id, context);
 }
 export async function settle(
   tenant: string,

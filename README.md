@@ -136,3 +136,9 @@ Use Vercel Agent Runs and traces to inspect execution. Eve tracing disables inpu
 ## Developer API and remote MCP
 
 See [integration setup, scopes and examples](docs/api.md).
+
+### Team memory
+
+Connect a private Vercel Blob store with `BLOB_READ_WRITE_TOKEN` to enable learning. Keep production storage separate from previews. Owners can review, add, edit and erase the shared text under Settings → Reply agent → Memory. Explicit instructions take precedence. At 12,000 characters, shorten the document to resume learning.
+
+After provider acceptance, inbox replies and their available draft (up to 12,000 characters each) go through AI Gateway for one optional reusable lesson. This incurs model usage. Unchanged suggestions, API sends, notes and demo activity are excluded. The comparison uses the draft available in the editor, so reopening a saved edit can change the baseline. The workflow carries encrypted draft context. Private Blob holds team text and up to 100 message IDs for deduplication. Review generated lessons for accuracy and personal information. A failed read leaves drafting available, and conflicting writes skip learning to protect newer edits.

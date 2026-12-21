@@ -55,13 +55,14 @@ export async function sync() {
 }
 
 const reviewSchema = z.object({
+  original: z.string().max(30000).optional(),
   id: z.uuid(),
   version: z.uuid(),
   text: replyInput.shape.text,
 });
 export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
   const { tenant, team, userId, name } = await requireIdentity();
-  const { id, version, text } = reviewSchema.parse(data);
+  const { id, version, text, original } = reviewSchema.parse(data);
   const next = crypto.randomUUID();
   const [saved] = await scoped(tenant, (tx) =>
     tx
@@ -84,6 +85,7 @@ export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
   if (!saved) throw Error("Draft changed");
   const ticket = seal(tenant, "review:" + team + ":" + userId, {
     thread: saved.thread,
+    original,
     id,
     version: next,
     expires: Date.now() + 300000,
@@ -115,19 +117,27 @@ export async function confirmDraft(ticket: string) {
       thread: z.uuid(),
       id: z.uuid(),
       version: z.uuid(),
+      original: z.string().max(30000).optional(),
       expires: z.number().min(Date.now()),
     })
     .parse(
       unseal(
         tenant,
         "review:" + team + ":" + userId,
-        z.string().max(2048).parse(ticket),
+        z.string().max(180000).parse(ticket),
       ),
     );
-  await queueReply(tenant, approved.thread, approved.id, {
-    ...approved,
-    team,
-  });
+  await queueReply(
+    tenant,
+    approved.thread,
+    approved.id,
+    {
+      ...approved,
+      team,
+    },
+    undefined,
+    { team, draft: approved.original },
+  );
   revalidatePath("/");
 }
 export async function reply(
@@ -135,9 +145,17 @@ export async function reply(
   text: string,
   id: string,
   source?: string,
+  original?: string,
 ) {
-  const { tenant } = await requireIdentity();
-  await queueReply(tenant, thread, id, text, z.uuid().optional().parse(source));
+  const { tenant, team } = await requireIdentity();
+  await queueReply(
+    tenant,
+    thread,
+    id,
+    text,
+    z.uuid().optional().parse(source),
+    { team, draft: z.string().max(30000).optional().parse(original) },
+  );
   revalidatePath("/");
 }
 export async function setSettled(input: unknown) {

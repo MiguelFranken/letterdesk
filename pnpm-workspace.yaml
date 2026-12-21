@@ -42,6 +42,7 @@ catalog:
   "@types/pg": "8.23.1"
   "@types/react": "19.3.4"
   "@types/react-dom": "19.3.0"
+  "@vercel/blob": "3.0.1"
   "@vercel/connect": "3.0.6"
   "@vitest/coverage-v8": "5.1.2"
   "ai": "7.1.17"

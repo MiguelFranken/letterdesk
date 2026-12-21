@@ -1,3 +1,4 @@
+import * as memory from "@/lib/team-memory";
 import { randomUUID } from "node:crypto";
 import { expect, vi, test } from "vitest";
 import { createTenant, addMember } from "./fixtures";
@@ -23,7 +24,7 @@ import { invoke } from "@/lib/mcp/store";
 const { session, start, create } = vi.hoisted(() => ({
   session:
     vi.fn<() => Awaited<ReturnType<typeof addMember>> & { name?: string }>(),
-  start: vi.fn<() => Promise<void>>(),
+  start: vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
   create: vi.fn<() => Promise<unknown>>(),
 }));
 vi.mock("@/lib/session", () => ({
@@ -126,6 +127,7 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
     id: d.id,
     version: unchanged.version,
     text: "Wednesday at 2",
+    original: d.body,
   });
   expect(await lastEditor()).toBe("Casey Jones");
   await expect(confirmDraft(first.ticket)).rejects.toThrow("Draft changed");
@@ -133,6 +135,8 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
   await expect(confirmDraft(next.ticket)).rejects.toThrow(/authenticat/i);
   session.mockReturnValue(owner);
   expect(start).not.toHaveBeenCalled();
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock");
+  const learn = vi.spyOn(memory, "learn").mockResolvedValue(undefined);
   await confirmDraft(next.ticket);
   await expect(confirmDraft(next.ticket)).rejects.toThrow("Draft changed");
   expect(start).toHaveBeenCalledOnce();
@@ -146,7 +150,16 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
   );
   vi.stubGlobal("fetch", send);
   const { version } = await active(tenant);
-  await deliver(tenant, version, d.id);
+  const context = start.mock.calls[0][1][3];
+  expect(learn).not.toHaveBeenCalled();
+  await deliver(tenant, version, d.id, context);
+  expect(learn).toHaveBeenCalledWith(
+    tenant,
+    owner.team,
+    d.id,
+    "Wednesday at 2",
+    d.body,
+  );
   await deliver(tenant, version, d.id);
   expect(send).toHaveBeenCalledOnce();
   expect(await scoped(tenant, (tx) => tx.select().from(drafts))).toEqual([]);

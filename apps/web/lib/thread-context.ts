@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { messages, agentProfiles } from "@/db/schema";
 import { scoped } from "./db";
+import { guidance } from "./team-memory";
 import { samples } from "./samples";
 export async function exchange(tenant: string, thread: string, full = false) {
   const rows = await scoped(tenant, (tx) => {
@@ -48,6 +49,7 @@ export async function snapshot(
         );
   return {
     profile,
+    memory: tenant === "demo" ? undefined : await guidance(tenant, team),
     exchange: rows.map(({ subject, body, status, created_at }) => ({
       subject,
       body,

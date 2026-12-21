@@ -1,3 +1,5 @@
+import { learn } from "./team-memory";
+import { unseal } from "./vault";
 import { executeRun } from "./automation-runner";
 import { renderReply } from "./system-mail";
 import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
@@ -70,7 +72,12 @@ async function importEmail(tenant: string, version: string, id: string) {
     }),
   );
 }
-export async function deliver(tenant: string, version: string, id: string) {
+export async function deliver(
+  tenant: string,
+  version: string,
+  id: string,
+  context?: string,
+) {
   "use workflow";
   try {
     await sendReply(tenant, version, id);
@@ -78,7 +85,28 @@ export async function deliver(tenant: string, version: string, id: string) {
     await fail(tenant, id);
     return;
   }
-  await updateHeaders(tenant, version, id);
+  await Promise.all([
+    updateHeaders(tenant, version, id),
+    context ? learnReply(tenant, id, context) : undefined,
+  ]);
+}
+async function learnReply(tenant: string, id: string, context: string) {
+  "use step";
+  try {
+    const { team, draft } = unseal(tenant, "learn:" + id, context) as {
+      team: string;
+      draft?: string;
+    };
+    const [mail] = await scoped(tenant, (tx) =>
+      tx
+        .select({ body: messages.body })
+        .from(messages)
+        .where(and(eq(messages.id, id), eq(messages.status, "sent"))),
+    );
+    if (mail) await learn(tenant, team, id, mail.body, draft);
+  } catch {
+    console.warn("Skipped reply learning");
+  }
 }
 async function fail(tenant: string, id: string) {
   "use step";

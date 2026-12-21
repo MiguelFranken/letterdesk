@@ -33,6 +33,7 @@ type Turn = {
   reply: string;
   messageId: string;
   kind: AgentBlock["kind"];
+  original?: string;
   sent?: boolean;
   attached?: boolean;
 };
@@ -99,7 +100,7 @@ export function DraftPanel({
   suggestion?: ReplyDraft;
   recipient: string;
   enabled: boolean;
-  sendReply: (text: string, id: string) => Promise<void>;
+  sendReply: (text: string, id: string, original: string) => Promise<void>;
   servers: { id: string; name: string; status?: string }[];
   thread: string;
   subject: string;
@@ -317,7 +318,15 @@ export function DraftPanel({
         )}
         {rows.map(
           (
-            { request, reply, kind, messageId, sent, attached: usedDraft },
+            {
+              request,
+              reply,
+              original,
+              kind,
+              messageId,
+              sent,
+              attached: usedDraft,
+            },
             i,
           ) => {
             const streaming = i === turns.length;
@@ -354,7 +363,13 @@ export function DraftPanel({
                     edit={(value) =>
                       setTurns((prev) =>
                         prev.map((turn, index) =>
-                          index === i ? { ...turn, reply: value } : turn,
+                          index === i
+                            ? {
+                                ...turn,
+                                original: turn.original ?? turn.reply,
+                                reply: value,
+                              }
+                            : turn,
                         ),
                       )
                     }
@@ -372,9 +387,15 @@ export function DraftPanel({
                             id: attached.id,
                             version: attached.version,
                             text: reply,
+                            original: original ?? reply,
                           });
                           await confirmDraft(ticket);
-                        } else await sendReply(reply.trim(), messageId);
+                        } else
+                          await sendReply(
+                            reply.trim(),
+                            messageId,
+                            original ?? reply,
+                          );
                         setTurns((prev) =>
                           prev.map((turn, index) =>
                             index === i ? { ...turn, sent: true } : turn,

@@ -39,6 +39,7 @@
     "@orpc/zod": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@types/mdx": "catalog:",
+    "@vercel/blob": "catalog:",
     "@vercel/connect": "catalog:",
     "ai": "catalog:",
     "better-auth": "catalog:",

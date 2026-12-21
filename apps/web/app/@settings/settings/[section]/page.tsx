@@ -1,3 +1,4 @@
+import { MemorySettings } from "@/app/settings/memory";
 import { Developer } from "@/app/settings/developer";
 import { desc } from "drizzle-orm";
 import { automations, runs } from "@/db/schema";
@@ -40,7 +41,7 @@ export default async function Settings({
 
       section === "teams" ? roster(who.tenant, who.owner) : null,
 
-      section === "agent" || section === "automations"
+      section === "memory" || section === "agent" || section === "automations"
         ? teamGroups(who.tenant)
         : null,
       section === "agent" && who.owner
@@ -91,6 +92,9 @@ export default async function Settings({
                 .length,
             }))}
           />
+        )}
+        {section === "memory" && groups && (
+          <MemorySettings groups={groups} initial={who.team} />
         )}
         {profiles && groups && (
           <AgentSettings
