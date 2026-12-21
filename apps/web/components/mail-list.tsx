@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -76,7 +76,6 @@ export function MailList({
   }, []);
   function row(ms: Message[], done: boolean) {
     const latest = ms[0];
-    const sender = ms.find((m) => m.status === "received")?.sender;
     const label = done ? "Reopen" : "Settle";
     const Icon = done ? RotateCcw : Check;
     return (
@@ -93,34 +92,7 @@ export function MailList({
               : "py-2.5",
           )}
         >
-          <span className="flex w-full items-center gap-2">
-            <span className="grid size-4.5 shrink-0 place-items-center rounded bg-identity/10 text-xs font-medium text-identity uppercase">
-              {sender?.[0]}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
-              {done ? latest.subject || "(No subject)" : sender}
-            </span>
-            <span className="group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
-              <Timestamp value={latest.created_at} />
-            </span>
-          </span>
-          {!done && (
-            <>
-              <span className="flex w-full items-center gap-2">
-                <span className="truncate text-sm font-heading">
-                  {latest.subject || "(No subject)"}
-                </span>
-                {ms.length > 1 && (
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {ms.length}
-                  </span>
-                )}
-              </span>
-              <span className="w-full truncate text-xs leading-5 text-muted-foreground">
-                {latest.body.slice(0, 200)}
-              </span>
-            </>
-          )}
+          <ThreadPreview ms={ms} done={done} />
         </button>
         <button
           type="button"
@@ -237,3 +209,48 @@ export function MailList({
     </>
   );
 }
+
+// Selection changes only affect the surrounding buttons.
+const ThreadPreview = memo(function ThreadPreview({
+  ms,
+  done,
+}: {
+  ms: Message[];
+  done: boolean;
+}) {
+  const latest = ms[0];
+  const sender = ms.find((m) => m.status === "received")?.sender;
+  return (
+    <>
+      {" "}
+      <span className="flex w-full items-center gap-2">
+        <span className="grid size-4.5 shrink-0 place-items-center rounded bg-identity/10 text-xs font-medium text-identity uppercase">
+          {sender?.[0]}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
+          {done ? latest.subject || "(No subject)" : sender}
+        </span>
+        <span className="group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
+          <Timestamp value={latest.created_at} />
+        </span>
+      </span>
+      {!done && (
+        <>
+          <span className="flex w-full items-center gap-2">
+            <span className="truncate text-sm font-heading">
+              {latest.subject || "(No subject)"}
+            </span>
+            {ms.length > 1 && (
+              <span className="font-mono text-xs text-muted-foreground">
+                {ms.length}
+              </span>
+            )}
+          </span>
+          <span className="w-full truncate text-xs leading-5 text-muted-foreground">
+            {latest.body.slice(0, 200)}
+          </span>
+        </>
+      )}
+    </>
+  );
+});

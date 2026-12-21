@@ -17,6 +17,7 @@ import {
   useEffect,
   useRef,
 } from "react";
+import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   PanelLeftClose,
@@ -325,13 +326,15 @@ export function Desk({
               <div className="flex items-center gap-1 px-3 py-2">
                 <div className="mr-auto flex min-w-0 items-center gap-0.5">
                   {!demo && (
-                    <Tool
-                      label="Settings"
-                      icon={Settings}
-                      onClick={() =>
-                        router.push("/settings/teams", { scroll: false })
-                      }
-                    />
+                    <Link
+                      href="/settings/teams"
+                      scroll={false}
+                      aria-label="Settings"
+                      title="Settings"
+                      className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-selected hover:text-foreground"
+                    >
+                      <Settings size={16} />
+                    </Link>
                   )}
                   <a
                     href="/docs"

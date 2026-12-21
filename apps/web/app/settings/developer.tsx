@@ -9,23 +9,23 @@ import { Button } from "@letterdesk/ui/components/button";
 import { resource } from "@/lib/api/access";
 export async function Developer() {
   const who = await requireIdentity();
-  const keys = who.owner
-    ? await scoped(who.tenant, (tx) => tx.select().from(apiKeys))
-    : [];
-  const apps = await db()
-    .select({
-      name: oauthClient.name,
-      id: oauthConsent.clientId,
-      scopes: oauthConsent.scopes,
-    })
-    .from(oauthConsent)
-    .innerJoin(oauthClient, eq(oauthConsent.clientId, oauthClient.clientId))
-    .where(
-      and(
-        eq(oauthConsent.userId, who.userId),
-        eq(oauthConsent.referenceId, who.tenant + ":" + who.team),
+  const [keys, apps] = await Promise.all([
+    who.owner ? scoped(who.tenant, (tx) => tx.select().from(apiKeys)) : [],
+    db()
+      .select({
+        name: oauthClient.name,
+        id: oauthConsent.clientId,
+        scopes: oauthConsent.scopes,
+      })
+      .from(oauthConsent)
+      .innerJoin(oauthClient, eq(oauthConsent.clientId, oauthClient.clientId))
+      .where(
+        and(
+          eq(oauthConsent.userId, who.userId),
+          eq(oauthConsent.referenceId, who.tenant + ":" + who.team),
+        ),
       ),
-    );
+  ]);
   return (
     <div className="space-y-8 text-ui">
       <section className="space-y-3">

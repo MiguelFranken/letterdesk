@@ -5,8 +5,16 @@ import { privateRouter } from "@/lib/api/inbox";
 import { createRouterClient } from "@orpc/server";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, dehydrate } from "@tanstack/react-query";
-export const dynamic = "force-dynamic";
-export default async function Page() {
+import { Suspense } from "react";
+import { InboxPlaceholder } from "./placeholders";
+export default function Page() {
+  return (
+    <Suspense fallback={<InboxPlaceholder />}>
+      <SessionInbox />
+    </Suspense>
+  );
+}
+async function SessionInbox() {
   const who = await identity();
   if (!who) {
     const user = (await currentSession())?.user;

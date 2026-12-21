@@ -116,11 +116,7 @@ export function ChannelPicker({
             </div>
             {!demo && (
               <div className="mt-2 border-t pt-2">
-                <Link
-                  prefetch={false}
-                  href="/settings/channels"
-                  className={item}
-                >
+                <Link href="/settings/channels" className={item}>
                   <Settings size={16} className="text-muted-foreground" />
                   Manage channels
                 </Link>
