@@ -6,7 +6,8 @@ import { scoped } from "@/lib/db";
 import { POST as context } from "@/app/api/agent-context/route";
 import { messages, notes, teams, agentProfiles } from "@/db/schema";
 import { POST } from "@/app/api/draft/route";
-const { identity, create, end, attach } = vi.hoisted(() => ({
+const { identity, create, end, attach, scopes } = vi.hoisted(() => ({
+  scopes: vi.fn<(scope: unknown) => void>(),
   attach: vi.fn<(id: string) => unknown>(),
   identity: vi.fn<() => Promise<{ tenant: string; team: string } | null>>(),
   create: vi.fn<(input: { message: string }) => Promise<unknown>>(),
@@ -15,6 +16,9 @@ const { identity, create, end, attach } = vi.hoisted(() => ({
 vi.mock("@/lib/session", () => ({ identity }));
 vi.mock("eve/client", () => ({
   Client: class {
+    constructor({ headers }: { headers: Record<string, string> }) {
+      scopes(JSON.parse(headers["x-letterdesk-scope"]));
+    }
     sessions = { create, attach };
   },
 }));
@@ -88,6 +92,9 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   expect(await (await ask(thread)).json()).toEqual({ reply: "Draft text" });
   expect(end).toHaveBeenCalledOnce();
   expect(create.mock.calls[0][0].message).not.toContain("First");
+  expect(scopes).toHaveBeenLastCalledWith(
+    expect.objectContaining({ hasDraft: false }),
+  );
   const currentDraft = "Edited by operator ".repeat(400);
   create.mockResolvedValueOnce({
     session: { end },
@@ -102,8 +109,12 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     ready: true,
     reply: "Hello there!",
   });
-  expect(JSON.parse(create.mock.calls[1][0].message)).toMatchObject({
-    sidebar: true,
+  expect(scopes).toHaveBeenLastCalledWith(
+    expect.objectContaining({ hasDraft: true }),
+  );
+  expect(JSON.parse(create.mock.calls[1][0].message)).toEqual({
+    request: "Draft",
+
     currentDraft,
   });
   expect((await ask(thread, { currentDraft: "x".repeat(30001) })).status).toBe(
@@ -240,6 +251,7 @@ test("approval continues only the original member's scoped session", async () =>
     await ask(thread, { server: "all" }, origin, draftStream),
     () => {},
   );
+  expect(scopes.mock.lastCall?.[0]).not.toHaveProperty("server");
   if (!approval) throw Error("Expected approval");
   expect(approval.prompts).toEqual(["Allow lookup?"]);
   expect(end).not.toHaveBeenCalled();
