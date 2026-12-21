@@ -97,28 +97,31 @@ export async function POST(req: Request) {
   if (!rows.some((m) => m.status === "received")) return fail(404);
   if (!(await allowed(who?.tenant ?? "local-demo"))) return fail(429);
   const selected = parsed.data.server;
-  const versions =
+  const connectors =
     who && selected
-      ? (await list(who))
-          .filter((s) => selected === "all" || s.id === selected)
-          .map((s) => s.id + ":" + s.version)
-          .sort()
+      ? (await list(who)).filter((s) => selected === "all" || s.id === selected)
       : [];
-  if (selected && selected !== "all" && !versions.length) return fail(409);
+  if (selected && selected !== "all" && !connectors.length) return fail(409);
   const catalogKey = createHash("sha256")
-    .update(versions.join(","))
+    .update(
+      connectors
+        .map((s) => s.id + ":" + s.version)
+        .sort()
+        .join(","),
+    )
     .digest("hex");
   const scope = {
     tenant: who?.tenant ?? "demo",
     team: who?.team ?? "demo",
     thread,
     userId: who?.userId ?? "demo",
-    server: parsed.data.server,
+    server: connectors.some((s) => s.tools.some((t) => t.mode !== "off"))
+      ? selected
+      : undefined,
   };
   const message = JSON.stringify({
-    sidebar: true,
     currentDraft: parsed.data.currentDraft,
-    history,
+    history: history.length ? history : undefined,
     request,
   });
   try {
@@ -129,6 +132,7 @@ export async function POST(req: Request) {
         "x-letterdesk-zone": parsed.data.zone,
         "x-letterdesk-scope": JSON.stringify({
           ...scope,
+          hasDraft: !!parsed.data.currentDraft?.trim(),
           expires: Date.now() + 360000,
         }),
       },
