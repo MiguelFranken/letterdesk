@@ -7,7 +7,9 @@ import { active, saveConnector } from "@/lib/connectors/resend";
 import { POST } from "@/app/api/webhooks/resend/route";
 import { receive } from "@/lib/process";
 
-const start = vi.hoisted(() => vi.fn());
+const start = vi.hoisted(() =>
+  vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
+);
 vi.mock("workflow/api", () => ({ start }));
 
 async function connector() {
@@ -72,7 +74,7 @@ test("receiving ignores misrouted email and retries, storing the reply address a
     created_at: new Date().toISOString(),
   };
   const fetchMail = vi
-    .fn()
+    .fn<typeof fetch>()
     .mockResolvedValueOnce(
       Response.json({ ...message, received_for: ["elsewhere@example.org"] }),
     )

@@ -33,6 +33,10 @@ jobs:
           pull=$!
           pnpm install --frozen-lockfile
           wait "$pull"
+      - name: Lint and check formatting
+        run: |
+          pnpm lint
+          pnpm format:check
       - name: Check migration history and schema drift
         run: |
           pnpm db:check

@@ -10,14 +10,16 @@ import { configure, sync, addNote, setSettled, reply } from "@/app/actions";
 import { inboxRevision, settledThreads } from "@/lib/revision";
 
 const { session, start } = vi.hoisted(() => ({
-  session: vi.fn(),
-  start: vi.fn(),
+  session: vi.fn<() => { tenant: string; owner?: boolean; name?: string }>(),
+  start: vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
 }));
 vi.mock("@/lib/session", () => ({
   identity: session,
   requireIdentity: session,
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn<(path: string) => void>(),
+}));
 vi.mock("workflow/api", () => ({ start }));
 
 async function mailbox() {
@@ -159,7 +161,7 @@ test("only owners can reconfigure mail and manual sync queues unseen recipients 
     newest = randomUUID();
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValueOnce(
+    vi.fn<typeof fetch>().mockResolvedValueOnce(
       Response.json({
         data: [
           { to, id: newest },

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Check, ListFilter, Inbox, Mail, Search, Settings } from "lucide-react";
@@ -101,7 +102,9 @@ export function ConnectionPicker({
                   onClick={() => choose(address)}
                 >
                   <Mail size={16} className="shrink-0 text-identity" />
-                  <span className="min-w-0 flex-1 wrap-anywhere">{address}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    {address}
+                  </span>
                   {value === address && (
                     <Check size={15} className="shrink-0 text-identity" />
                   )}
@@ -115,10 +118,10 @@ export function ConnectionPicker({
             </div>
             {!demo && (
               <div className="mt-2 border-t pt-2">
-                <a href="/settings" className={item}>
+                <Link prefetch={false} href="/settings" className={item}>
                   <Settings size={16} className="text-muted-foreground" />
                   Manage connections
-                </a>
+                </Link>
               </div>
             )}
           </Popover.Popup>

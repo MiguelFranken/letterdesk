@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "unicorn", "oxc", "vitest"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": [
+    "drizzle/**",
+    "coverage/**",
+    ".next/**",
+    ".agents/**",
+    "next-env.d.ts"
+  ]
+}

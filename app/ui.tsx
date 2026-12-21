@@ -181,26 +181,38 @@ export function Desk({
     [visibleNotes, current?.thread],
   );
 
-  const waiting =
-    messages.some(
-      (m) =>
-        m.status === "pending" &&
-        Date.now() - Date.parse(m.created_at) < 120000,
-    ) || note.startsWith("Importing");
-  const [slow, setSlow] = useState(false);
+  const pendingMail = messages.find((m) => m.status === "pending");
+  const importing = note.startsWith("Importing");
+  const [expired, setExpired] = useState<string>();
+  const [slowed, setSlowed] = useState<string>();
+  const pendingId = pendingMail?.id;
+  const created = pendingMail?.created_at;
+  const waiting = importing || (pendingId !== expired && !!pendingId);
   const offline = useInboxPolling(
     !demo && (bridge || webhook || waiting) ? revision : undefined,
-    waiting && !slow,
+    importing || (waiting && pendingId !== slowed),
   );
   useEffect(() => {
-    setSlow(false);
-    if (!waiting) return;
-    const end = setTimeout(() => {
-      setSlow(true);
-      notify((prev) => (prev.startsWith("Importing") ? "" : prev));
-    }, 30000);
+    if (!pendingId || !created) return;
+    const remaining = Date.parse(created) + 120000 - Date.now();
+    const expire = setTimeout(
+      () => setExpired(pendingId),
+      Math.max(0, remaining),
+    );
+    const slow = setTimeout(() => setSlowed(pendingId), 30000);
+    return () => {
+      clearTimeout(expire);
+      clearTimeout(slow);
+    };
+  }, [pendingId, created]);
+  useEffect(() => {
+    if (!importing) return;
+    const end = setTimeout(
+      () => notify((prev) => (prev.startsWith("Importing") ? "" : prev)),
+      30000,
+    );
     return () => clearTimeout(end);
-  }, [waiting]);
+  }, [importing]);
   function refresh() {
     router.refresh();
     notify("");

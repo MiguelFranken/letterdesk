@@ -58,8 +58,14 @@ export default async function Page() {
         created_at: n.created_at.toISOString(),
       }))}
       settledIds={settledThreads(rows)}
-      messages={rows.map(({ settlement: _, ...m }) => ({
-        ...m,
+      messages={rows.map((m) => ({
+        id: m.id,
+        thread: m.thread,
+        sender: m.sender,
+        recipient: m.recipient,
+        subject: m.subject,
+        body: m.body,
+        status: m.status,
         created_at: m.created_at.toISOString(),
       }))}
       connected={!!connector?.enabled}

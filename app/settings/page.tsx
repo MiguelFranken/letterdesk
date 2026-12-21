@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TeamSettings } from "./team";
 import { roster } from "@/lib/teams";
 import { redirect } from "next/navigation";
@@ -15,13 +16,14 @@ export default async function Settings() {
   return (
     <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-8">
       <header className="flex h-16 items-center justify-between">
-        <a
+        <Link
+          prefetch={false}
           href="/"
           className="flex items-center gap-2 text-ui text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft size={16} />
           Inbox
-        </a>
+        </Link>
         <ThemeToggle />
       </header>
       <h1 className="text-2xl font-heading tracking-tight">Settings</h1>

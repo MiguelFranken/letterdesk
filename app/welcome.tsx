@@ -88,6 +88,13 @@ export function Welcome({
   const [notice, inform] = useState("");
   const [invite, setInvite] = useState("");
   const [verification, setVerification] = useState("");
+  const [register, setRegister] = useState(false);
+  const [name, setName] = useState(person?.name ?? "");
+  const [mode, choose] = useState<"create" | "join">("create");
+  const [team, setTeam] = useState("");
+  const [done, finish] = useState(false);
+  const [error, showError] = useState("");
+  const [busy, start] = useTransition();
   useEffect(() => {
     function readMailLink() {
       const token = new URLSearchParams(location.hash.slice(1)).get("verify");
@@ -117,13 +124,6 @@ export function Welcome({
     window.addEventListener("hashchange", readMailLink);
     return () => window.removeEventListener("hashchange", readMailLink);
   }, [person]);
-  const [register, setRegister] = useState(false);
-  const [name, setName] = useState(person?.name ?? "");
-  const [mode, choose] = useState<"create" | "join">("create");
-  const [team, setTeam] = useState("");
-  const [done, finish] = useState(false);
-  const [error, showError] = useState("");
-  const [busy, start] = useTransition();
   const title = verification
     ? "Confirm your email"
     : done

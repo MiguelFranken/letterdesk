@@ -4,13 +4,13 @@
 
 The single App Router page selects the workspace gate or authenticated mailbox. The sample inbox renders the same mailbox with in-memory content. Keep authentication, authorization and delivery in the existing server actions.
 
-| Area | States and interaction |
-| --- | --- |
-| Workspace gate | Password, signing in, invalid credentials, sample inbox, theme |
-| Mail list | Search, selected row, no matches, empty inbox, refresh, manual sync, import and connection feedback |
-| Conversation | Chronological messages, sender and recipient, UTC date and time, previous and next, mobile back |
-| Composer | Per-thread draft, empty, read-only configuration, busy, simulated send, actual reply |
-| Delivery | Received, pending, sent, unconfirmed, polling, idle and retry |
+| Area           | States and interaction                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| Workspace gate | Password, signing in, invalid credentials, sample inbox, theme                                      |
+| Mail list      | Search, selected row, no matches, empty inbox, refresh, manual sync, import and connection feedback |
+| Conversation   | Chronological messages, sender and recipient, UTC date and time, previous and next, mobile back     |
+| Composer       | Per-thread draft, empty, read-only configuration, busy, simulated send, actual reply                |
+| Delivery       | Received, pending, sent, unconfirmed, polling, idle and retry                                       |
 
 ## Conventions
 

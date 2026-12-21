@@ -4,8 +4,10 @@ import { POST } from "@/app/api/auth/[...all]/route";
 import { confirmAddress, onboard, changeTeam } from "@/app/team-actions";
 import { identity } from "@/lib/session";
 
-const headers = vi.hoisted(() => vi.fn());
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const headers = vi.hoisted(() => vi.fn<() => Headers>());
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn<(path: string) => void>(),
+}));
 vi.mock("next/headers", () => ({ headers }));
 const origin = "http://localhost:3000";
 function request(path: string, body: object, source = origin) {
@@ -31,7 +33,9 @@ test("registration requires a confirmed address before onboarding and sign-out r
     password: randomUUID(),
     name: "Owner",
   };
-  const fetchMail = vi.fn(async (_url: unknown, _options: RequestInit) =>
+  const fetchMail = vi.fn<
+    (url: unknown, options: RequestInit) => Promise<Response>
+  >(async (_url: unknown, _options: RequestInit) =>
     Response.json({ id: randomUUID() }),
   );
   vi.stubGlobal("fetch", fetchMail);

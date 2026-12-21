@@ -28,17 +28,21 @@ Each account belongs to one workspace and one team at a time. Teams are organiza
 
 Invites expire after 24 hours and require the invited address. Register or sign in from the invitation link, then choose Join team. If you confirm in another tab, reopen the invitation there or paste the included code. Each workspace allows ten pending invitations and up to twenty invitations per hour.
 
+## Code quality
+
+Run `pnpm lint` for Oxlint and `pnpm format:check` for Oxfmt. Use `pnpm lint:fix` for automatic lint fixes and `pnpm format` to format the repository. CI checks both without modifying files. Keep generated Drizzle history and the pnpm lockfile under their respective generators.
+
 ## Testing
 
 Install dependencies with `pnpm install --frozen-lockfile`. No application credentials or running app are required.
 
-| Command | Scope |
-| --- | --- |
-| `pnpm test:unit` | Pure logic, validation, signatures and email rendering. No Docker required. |
-| `pnpm test:watch` | Rerun affected unit tests during development. |
-| `pnpm test:integration` | Real PostgreSQL, Better Auth, server actions, webhook handlers and simulated provider calls. |
-| `pnpm test` | Both Vitest projects. |
-| `pnpm test:coverage` | Both projects with V8 coverage and thresholds for libraries, API routes and actions. Open `coverage/index.html`. |
+| Command                 | Scope                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:unit`        | Pure logic, validation, signatures and email rendering. No Docker required.                                      |
+| `pnpm test:watch`       | Rerun affected unit tests during development.                                                                    |
+| `pnpm test:integration` | Real PostgreSQL, Better Auth, server actions, webhook handlers and simulated provider calls.                     |
+| `pnpm test`             | Both Vitest projects.                                                                                            |
+| `pnpm test:coverage`    | Both projects with V8 coverage and thresholds for libraries, API routes and actions. Open `coverage/index.html`. |
 
 For integration tests, start Docker locally. Vitest creates one disposable PostgreSQL 17 container per run, publishes a random loopback port, applies the migrations twice, and provisions the restricted runtime role. The first run may download the image. Tests use generated credentials and independent workspaces. The container is removed at teardown. A missing Docker daemon fails the run. Never supply production database URLs for tests.
 

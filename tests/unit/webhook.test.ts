@@ -21,7 +21,9 @@ test("webhook fails closed and verifies raw event signatures without sending mai
     address: "inbox@example.org",
     secret: "whsec_" + Buffer.from("test").toString("base64"),
   };
-  await expect(verifyEvent(request("bad"), config)).rejects.toThrow();
+  await expect(verifyEvent(request("bad"), config)).rejects.toThrow(
+    /signature/i,
+  );
   const signature = createHmac("sha256", "test")
     .update("evt_test." + time + "." + body)
     .digest("base64");
