@@ -2,11 +2,11 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 80,
   "ignorePatterns": [
-    "drizzle/**",
-    "coverage/**",
-    ".next/**",
+    "**/drizzle/**",
+    "**/coverage/**",
+    "**/.next/**",
     ".agents/**",
-    "next-env.d.ts",
+    "**/next-env.d.ts",
     "pnpm-lock.yaml"
   ]
 }

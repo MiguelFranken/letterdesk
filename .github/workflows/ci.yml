@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
@@ -33,23 +34,19 @@ jobs:
           pull=$!
           pnpm install --frozen-lockfile
           wait "$pull"
-      - name: Lint and check formatting
-        run: |
-          pnpm lint
-          pnpm format:check
       - name: Check migration history and schema drift
         run: |
           pnpm db:check
           pnpm db:generate
-          test -z "$(git status --porcelain -- drizzle)"
-      - name: Typecheck and run all Vitest projects
+          test -z "$(git status --porcelain -- apps/web/drizzle)"
+      - name: Run workspace checks and all Vitest projects
         run: |
-          pnpm typecheck &
-          types=$!
+          pnpm check &
+          checks=$!
           pnpm test:coverage
-          wait "$types"
+          wait "$checks"
           node <<'JS' >> "$GITHUB_STEP_SUMMARY"
-          const { total } = require('./coverage/coverage-summary.json')
+          const { total } = require('./apps/web/coverage/coverage-summary.json')
           console.log('### Vitest coverage\n\n| Metric | Covered | Total | % |\n| --- | ---: | ---: | ---: |')
           for (const key of ['lines', 'branches', 'functions', 'statements']) {
             const { covered, total: count, pct } = total[key]
@@ -58,8 +55,8 @@ jobs:
           JS
       - uses: actions/cache@v6
         with:
-          path: .next/cache
-          key: next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'db/**', '*.config.*', 'tsconfig.json') }}
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/app/**', 'apps/web/components/**', 'apps/web/lib/**', 'apps/web/db/**', 'apps/web/package.json', 'packages/*/src/**', 'packages/*/package.json', 'packages/*/tsconfig.json', 'turbo.json', 'pnpm-workspace.yaml', 'apps/web/*.config.*', 'apps/web/tsconfig.json') }}
           restore-keys: |
             next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build

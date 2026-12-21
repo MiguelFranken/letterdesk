@@ -1,0 +1,49 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "check-types": {
+      "dependsOn": ["^check-types"]
+    },
+    "//#lint": {},
+    "//#format:check": {},
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "BETTER_AUTH_*",
+        "CONNECTOR_*",
+        "LETTERDESK_*",
+        "RESEND_API_KEY",
+        "PORT"
+      ]
+    },
+    "build": {
+      "dependsOn": ["^check-types"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": [
+        "NEXT_PUBLIC_*",
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY",
+        "VERCEL_ENV",
+        "VERCEL_URL",
+        "VERCEL_DEPLOYMENT_ID"
+      ]
+    },
+    "test:unit": {
+      "dependsOn": ["^check-types"]
+    },
+    "test:integration": {
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+    },
+    "test:coverage": {
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+    },
+    "test": {
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+    }
+  },
+  "globalPassThroughEnv": ["NEXT_TELEMETRY_DISABLED"]
+}

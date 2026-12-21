@@ -4,3 +4,11 @@
 .vercel
 .next
 node_modules
+
+.turbo
+coverage
+apps/*/.env*
+apps/*/.next
+apps/*/coverage
+apps/*/node_modules
+packages/*/node_modules

@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Make React types visible to third-party declarations in the virtual store.
+publicHoistPattern:
+  - "@types/react*"

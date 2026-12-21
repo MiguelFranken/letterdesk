@@ -13,20 +13,35 @@ Run `pnpm db:migrate` before deploying this version. The workspace_settlements t
 Use Node.js 24+, pnpm 10 and a disposable Postgres database. Install with `pnpm install --frozen-lockfile`. Use a private operator shell for provisioning. Never give the web process migration credentials.
 
 1. Export a direct administrator `DATABASE_URL`. Run `pnpm db:migrate` to apply the checked-in Drizzle migrations. For Neon use a direct endpoint and verify-full TLS.
-2. Set `LETTERDESK_DATABASE_URL` to the same database using login `letterdesk_runtime` and a new 64-character hexadecimal password from `openssl rand -hex 32`. The app supports a pooled endpoint. Run `node db/setup-runtime.mjs` as administrator to create the role and grant limited access. Keep the role separate from the table owner.
+2. Set `LETTERDESK_DATABASE_URL` to the same database using login `letterdesk_runtime` and a new 64-character hexadecimal password from `openssl rand -hex 32`. The app supports a pooled endpoint. Run `pnpm db:setup-runtime` as administrator to create the role and grant limited access. Keep the role separate from the table owner.
 3. Generate independent `BETTER_AUTH_SECRET` and `CONNECTOR_KEY` values using the same random command once per secret. Back up the connector key securely. Changing it without re-encrypting existing settings makes them unreadable.
-4. Register in the app, confirm your email and create a team. For optional operator provisioning, set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD` (12–128 characters) and `WORKSPACE_NAME` in the operator shell. Run `pnpm exec tsx db/provision.ts` to create a workspace and its first owner. Repeat with a different email for another workspace.
-5. Put only the runtime variables from .env.example in .env.local or Vercel. Set `BETTER_AUTH_URL` to the exact origin without a trailing slash. Start with `pnpm dev`. Keep production secrets out of previews. Set a new password under Settings → Account.
+4. Register in the app, confirm your email and create a team. For optional operator provisioning, set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD` (12–128 characters) and `WORKSPACE_NAME` in the operator shell. Run `pnpm db:provision` to create a workspace and its first owner. Repeat with a different email for another workspace.
+5. Put only the runtime variables from `apps/web/.env.example` in `apps/web/.env.local` or Vercel. Set `BETTER_AUTH_URL` to the exact origin without a trailing slash. Start with `pnpm dev`. Keep production secrets out of previews. Set a new password under Settings → Account.
 
 ## Teams and email
 
 Set the app-level `RESEND_API_KEY` and `LETTERDESK_FROM` to a sending key and verified sender address. Invitations and confirmations use these settings. Customer replies keep using the encrypted workspace connector. React Email renders the HTML and Resend receives a plain-text alternative.
 
-For upgrades, coordinate the app release with `pnpm db:migrate` and `node db/setup-runtime.mjs`. The new membership policies require the updated session lookup. Existing members start in a team named after the workspace. Previously unverified accounts receive a verification link on their next sign-in. Confirm within one hour and sign in again.
+For upgrades, coordinate the app release with `pnpm db:migrate` and `pnpm db:setup-runtime`. The new membership policies require the updated session lookup. Existing members start in a team named after the workspace. Previously unverified accounts receive a verification link on their next sign-in. Confirm within one hour and sign in again.
 
 Each account belongs to one workspace and one team at a time. Teams are organizational groups sharing all conversations and notes in that workspace. Use separate workspaces for private inboxes. Owners invite from Settings → Teams, revoke pending invitations, rename teams, move a member into a new or existing team, or remove access. Removing the last member of a group removes that group and its pending invitations. The owner cannot be removed.
 
 Invites expire after 24 hours and require the invited address. Register or sign in from the invitation link, then choose Join team. If you confirm in another tab, reopen the invitation there or paste the included code. Each workspace allows ten pending invitations and up to twenty invitations per hour.
+
+## Workspace
+
+Run the commands below from the repository root. pnpm manages the workspace and Turborepo runs tasks across its packages.
+
+`apps/web` (`@letterdesk/web`) is the Next.js application. Keep inbox workflows, authentication, database access, migrations and app layout here. Use `pnpm --filter @letterdesk/web add <dependency>` for app dependencies. Reserve `pnpm add -Dw` for repository tooling.
+
+For Vercel, set Root Directory to `apps/web` and include source files outside the root directory so the build can read `packages/ui`. Use the Next.js preset with the default install and build commands. The app owns `vercel.json`.
+
+`packages/ui` owns reusable primitives, shared theme tokens and class merging. Import individual components with `import { Button } from "@letterdesk/ui/components/button"`. Keep this package independent of app imports and server configuration. Next.js transpiles its TypeScript directly. The app imports `@letterdesk/ui/theme.css` once in `app/globals.css`.
+
+- Run `pnpm exec shadcn add <component> --cwd packages/ui --dry-run` to preview a primitive. Remove `--dry-run` to install it.
+- Use `pnpm --filter @letterdesk/ui add <dependency>` for UI dependencies and `pnpm --filter @letterdesk/ui check-types` to check the package alone.
+- Run `pnpm check` for cached lint, formatting and both TypeScript checks. Use `pnpm dev` for development and `pnpm build` for a cached production build.
+- Run `pnpm test:coverage` for a fresh test run including disposable PostgreSQL. Integration and coverage tasks bypass Turbo caching.
 
 ## Code quality
 
@@ -36,23 +51,23 @@ Run `pnpm lint` for Oxlint and `pnpm format:check` for Oxfmt. Use `pnpm lint:fix
 
 Install dependencies with `pnpm install --frozen-lockfile`. No application credentials or running app are required.
 
-| Command                 | Scope                                                                                                            |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `pnpm test:unit`        | Pure logic, validation, signatures and email rendering. No Docker required.                                      |
-| `pnpm test:watch`       | Rerun affected unit tests during development.                                                                    |
-| `pnpm test:integration` | Real PostgreSQL, Better Auth, server actions, webhook handlers and simulated provider calls.                     |
-| `pnpm test`             | Both Vitest projects.                                                                                            |
-| `pnpm test:coverage`    | Both projects with V8 coverage and thresholds for libraries, API routes and actions. Open `coverage/index.html`. |
+| Command                 | Scope                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:unit`        | Pure logic, validation, signatures and email rendering. No Docker required.                                               |
+| `pnpm test:watch`       | Rerun affected unit tests during development.                                                                             |
+| `pnpm test:integration` | Real PostgreSQL, Better Auth, server actions, webhook handlers and simulated provider calls.                              |
+| `pnpm test`             | Both Vitest projects.                                                                                                     |
+| `pnpm test:coverage`    | Both projects with V8 coverage and thresholds for libraries, API routes and actions. Open `apps/web/coverage/index.html`. |
 
 For integration tests, start Docker locally. Vitest creates one disposable PostgreSQL 17 container per run, publishes a random loopback port, applies the migrations twice, and provisions the restricted runtime role. The first run may download the image. Tests use generated credentials and independent workspaces. The container is removed at teardown. A missing Docker daemon fails the run. Never supply production database URLs for tests.
 
-Put new `*.test.ts` files in `tests/unit` or `tests/integration`. Use the tenant fixture for database tests and mock outbound requests. GitHub Actions also checks schema drift, TypeScript and the production build.
+Put new `*.test.ts` files in `apps/web/tests/unit` or `apps/web/tests/integration`. Use the tenant fixture for database tests and mock outbound requests. GitHub Actions also checks schema drift, TypeScript and the production build.
 
 ## Upgrade the original inbox
 
-Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm exec tsx db/provision.ts --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the connector settings.
+Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm db:provision --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the connector settings.
 
-After validating sign-in and mail routing on the new deployment, execute db/finish-rollout.sql as migration owner before provisioning other tenants. This removes the old view names and temporary global uniqueness indexes. Earlier builds cannot read the renamed mail tables. Keep deployments using the shared password retired.
+After validating sign-in and mail routing on the new deployment, execute apps/web/db/finish-rollout.sql as migration owner before provisioning other tenants. This removes the old view names and temporary global uniqueness indexes. Earlier builds cannot read the renamed mail tables. Keep deployments using the shared password retired.
 
 ## Connectors
 
@@ -64,7 +79,7 @@ In Settings, the owner sets a verified Resend sender and receiving mailbox, an A
 
 The workspace ID in a receiving URL only selects a configuration. Signature and mailbox checks determine whether to accept mail. Unqualified webhook URLs resolve only to the original workspace. Generic webhook and Instagram adapters are placeholders.
 
-Add future adapters to lib/connectors/catalog.ts. Provide a server-side schema, field mapping, public summary and provider client following resend.ts. Use connectorStore for versioned, authenticated encryption scoped to the tenant and adapter. Never pass the private config to client components or workflow arguments.
+Add future adapters to apps/web/lib/connectors/catalog.ts. Provide a server-side schema, field mapping, public summary and provider client following resend.ts. Use connectorStore for versioned, authenticated encryption scoped to the tenant and adapter. Never pass the private config to client components or workflow arguments.
 
 ## Access and testing
 

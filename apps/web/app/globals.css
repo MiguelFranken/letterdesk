@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "@letterdesk/ui/theme.css";
+
+@theme {
+  --spacing-toolbar: 3rem;
+  --spacing-mailbox: clamp(19rem, 26vw, 24rem);
+  --container-reading: 48rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    scrollbar-color: var(--selected) transparent;
+  }
+  button:enabled {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

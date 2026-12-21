@@ -6,6 +6,8 @@ node_modules
 *.tsbuildinfo
 .agents/
 .DS_Store
-/.swc
+.swc
 next-env.d.ts
-/coverage/
+coverage/
+
+.turbo/
