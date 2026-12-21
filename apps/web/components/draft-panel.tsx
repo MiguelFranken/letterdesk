@@ -24,11 +24,14 @@ function Answer({ reply }: { reply: string }) {
     return () => clearTimeout(timer);
   }, [status]);
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="group/answer flex flex-col items-start gap-1">
       <p className="whitespace-pre-wrap wrap-anywhere text-body">{reply}</p>
       <Button
         variant="ghost"
-        className="-ml-2 px-2 text-xs"
+        size="icon"
+        aria-label="Copy response"
+        title={status}
+        className="-ml-2 pointer-fine:opacity-0 pointer-fine:group-hover/answer:opacity-100 pointer-fine:focus-visible:opacity-100"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(reply);
@@ -39,8 +42,17 @@ function Answer({ reply }: { reply: string }) {
         }}
       >
         {status === "Copied" ? <Check /> : <Copy />}
-        <span aria-live="polite">{status}</span>
       </Button>
+      <span
+        aria-live="polite"
+        className={
+          status === "Select text to copy"
+            ? "text-xs text-muted-foreground"
+            : "sr-only"
+        }
+      >
+        {status}
+      </span>
     </div>
   );
 }

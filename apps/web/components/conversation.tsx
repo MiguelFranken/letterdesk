@@ -114,8 +114,7 @@ export function ConversationBar({
         id="agent-trigger"
         aria-expanded={agent}
         aria-controls="draft-panel"
-        variant={agent ? "outline" : "ghost"}
-        className="rounded-full px-2.5"
+        variant="ghost"
         onClick={toggleAgent}
       >
         <MousePointer2 />
