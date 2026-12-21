@@ -342,8 +342,9 @@ export function DraftPanel({
                     />{" "}
                     Working…
                   </p>
-                ) : kind === "reply" && i === activeCard ? (
+                ) : kind === "reply" && (i === activeCard || sent) ? (
                   <GeneratedUi
+                    submitted={!!sent}
                     streaming={streaming}
                     text={reply}
                     recipient={recipient}
@@ -391,11 +392,6 @@ export function DraftPanel({
                     <p className="whitespace-pre-wrap wrap-anywhere text-body">
                       {reply}
                     </p>
-                    {sent && (
-                      <span className="text-xs text-muted-foreground">
-                        Submitted for delivery
-                      </span>
-                    )}
                     {!streaming && <CopyButton reply={reply} />}
                   </div>
                 )}
