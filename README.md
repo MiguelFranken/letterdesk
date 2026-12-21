@@ -131,7 +131,7 @@ Workspace owners can edit facts and writing examples separately for each team in
 
 Workspace owners manage shared accounts under **Settings → Connectors**. See [MCP configuration, access and release checks](docs/mcp.md) before upgrading. The naming migration preserves existing workspace grants and tool permissions.
 
-Use Vercel Agent Runs and traces to inspect execution. Eve tracing disables input and output recording. This is separate from model and workflow retention.
+Use Vercel Agent Runs and traces to inspect execution. During active development, Eve records inputs and outputs in all environments, including production. Traces can contain private email content and tool results. To disable content capture, set both `recordInputs` and `recordOutputs` to `false` in [the trace policy](apps/web/agent/instrumentation/otel.ts). This is separate from model and workflow retention.
 
 ## Developer API and remote MCP
 
