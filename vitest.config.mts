@@ -6,11 +6,12 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
   test: {
     unstubEnvs: true,
+    clearMocks: true,
     unstubGlobals: true,
     restoreMocks: true,
     coverage: {
       provider: "v8",
-      thresholds: { lines: 85, statements: 80, branches: 70, functions: 80 },
+      thresholds: { lines: 90, statements: 85, branches: 75, functions: 90 },
       include: [
         "lib/**/*.{ts,tsx}",
         "app/**/*actions.ts",

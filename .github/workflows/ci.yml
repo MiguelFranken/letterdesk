@@ -44,6 +44,14 @@ jobs:
           types=$!
           pnpm test:coverage
           wait "$types"
+          node <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          const { total } = require('./coverage/coverage-summary.json')
+          console.log('### Vitest coverage\n\n| Metric | Covered | Total | % |\n| --- | ---: | ---: | ---: |')
+          for (const key of ['lines', 'branches', 'functions', 'statements']) {
+            const { covered, total: count, pct } = total[key]
+            console.log(`| ${key} | ${covered} | ${count} | ${pct} |`)
+          }
+          JS
       - uses: actions/cache@v6
         with:
           path: .next/cache

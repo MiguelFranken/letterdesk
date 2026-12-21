@@ -69,6 +69,7 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
     },
   );
   await deliver(tenant, version, id);
+  await deliver(tenant, version, id); // Redelivered workflow step must not send twice.
   await deliver(tenant, randomUUID(), stale);
   const rows = await scoped(tenant, (tx) =>
     tx.select().from(messages).where(eq(messages.thread, thread)),

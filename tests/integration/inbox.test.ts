@@ -6,7 +6,7 @@ import { messages, notes, settlements } from "@/db/schema";
 import { active, saveConnector } from "@/lib/connectors/resend";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { GET } from "@/app/api/inbox/revision/route";
-import { addNote, setSettled, reply } from "@/app/actions";
+import { configure, sync, addNote, setSettled, reply } from "@/app/actions";
 import { inboxRevision, settledThreads } from "@/lib/revision";
 
 const { session, start } = vi.hoisted(() => ({
@@ -140,4 +140,57 @@ test("a failed workflow enqueue records one failed reply, even after a duplicate
   expect(await rows()).toContainEqual(
     expect.objectContaining({ id, status: "failed", recipient: parent.sender }),
   );
+});
+
+test("only owners can reconfigure mail and manual sync queues unseen recipients oldest first", async () => {
+  const { tenant, post, form } = await mailbox();
+  session.mockReturnValue({ tenant, owner: false });
+  await expect(configure(form)).rejects.toThrow("Forbidden");
+  await expect(sync()).rejects.toThrow("Manual import disabled");
+  const existing = randomUUID();
+  expect(await post({ id: existing })).toBe(204);
+  session.mockReturnValue({ tenant, owner: true });
+  form.set("version", (await active(tenant)).version);
+  form.set("mode", "manual");
+  expect(await configure(form)).toBe(true);
+  const { version } = await active(tenant);
+  const to = ["support@example.org"],
+    oldest = randomUUID(),
+    newest = randomUUID();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(
+      Response.json({
+        data: [
+          { to, id: newest },
+          { to, id: randomUUID(), received_for: ["other@example.org"] },
+          { to, id: existing },
+          { to, id: oldest },
+        ],
+      }),
+    ),
+  );
+  expect(await sync()).toBe(2);
+  expect(start.mock.calls.map((call) => call[1])).toEqual([
+    [tenant, version, oldest],
+    [tenant, version, newest],
+  ]);
+});
+
+test("another workspace cannot reply to, annotate or settle a known thread", async () => {
+  const a = await mailbox(),
+    b = await mailbox();
+  await a.post();
+  const [{ id, thread }] = await a.rows();
+  session.mockReturnValue({ tenant: b.tenant, name: "Visitor" });
+  await expect(reply(thread, "Hello", randomUUID())).rejects.toThrow(
+    "Unknown thread",
+  );
+  await expect(addNote({ thread, body: "Handoff" })).rejects.toThrow(
+    "Unknown thread",
+  );
+  expect(await setSettled({ thread, received: [id], settled: true })).toBe(
+    false,
+  );
+  expect(await b.rows()).toEqual([]);
 });
