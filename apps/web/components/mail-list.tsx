@@ -208,7 +208,7 @@ export function MailList({
       <Collapsible
         open={expanded}
         onOpenChange={setExpanded}
-        className="shrink-0 border-t"
+        className="shrink-0 border-y"
       >
         <CollapsibleTrigger className="group flex h-11 w-full items-center gap-2 px-4 text-ui font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2">
           Settled<span className="ml-auto tabular-nums">{closed.length}</span>

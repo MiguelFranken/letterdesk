@@ -332,7 +332,7 @@ export function Desk({
           status={status}
           actions={
             <footer className="shrink-0">
-              <div className="flex items-center gap-1 px-3 pb-2">
+              <div className="flex items-center gap-1 px-3 py-2">
                 <div className="mr-auto flex min-w-0 items-center gap-0.5">
                   {!demo && (
                     <Tool
