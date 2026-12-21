@@ -24,7 +24,7 @@ function createAuth() {
         loginPage: "/oauth/login",
         consentPage: "/oauth/consent",
         resources: [new URL("/api/mcp", baseURL).href],
-        clientRegistrationDefaultResources:[new URL("/api/mcp",baseURL).href],
+        clientRegistrationDefaultResources: [new URL("/api/mcp", baseURL).href],
         scopes: [...agentScopes, "offline_access"],
         grantTypes: ["authorization_code", "refresh_token"],
         allowDynamicClientRegistration: true,

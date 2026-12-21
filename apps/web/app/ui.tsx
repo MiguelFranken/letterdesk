@@ -68,6 +68,7 @@ export function Desk({
   connected,
   suggestions = [],
   notes = emptyNotes,
+  onRevision,
   settledIds = emptyIds,
   revision,
   bridge = false,
@@ -82,6 +83,7 @@ export function Desk({
   connected: boolean;
   suggestions?: import("@/lib/reply-drafts").ReplyDraft[];
   notes?: InternalNote[];
+  onRevision?: () => void;
   settledIds?: string[];
   revision?: string;
   bridge?: boolean;
@@ -172,6 +174,7 @@ export function Desk({
   const offline = useInboxPolling(
     inboxVisible && !demo && (connected || waiting) ? revision : undefined,
     importing || (waiting && pendingId !== slowed),
+    onRevision,
   );
   useEffect(() => {
     if (!pendingId || !created) return;

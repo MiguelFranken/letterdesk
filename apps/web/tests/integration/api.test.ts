@@ -1,3 +1,7 @@
+import { createRouterClient } from "@orpc/server";
+import { privateRouter } from "@/lib/api/inbox";
+import { saveChannel } from "@/lib/channels/resend";
+import { start } from "workflow/api";
 import { randomUUID } from "node:crypto";
 import { expect, vi, test } from "vitest";
 import { createTenant, addMember } from "./fixtures";
@@ -7,7 +11,7 @@ import { tokenHash } from "@/lib/session";
 import { GET as rest } from "@/app/api/v1/[[...rest]]/route";
 import { direct } from "@/lib/api/router";
 import { scopes } from "@letterdesk/api-contract";
-vi.mock("workflow/api", () => ({ start: vi.fn() }));
+vi.mock("workflow/api", () => ({ start: vi.fn<() => void>() }));
 test("developer API exposes scoped thread summaries and idempotent draft creation", async () => {
   const origin = "http://localhost:3000";
   vi.stubEnv("BETTER_AUTH_URL", origin);
@@ -22,29 +26,25 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
   const thread = randomUUID(),
     sourceId = randomUUID();
   await scoped(tenant, async (tx) => {
-    await tx
-      .insert(messages)
-      .values({
-        tenantId: tenant,
-        id: sourceId,
-        thread,
-        subject: "Question",
-        body: "Private",
-        sender: "sender@example.org",
-        recipient: "box@example.org",
-        status: "received",
-      });
-    await tx
-      .insert(apiKeys)
-      .values({
-        tenantId: tenant,
-        userId,
-        teamId: team,
-        hash: tokenHash(secret),
-        expires: new Date(Date.now() + 60000),
-        scopes: ["threads:read", "drafts:write"],
-        name: "test",
-      });
+    await tx.insert(messages).values({
+      tenantId: tenant,
+      id: sourceId,
+      thread,
+      subject: "Question",
+      body: "Private",
+      sender: "sender@example.org",
+      recipient: "box@example.org",
+      status: "received",
+    });
+    await tx.insert(apiKeys).values({
+      tenantId: tenant,
+      userId,
+      teamId: team,
+      hash: tokenHash(secret),
+      expires: new Date(Date.now() + 60000),
+      scopes: ["threads:read", "drafts:write"],
+      name: "test",
+    });
   });
   const call = (path: string, body?: object, key: string = secret) =>
     rest(
@@ -86,4 +86,37 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
   expect((await client.threads.list({ needsReply: true })).items).toHaveLength(
     0,
   );
+
+  const snapshot = await createRouterClient(privateRouter, {
+    context: { who: { tenant, team, actor: "web", scopes: [] } },
+  }).inbox();
+  expect(snapshot.messages).toHaveLength(1);
+  expect(snapshot.suggestions).toHaveLength(1);
+  expect(snapshot.settledIds).toEqual([thread]);
+  const form = new FormData();
+  for (const [k, v] of Object.entries({
+    address: "box@example.org",
+    secret: randomUUID(),
+    apiKey: "re_" + randomUUID(),
+    mode: "bridge",
+    enabled: "on",
+  }))
+    form.set(k, v);
+  expect(await saveChannel(tenant, form)).toBe(true);
+  const reply = {
+    threadId: thread,
+    sourceId,
+    text: "Response",
+    requestId: randomUUID(),
+  };
+  const delivered = await client.messages.reply(reply);
+  expect(await client.messages.reply(reply)).toEqual(delivered);
+  expect(start).toHaveBeenCalledTimes(1);
+  const first = await client.messages.list({ threadId: thread, limit: 1 });
+  expect(first.nextCursor).toBeTruthy();
+  const second = await client.messages.list({
+    threadId: thread,
+    cursor: first.nextCursor!,
+  });
+  expect(second.items[0].id).toBe(sourceId);
 });

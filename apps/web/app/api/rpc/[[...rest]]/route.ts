@@ -2,7 +2,8 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { scopes } from "@letterdesk/api-contract";
 import { identity } from "@/lib/session";
 import { router } from "@/lib/api/router";
-const handler = new RPCHandler(router);
+import { privateRouter } from "@/lib/api/inbox";
+const handler = new RPCHandler({ ...router, ...privateRouter });
 export async function POST(request: Request) {
   if (
     request.headers.get("origin") !==

@@ -64,6 +64,32 @@ test("registration requires a confirmed address before onboarding and sign-out r
   expect(await identity()).toMatchObject({ owner: true, workspace: "Support" });
   const who = await identity();
   await connectApp(origin, cookie, who!.userId);
+  const { issue, revoke } = await import("@/app/settings/access-actions");
+  const { apiKeys } = await import("@/db/schema");
+  const { scoped } = await import("@/lib/db");
+  const { authenticate } = await import("@/lib/api/access");
+  const data = new FormData();
+  data.set("name", "Test app");
+  data.set("scope", "threads:read");
+  const secret = await issue(data);
+  const req = new Request(origin, {
+    headers: { authorization: "Bearer " + secret },
+  });
+  expect(await authenticate(req)).toMatchObject({ tenant: who!.tenant });
+  const [key] = await scoped(who!.tenant, (tx) => tx.select().from(apiKeys));
+  await revoke("key", key.id);
+  expect(await authenticate(req)).toBeNull();
+  const { POST: rpc } = await import("@/app/api/rpc/[[...rest]]/route");
+  const { createLetterdeskClient } = await import("@letterdesk/api-client");
+  const client = createLetterdeskClient({
+    origin,
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      request.headers.set("origin", origin);
+      return rpc(request);
+    },
+  });
+  expect((await client.threads.list({})).items).toEqual([]);
   const { roster } = await import("@/lib/teams");
   const invite = {
     kind: "invite" as const,

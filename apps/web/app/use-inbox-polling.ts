@@ -3,7 +3,11 @@ import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 const idleMs = 5 * 60_000;
-export function useInboxPolling(revision: string | undefined, fast: boolean) {
+export function useInboxPolling(
+  revision: string | undefined,
+  fast: boolean,
+  onRevision?: () => void,
+) {
   const router = useRouter();
   const [offline, setOffline] = useState(false);
   const lastActivity = useRef(0);
@@ -49,7 +53,10 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
         if (!/^[a-f0-9]{64}$/.test(next)) throw Error();
         failures = 0;
         setOffline(false);
-        if (next !== revision) router.refresh();
+        if (next !== revision) {
+          if (onRevision) onRevision();
+          else router.refresh();
+        }
       } catch {
         if (!disposed) {
           failures++;
@@ -90,6 +97,6 @@ export function useInboxPolling(revision: string | undefined, fast: boolean) {
       window.removeEventListener("online", resume);
       window.removeEventListener("focus", resume);
     };
-  }, [revision, fast, router]);
+  }, [revision, fast, router, onRevision]);
   return Boolean(revision) && offline;
 }
