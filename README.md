@@ -34,7 +34,9 @@ Run the commands below from the repository root. pnpm manages the workspace and 
 
 `apps/web` (`@letterdesk/web`) is the Next.js application. Keep inbox workflows, authentication, database access, migrations and app layout here. Use `pnpm --filter @letterdesk/web add <dependency>` for app dependencies. Reserve `pnpm add -Dw` for repository tooling.
 
-For Vercel, set Root Directory to `apps/web` and include source files outside the root directory so the build can read `packages/ui`. Use the Next.js preset with the default install and build commands. The app owns `vercel.json`.
+For Vercel, set Root Directory to `apps/web` and include source files outside the root directory so the build can read the shared workspace packages. Use the Next.js preset with the default install and build commands. The app owns `vercel.json`.
+
+`packages/emails` owns the React Email templates for verification, team invitations and customer replies. Import `renderMail` and `renderReply` from `@letterdesk/emails`. Delivery and credentials stay in `apps/web`.
 
 `packages/ui` owns reusable primitives, shared theme tokens and class merging. Import individual components with `import { Button } from "@letterdesk/ui/components/button"`. Keep this package independent of app imports and server configuration. Next.js transpiles its TypeScript directly. The app imports `@letterdesk/ui/theme.css` once in `app/globals.css`.
 
