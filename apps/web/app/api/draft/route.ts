@@ -170,7 +170,7 @@ export async function POST(req: Request) {
         })()
       : await client.sessions.create({ message });
     if (!delivery) return Response.json({ reply: "Tool request cancelled." });
-    const complete = async (emit?: (delta: string) => void) => {
+    const complete = async (emit?: (partId: string, delta: string) => void) => {
       let waiting = false;
       try {
         if (emit) {
@@ -181,7 +181,7 @@ export async function POST(req: Request) {
             const { kind, partId, delta } = event.data;
             if (kind === "text") textParts.add(partId);
             else if (kind !== undefined) textParts.delete(partId);
-            if (textParts.has(partId)) emit(delta);
+            if (textParts.has(partId)) emit(partId, delta);
           }
         }
         // Replay the same delivery through Eve's reducer for canonical text and approvals.
@@ -228,7 +228,9 @@ export async function POST(req: Request) {
             controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         };
         try {
-          const final = await complete((delta) => send({ delta }));
+          const final = await complete((partId, delta) =>
+            send({ partId, delta }),
+          );
           send(final.ok ? await final.json() : { error: true });
         } catch {
           send({ error: true });

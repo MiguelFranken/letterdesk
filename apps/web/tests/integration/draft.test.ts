@@ -106,6 +106,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     },
   });
   expect(await (await ask(thread, { currentDraft })).json()).toEqual({
+    kind: "reply",
     ready: true,
     reply: "Hello there!",
   });
@@ -132,7 +133,15 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
         };
         yield {
           type: "content.delta",
-          data: { kind: "text", partId: "a", delta: "Hello" },
+          data: { kind: "text", partId: "intro", delta: "Checking..." },
+        };
+        yield {
+          type: "content.delta",
+          data: { kind: "text", partId: "a", delta: "[[rep" },
+        };
+        yield {
+          type: "content.delta",
+          data: { partId: "a", delta: "ly]]\nHello" },
         };
         await gate.promise;
         yield { type: "content.delta", data: { partId: "a", delta: " world" } };
@@ -141,21 +150,28 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
           data: { partId: "r", delta: "private" },
         };
       },
-      result: async () => ({ status: "completed", reply: "Hello world" }),
+      result: async () => ({
+        status: "completed",
+        reply: "[[reply]]\nHello world",
+      }),
     },
   });
   const chunks: string[] = [];
   const streamed = readDraft(
     await ask(thread, {}, origin, draftStream),
     (chunk) => {
-      chunks.push(chunk);
-      first.resolve(chunk);
+      chunks.push(chunk.text);
+      if (chunk.text === "Hello") first.resolve(chunk.kind);
     },
   );
-  expect(await first.promise).toBe("Hello");
+  expect(await first.promise).toBe("reply");
   gate.resolve();
-  expect(await streamed).toEqual({ reply: "Hello world" });
-  expect(chunks).toEqual(["Hello", " world"]);
+  expect(await streamed).toEqual({
+    reply: "Hello world",
+    kind: "reply",
+    ready: true,
+  });
+  expect(chunks).toEqual(["Checking...", "", "Hello", "Hello world"]);
   const load = async (key = process.env.LETTERDESK_EVE_SECRET) =>
     context(
       new Request(origin + "/api/agent-context", {

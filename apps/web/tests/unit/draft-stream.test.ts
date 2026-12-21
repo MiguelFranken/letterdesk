@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import {
-  draftPreview,
+  parseBlock,
+  type AgentBlock,
   draftResult,
   draftStream,
   readDraft,
@@ -21,7 +22,7 @@ test("reads fragmented UTF-8 previews and keeps the final answer authoritative",
   const parts: string[] = [];
   expect(
     await readDraft(response('{"delta":"Über 🌙"}\n{"reply":"Done"}\n'), (s) =>
-      parts.push(s),
+      parts.push(s.text),
     ),
   ).toEqual({ reply: "Done" });
   expect(parts).toEqual(["Über 🌙"]);
@@ -42,10 +43,67 @@ test("only complete customer replies become editable and sendable", () => {
     expect(draftResult(text)).not.toHaveProperty("ready");
   }
   expect(draftResult(" [[reply]]\r\nHello,\n\nSee you soon! ")).toEqual({
+    kind: "reply",
     ready: true,
     reply: "Hello,\n\nSee you soon!",
   });
-  expect(draftPreview("[[rep")).toBe("");
-  expect(draftPreview("[[reply]]\nHello")).toBe("Hello");
-  expect(draftPreview("Summary")).toBe("Summary");
+});
+test("recognizes fragmented headers before the body, even after tool narration", async () => {
+  const parts: AgentBlock[] = [];
+  const events = [
+    { partId: "intro", delta: "Looking up…" },
+    ...["  [", "[rep", "ly]]", " \r", "\n", "H", "éllo 🌙"].map((delta) => ({
+      partId: "answer",
+      delta,
+    })),
+    { reply: "Canonical", ready: true },
+  ];
+  const final = await readDraft(
+    response(events.map((e) => JSON.stringify(e) + "\n").join("")),
+    (part) => parts.push(part),
+  );
+  expect(parts.map((p) => p.kind)).toEqual([
+    "text",
+    "pending",
+    "pending",
+    "reply",
+    "reply",
+    "reply",
+    "reply",
+    "reply",
+  ]);
+  expect(parts.slice(1).map((p) => p.text)).toEqual([
+    "",
+    "",
+    "",
+    "",
+    "",
+    "H",
+    "Héllo 🌙",
+  ]);
+  expect(final).toEqual({ reply: "Canonical", ready: true });
+});
+test("unknown or inline markers stay plain text", () => {
+  for (const text of [
+    "Summary",
+    "[[unknown]]\nHi",
+    "[[reply]] inline",
+    "Example: [[reply]]\nHi",
+  ]) {
+    expect(parseBlock(text)).toEqual({ kind: "text", text });
+    expect(draftResult(text)).toEqual({ reply: text });
+  }
+});
+test("a partial card cannot finalize on error or approval", async () => {
+  const start = '{"delta":"[[reply]]\\nPartial"}\n';
+  await expect(readDraft(response(start), () => {})).rejects.toThrow(
+    "Incomplete draft",
+  );
+  const approval = { ticket: "test", prompts: ["Allow?"] };
+  expect(
+    await readDraft(
+      response(start + JSON.stringify({ approval }) + "\n"),
+      () => {},
+    ),
+  ).toEqual({ approval });
 });

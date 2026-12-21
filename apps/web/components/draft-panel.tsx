@@ -3,7 +3,7 @@ import { AgentReply } from "./agent-reply";
 import type { AttachDraft } from "./reply-draft";
 import type { ReplyDraft } from "@/lib/reply-drafts";
 import { reviewDraft, confirmDraft } from "@/app/actions";
-import { draftStream, readDraft, draftPreview } from "@/lib/draft-stream";
+import { draftStream, readDraft, type AgentBlock } from "@/lib/draft-stream";
 import { ResizeHandle } from "@/components/resize-handle";
 import { useImperativeHandle, useEffect, useRef, useState } from "react";
 import {
@@ -31,7 +31,8 @@ import { Tool } from "./workspace";
 type Turn = {
   request: string;
   reply: string;
-  messageId?: string;
+  messageId: string;
+  kind: AgentBlock["kind"];
   sent?: boolean;
   attached?: boolean;
 };
@@ -121,8 +122,7 @@ export function DraftPanel({
   const [card, setCard] = useState<number>();
   const [sending, setSending] = useState(false);
   const [text, setText] = useState("");
-  const [preview, setPreview] = useState("");
-  const [pending, setPending] = useState("");
+  const [pending, setPending] = useState<Turn>();
   const [error, setError] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -152,7 +152,7 @@ export function DraftPanel({
   }, [open]);
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [open, turns.length, pending, preview, error, approval]);
+  }, [open, turns.length, pending, error, approval]);
   function dismiss() {
     close();
     document.getElementById("agent-trigger")?.focus();
@@ -163,7 +163,14 @@ export function DraftPanel({
     const started = revision.current;
     const controller = new AbortController();
     active.current = controller;
-    setPending(request);
+    const messageId = crypto.randomUUID();
+    setPending({
+      request,
+      messageId,
+      kind: "pending",
+      reply: "",
+      attached: !!attached,
+    });
     setApproval(null);
     setText("");
     setError("");
@@ -206,8 +213,10 @@ export function DraftPanel({
         setText(request);
         return;
       }
-      const data = await readDraft(response, (delta) =>
-        setPreview((previous) => previous + delta),
+      const data = await readDraft(response, ({ kind, text }) =>
+        setPending(
+          (previous) => previous && { ...previous, kind, reply: text },
+        ),
       );
       if (started !== revision.current) {
         setError("Draft changed. Ask again using the latest text.");
@@ -219,23 +228,30 @@ export function DraftPanel({
         return;
       }
       const reply = data.reply;
-      const messageId = data.ready ? crypto.randomUUID() : undefined;
-      if (messageId) setCard(turns.length);
+      const kind = data.kind ?? (data.ready ? "reply" : "text");
+      if (kind === "reply") setCard(turns.length);
       setTurns((prev) => [
         ...prev,
-        { request, reply, messageId, attached: !!attached },
+        {
+          request,
+          reply,
+          messageId,
+          kind,
+          attached: !!attached,
+        },
       ]);
     } catch {
       setError("Couldn’t reach the agent. Try again.");
       setText(request);
     } finally {
       active.current = null;
-      setPreview("");
-      setPending("");
+      setPending(undefined);
       field.current?.focus({ preventScroll: true });
     }
   }
-  const visiblePreview = draftPreview(preview);
+  // Preserve the row, editor and scroll position when the canonical result arrives.
+  const rows = pending ? [...turns, pending] : turns;
+  const activeCard = pending?.kind === "reply" ? turns.length : card;
   const bubble =
     "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-selected px-3.5 py-2 whitespace-pre-wrap wrap-anywhere";
   return (
@@ -299,73 +315,93 @@ export function DraftPanel({
             </Button>
           </div>
         )}
-        {turns.map(
-          ({ request, reply, messageId, sent, attached: usedDraft }, i) => (
-            <div key={i} className="space-y-4">
-              <p className={bubble}>
-                {usedDraft && (
-                  <span className="mr-2 text-xs font-medium text-identity">
-                    @Draft
-                  </span>
-                )}
-                {request}
-              </p>
-              {i === card && messageId ? (
-                <AgentReply
-                  text={reply}
-                  recipient={recipient}
-                  disabled={!enabled || stale}
-                  locked={locked}
-                  copy={<CopyButton reply={reply} always />}
-                  edit={(value) =>
-                    setTurns((prev) =>
-                      prev.map((turn, index) =>
-                        index === i ? { ...turn, reply: value } : turn,
-                      ),
-                    )
-                  }
-                  dismiss={() => {
-                    setTurns((prev) => prev.filter((_, index) => index !== i));
-                    setCard(undefined);
-                  }}
-                  send={async () => {
-                    setSending(true);
-                    try {
-                      if (attached) {
-                        const { ticket } = await reviewDraft({
-                          id: attached.id,
-                          version: attached.version,
-                          text: reply,
-                        });
-                        await confirmDraft(ticket);
-                      } else await sendReply(reply.trim(), messageId);
-                      setTurns((prev) =>
-                        prev.map((turn, index) =>
-                          index === i ? { ...turn, sent: true } : turn,
-                        ),
-                      );
-                      setCard(undefined);
-                      setAttached(undefined);
-                    } finally {
-                      setSending(false);
-                    }
-                  }}
-                />
-              ) : (
-                <div className="group/answer flex flex-col items-start gap-1">
-                  <p className="whitespace-pre-wrap wrap-anywhere text-body">
-                    {reply}
-                  </p>
-                  {sent && (
-                    <span className="text-xs text-muted-foreground">
-                      Submitted for delivery
+        {rows.map(
+          (
+            { request, reply, kind, messageId, sent, attached: usedDraft },
+            i,
+          ) => {
+            const streaming = i === turns.length;
+            return (
+              <div key={messageId} className="space-y-4">
+                <p className={bubble}>
+                  {usedDraft && (
+                    <span className="mr-2 text-xs font-medium text-identity">
+                      @Draft
                     </span>
                   )}
-                  <CopyButton reply={reply} />
-                </div>
-              )}
-            </div>
-          ),
+                  {request}
+                </p>
+                {kind === "pending" ? (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 text-ui text-muted-foreground"
+                  >
+                    <LoaderCircle
+                      size={14}
+                      className="motion-safe:animate-spin"
+                    />{" "}
+                    Working…
+                  </p>
+                ) : kind === "reply" && i === activeCard ? (
+                  <AgentReply
+                    streaming={streaming}
+                    text={reply}
+                    recipient={recipient}
+                    disabled={!enabled || stale}
+                    locked={locked}
+                    copy={<CopyButton reply={reply} always />}
+                    edit={(value) =>
+                      setTurns((prev) =>
+                        prev.map((turn, index) =>
+                          index === i ? { ...turn, reply: value } : turn,
+                        ),
+                      )
+                    }
+                    dismiss={() => {
+                      setTurns((prev) =>
+                        prev.filter((_, index) => index !== i),
+                      );
+                      setCard(undefined);
+                    }}
+                    send={async () => {
+                      setSending(true);
+                      try {
+                        if (attached) {
+                          const { ticket } = await reviewDraft({
+                            id: attached.id,
+                            version: attached.version,
+                            text: reply,
+                          });
+                          await confirmDraft(ticket);
+                        } else await sendReply(reply.trim(), messageId);
+                        setTurns((prev) =>
+                          prev.map((turn, index) =>
+                            index === i ? { ...turn, sent: true } : turn,
+                          ),
+                        );
+                        setCard(undefined);
+                        setAttached(undefined);
+                      } finally {
+                        setSending(false);
+                      }
+                    }}
+                  />
+                ) : (
+                  <div className="group/answer flex flex-col items-start gap-1">
+                    <p className="whitespace-pre-wrap wrap-anywhere text-body">
+                      {reply}
+                    </p>
+                    {sent && (
+                      <span className="text-xs text-muted-foreground">
+                        Submitted for delivery
+                      </span>
+                    )}
+                    {!streaming && <CopyButton reply={reply} />}
+                  </div>
+                )}
+              </div>
+            );
+          },
         )}
         {approval && (
           <div className="space-y-4">
@@ -410,24 +446,6 @@ export function DraftPanel({
               </ConfirmationActions>
             </Confirmation>
           </div>
-        )}
-        {pending && (
-          <>
-            <p className={bubble}>{pending}</p>
-            {visiblePreview ? (
-              <p className="whitespace-pre-wrap wrap-anywhere text-body">
-                {visiblePreview}
-              </p>
-            ) : (
-              <p
-                role="status"
-                className="flex items-center gap-2 text-ui text-muted-foreground"
-              >
-                <LoaderCircle size={14} className="motion-safe:animate-spin" />
-                Working…
-              </p>
-            )}
-          </>
         )}
         {error && (
           <p role="alert" className="text-ui text-warning">

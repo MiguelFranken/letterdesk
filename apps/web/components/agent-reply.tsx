@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import { Mail, LoaderCircle } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 
 export function AgentReply({
+  streaming,
   text,
   recipient,
   disabled,
@@ -13,6 +14,7 @@ export function AgentReply({
   dismiss,
   send,
 }: {
+  streaming: boolean;
   text: string;
   recipient: string;
   disabled: boolean;
@@ -25,17 +27,31 @@ export function AgentReply({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = editor.current;
+    if (streaming && field) field.scrollTop = field.scrollHeight;
+  }, [streaming, text]);
   return (
     <section
+      aria-busy={streaming}
       aria-label="Agent reply"
       className="overflow-hidden rounded-xl border bg-elevated"
     >
       <header className="flex items-center gap-2 border-b px-3 py-1 text-ui font-medium">
         <Mail size={15} aria-hidden /> Reply
         <span className="flex-1" />
-        {copy}
+        {streaming ? (
+          <span role="status" className="grid size-8 place-items-center">
+            <LoaderCircle size={15} className="motion-safe:animate-spin" />
+            <span className="sr-only">Drafting reply…</span>
+          </span>
+        ) : (
+          copy
+        )}
       </header>
       <Textarea
+        ref={editor}
         className="block min-h-24 max-h-[42dvh] px-3 py-3"
         aria-label="Edit agent reply"
         rows={4}
