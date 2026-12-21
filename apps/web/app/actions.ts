@@ -1,4 +1,8 @@
 "use server";
+import { z } from "zod";
+import { seal, unseal } from "@/lib/connectors/vault";
+import { lockThread, unanswered } from "@/lib/reply-drafts";
+import { drafts } from "@/db/schema";
 import { receivedDigest } from "@/lib/revision";
 import { messages, notes, settlements } from "@/db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -50,11 +54,110 @@ export async function sync() {
   return fresh.length;
 }
 
+const reviewSchema = z.object({
+  id: z.uuid(),
+  version: z.uuid(),
+  text: replyInput.shape.text,
+});
+export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
+  const { tenant, team, userId } = await requireIdentity();
+  const { id, version, text } = reviewSchema.parse(data);
+  const next = crypto.randomUUID();
+  const [saved] = await scoped(tenant, (tx) =>
+    tx
+      .update(drafts)
+      .set({ body: text, version: next })
+      .where(
+        and(
+          eq(drafts.teamId, team),
+          eq(drafts.id, id),
+          eq(drafts.version, version),
+        ),
+      )
+      .returning({ thread: drafts.thread }),
+  );
+  if (!saved) throw Error("Draft changed");
+  const ticket = seal(tenant, "review:" + team + ":" + userId, {
+    thread: saved.thread,
+    id,
+    version: next,
+    expires: Date.now() + 300000,
+  });
+  revalidatePath("/");
+  return { ticket, version: next };
+}
+export async function discardDraft(id: string, version: string) {
+  const { tenant, team } = await requireIdentity();
+  const removed = await scoped(tenant, (tx) =>
+    tx
+      .delete(drafts)
+      .where(
+        and(
+          eq(drafts.teamId, team),
+          eq(drafts.id, z.uuid().parse(id)),
+          eq(drafts.version, z.uuid().parse(version)),
+        ),
+      )
+      .returning({ id: drafts.id }),
+  );
+  if (!removed.length) throw Error("Draft changed");
+  revalidatePath("/");
+}
+export async function confirmDraft(ticket: string) {
+  const { tenant, team, userId } = await requireIdentity();
+  const approved = z
+    .object({
+      thread: z.uuid(),
+      id: z.uuid(),
+      version: z.uuid(),
+      expires: z.number().min(Date.now()),
+    })
+    .parse(
+      unseal(
+        tenant,
+        "review:" + team + ":" + userId,
+        z.string().max(2048).parse(ticket),
+      ),
+    );
+  return queueReply(tenant, approved.thread, approved.id, {
+    ...approved,
+    team,
+  });
+}
 export async function reply(thread: string, text: string, id: string) {
   const { tenant } = await requireIdentity();
-  const input = replyInput.parse({ thread, text, id });
+  return queueReply(tenant, thread, id, text);
+}
+async function queueReply(
+  tenant: string,
+  thread: string,
+  id: string,
+  content: string | { team: string; version: string },
+) {
   const { config, version } = await active(tenant);
   const inserted = await scoped(tenant, async (tx) => {
+    await lockThread(tx, tenant, z.uuid().parse(thread));
+    let text: string;
+    if (typeof content === "string") text = content;
+    else {
+      const [saved] = await tx
+        .select()
+        .from(drafts)
+        .where(
+          and(
+            eq(drafts.thread, thread),
+            eq(drafts.teamId, content.team),
+            eq(drafts.version, content.version),
+            eq(drafts.id, id),
+          ),
+        )
+        .for("update");
+      if (!saved || !(await unanswered(tx, thread, saved.source)))
+        throw Error("Draft changed");
+      text = saved.body;
+    }
+    const input = replyInput.parse({ thread, text, id });
+
     const [m] = await tx
       .select({ sender: messages.sender, subject: messages.subject })
       .from(messages)
@@ -68,7 +171,7 @@ export async function reply(thread: string, text: string, id: string) {
       .orderBy(desc(messages.created_at))
       .limit(1);
     if (!m) throw Error("Unknown thread");
-    return tx
+    const queued = await tx
       .insert(messages)
       .values({
         tenantId: tenant,
@@ -82,18 +185,18 @@ export async function reply(thread: string, text: string, id: string) {
       })
       .onConflictDoNothing()
       .returning({ id: messages.id });
+    if (queued.length) await tx.delete(drafts).where(eq(drafts.thread, thread));
+    return queued;
   });
   if (inserted.length) {
     try {
-      await start(deliver, [tenant, version, input.id]);
+      await start(deliver, [tenant, version, id]);
     } catch {
       await scoped(tenant, (tx) =>
         tx
           .update(messages)
           .set({ status: "failed" })
-          .where(
-            and(eq(messages.id, input.id), eq(messages.status, "pending")),
-          ),
+          .where(and(eq(messages.id, id), eq(messages.status, "pending"))),
       );
     }
   }

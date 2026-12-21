@@ -12,6 +12,7 @@ type RevisionRow = Pick<MessageRow, "id" | "status"> & {
 export function inboxRevision(
   rows: RevisionRow[],
   notes: { id: string }[] = [],
+  drafts: { version: string }[] = [],
 ) {
   const digest = createHash("sha256");
   for (const key of rows
@@ -20,6 +21,8 @@ export function inboxRevision(
     digest.update(key + "\n");
   for (const id of notes.map((n) => n.id).sort())
     digest.update("note:" + id + "\n");
+  for (const version of drafts.map((d) => d.version).sort())
+    digest.update("draft:" + version + "\n");
   return digest.digest("hex");
 }
 export function settledThreads(rows: (RevisionRow & { thread: string })[]) {

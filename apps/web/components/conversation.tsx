@@ -1,4 +1,5 @@
-import { memo, useState } from "react";
+import { ReplySuggestion } from "./reply-draft";
+import { memo, useEffect, useState } from "react";
 import type { InternalNote } from "@/db/schema";
 import { NoteEntry, NoteForm, type NoteEditor } from "./internal-note";
 import {
@@ -24,11 +25,10 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
-  Clock3,
   TriangleAlert,
   Mail,
   Reply,
-  Send,
+  ArrowUp,
   LockKeyhole,
   Lock,
   SearchX,
@@ -137,6 +137,12 @@ const clock = new Intl.DateTimeFormat("en-GB", {
 });
 
 function ChatEntry({ message: m }: { message: Message }) {
+  const [recent, setRecent] = useState(m.status === "pending");
+  useEffect(() => {
+    if (m.status !== "sent" || !recent) return;
+    const timer = setTimeout(() => setRecent(false), 1800);
+    return () => clearTimeout(timer);
+  }, [m.status, recent]);
   const own = m.status !== "received";
   const align = own ? "end" : "start";
   const date = new Date(m.created_at);
@@ -169,17 +175,19 @@ function ChatEntry({ message: m }: { message: Message }) {
             </time>
             {m.status === "sent" && (
               <span
-                className="flex items-center gap-1 font-normal text-identity"
-                title="Sent"
+                className={cn(
+                  "text-identity motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out",
+                  !recent && "opacity-0",
+                )}
               >
                 <Check size={14} aria-hidden />
                 <span className="sr-only">Sent</span>
               </span>
             )}
             {m.status === "pending" && (
-              <span className="flex items-center gap-1 font-normal text-warning">
-                <Clock3 size={13} aria-hidden />
-                Pending
+              <span role="status">
+                <LoaderCircle size={14} className="motion-safe:animate-spin" />
+                <span className="sr-only">Sending</span>
               </span>
             )}
           </MessageHeader>
@@ -210,10 +218,14 @@ function ChatEntry({ message: m }: { message: Message }) {
 }
 
 export const History = memo(function History({
+  suggestion,
+  canSend,
   notes,
   current,
   thread,
 }: {
+  suggestion?: import("@/lib/reply-drafts").ReplyDraft;
+  canSend: boolean;
   current: Message;
   notes: InternalNote[];
   thread: Message[];
@@ -273,6 +285,18 @@ export const History = memo(function History({
                   </MessageScrollerItem>
                 );
               })}
+              {suggestion && (
+                <MessageScrollerItem
+                  key={suggestion.id}
+                  messageId={suggestion.id}
+                >
+                  <ReplySuggestion
+                    draft={suggestion}
+                    enabled={canSend}
+                    recipient={current.sender}
+                  />
+                </MessageScrollerItem>
+              )}
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton className="motion-reduce:transition-none" />
@@ -368,7 +392,7 @@ export function Composer({
               </span>
             </div>
             <Textarea
-              className="min-h-12 px-1 py-1"
+              className="min-h-9 px-1 py-1"
               aria-label="Reply"
               disabled={busy}
               placeholder={
@@ -384,14 +408,15 @@ export function Composer({
               </span>
               <Button
                 type="submit"
+                size="icon"
+                aria-label={demo ? "Simulate reply" : "Send reply"}
                 disabled={busy || !draft.trim() || !enabled}
               >
                 {busy ? (
                   <LoaderCircle className="motion-safe:animate-spin" />
                 ) : (
-                  <Send />
+                  <ArrowUp />
                 )}
-                {demo ? "Simulate reply" : "Send reply"}
               </Button>
             </div>
           </form>

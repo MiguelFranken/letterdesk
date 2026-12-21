@@ -66,6 +66,7 @@ export function Desk({
   mailbox,
   account,
   connected,
+  suggestions = [],
   notes = emptyNotes,
   settledIds = emptyIds,
   revision,
@@ -79,6 +80,7 @@ export function Desk({
   mailbox?: string;
   account?: { name: string; email: string };
   connected: boolean;
+  suggestions?: import("@/lib/reply-drafts").ReplyDraft[];
   notes?: InternalNote[];
   settledIds?: string[];
   revision?: string;
@@ -169,7 +171,7 @@ export function Desk({
   const created = pendingMail?.created_at;
   const waiting = importing || (pendingId !== expired && !!pendingId);
   const offline = useInboxPolling(
-    !demo && (bridge || webhook || waiting) ? revision : undefined,
+    !demo && (connected || waiting) ? revision : undefined,
     importing || (waiting && pendingId !== slowed),
   );
   useEffect(() => {
@@ -444,7 +446,13 @@ export function Desk({
               move={(step) => open(threads[position + step][0].thread)}
               back={back}
             />
-            <History thread={thread} current={current} notes={threadNotes} />
+            <History
+              suggestion={suggestions.find((d) => d.source === current.id)}
+              canSend={connected && current.recipient === mailbox}
+              thread={thread}
+              current={current}
+              notes={threadNotes}
+            />
           </>
         ) : (
           <>

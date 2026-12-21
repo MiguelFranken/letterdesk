@@ -4,7 +4,13 @@ import { inboxRevision, settledThreads } from "@/lib/revision";
 import { identity, currentSession } from "@/lib/session";
 import { scoped } from "@/lib/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { agentServers, messages, notes, settlements } from "@/db/schema";
+import {
+  drafts,
+  agentServers,
+  messages,
+  notes,
+  settlements,
+} from "@/db/schema";
 import { Desk, Gate } from "./ui";
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -18,7 +24,7 @@ export default async function Page() {
     );
   }
 
-  const [rows, privateNotes, connector, servers] = await scoped(
+  const [rows, privateNotes, connector, servers, suggestions] = await scoped(
     who.tenant,
     async (database) => {
       const rows = await database
@@ -58,6 +64,16 @@ export default async function Page() {
               ]),
             ),
           ),
+        await database
+          .select({
+            id: drafts.id,
+            source: drafts.source,
+            thread: drafts.thread,
+            body: drafts.body,
+            version: drafts.version,
+          })
+          .from(drafts)
+          .where(eq(drafts.teamId, who.team)),
       ] as const;
     },
   );
@@ -68,7 +84,8 @@ export default async function Page() {
       key={who.tenant + who.team}
       account={{ name: who.name, email: who.email }}
       mailbox={connector?.config.address}
-      revision={inboxRevision(rows, privateNotes)}
+      suggestions={suggestions}
+      revision={inboxRevision(rows, privateNotes, suggestions)}
       notes={privateNotes.map((n) => ({
         id: n.id,
         thread: n.thread,
