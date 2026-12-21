@@ -1,9 +1,10 @@
 import { useState, useRef, useLayoutEffect } from "react";
-import { Mail, LoaderCircle } from "lucide-react";
+import { CheckCircle2, Mail, LoaderCircle } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 
 export function AgentReply({
+  submitted,
   streaming,
   text,
   recipient,
@@ -14,6 +15,7 @@ export function AgentReply({
   dismiss,
   send,
 }: {
+  submitted: boolean;
   streaming: boolean;
   text: string;
   recipient: string;
@@ -53,11 +55,11 @@ export function AgentReply({
       <Textarea
         ref={editor}
         className="block min-h-24 max-h-[42dvh] px-3 py-3"
-        aria-label="Edit agent reply"
+        aria-label={submitted ? "Submitted reply" : "Edit agent reply"}
         rows={4}
         maxLength={30000}
         value={text}
-        readOnly={busy || locked || confirm}
+        readOnly={submitted || busy || locked || confirm}
         onChange={(e) => edit(e.target.value)}
       />
       {error && (
@@ -66,40 +68,57 @@ export function AgentReply({
         </p>
       )}
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2">
-        {confirm && (
-          <span className="mr-auto text-xs text-muted-foreground wrap-anywhere">
-            Send to {recipient}?
-          </span>
+        {submitted ? (
+          <>
+            <span className="mr-auto text-xs text-muted-foreground wrap-anywhere">
+              To {recipient}
+            </span>
+            <span
+              role="status"
+              className="flex min-h-9 items-center gap-1.5 px-1 text-xs font-medium text-identity md:min-h-8 pointer-coarse:min-h-11"
+            >
+              <CheckCircle2 size={15} aria-hidden />
+              Submitted for delivery
+            </span>
+          </>
+        ) : (
+          <>
+            {confirm && (
+              <span className="mr-auto text-xs text-muted-foreground wrap-anywhere">
+                Send to {recipient}?
+              </span>
+            )}
+            <Button
+              variant="outline"
+              disabled={busy || locked}
+              onClick={() => (confirm ? setConfirm(false) : dismiss())}
+            >
+              {confirm ? "Cancel" : "Dismiss"}
+            </Button>
+            <Button
+              disabled={busy || locked || disabled || !text.trim()}
+              onClick={async () => {
+                if (!confirm) {
+                  setConfirm(true);
+                  return;
+                }
+                setBusy(true);
+                setError(false);
+                try {
+                  await send();
+                } catch {
+                  setError(true);
+                  setConfirm(false);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy && <LoaderCircle className="motion-safe:animate-spin" />}
+              {confirm ? "Confirm send" : "Send"}
+            </Button>
+          </>
         )}
-        <Button
-          variant="outline"
-          disabled={busy || locked}
-          onClick={() => (confirm ? setConfirm(false) : dismiss())}
-        >
-          {confirm ? "Cancel" : "Dismiss"}
-        </Button>
-        <Button
-          disabled={busy || locked || disabled || !text.trim()}
-          onClick={async () => {
-            if (!confirm) {
-              setConfirm(true);
-              return;
-            }
-            setBusy(true);
-            setError(false);
-            try {
-              await send();
-            } catch {
-              setError(true);
-              setConfirm(false);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy && <LoaderCircle className="motion-safe:animate-spin" />}
-          {confirm ? "Confirm send" : "Send"}
-        </Button>
       </footer>
     </section>
   );
