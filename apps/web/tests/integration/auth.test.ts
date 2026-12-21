@@ -63,7 +63,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
   expect(await onboard({ mode: "create", name: "Support" })).toBe(true);
   expect(await identity()).toMatchObject({ owner: true, workspace: "Support" });
   const who = await identity();
-  await connectApp(origin, cookie, who!.userId);
+  await connectApp(origin, cookie, who!.userId, who!.tenant);
   const { issue, revoke } = await import("@/app/settings/access-actions");
   const { apiKeys } = await import("@/db/schema");
   const { scoped } = await import("@/lib/db");
@@ -90,6 +90,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
     },
   });
   expect((await client.threads.list({})).items).toEqual([]);
+  await connectApp(origin, cookie, who!.userId, who!.tenant, true);
   const { roster } = await import("@/lib/teams");
   const invite = {
     kind: "invite" as const,

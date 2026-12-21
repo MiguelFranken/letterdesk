@@ -38,7 +38,7 @@ async function insertReply(
         eq(messages.status, "received"),
       ),
     )
-    .orderBy(desc(messages.created_at))
+    .orderBy(desc(messages.created_at), desc(messages.id))
     .limit(1);
   if (!m) throw new ORPCError("NOT_FOUND", { message: "Unknown thread" });
   if (source && m.source !== source) throw new ORPCError("CONFLICT");
@@ -61,17 +61,15 @@ async function insertReply(
   return queued;
 }
 async function dispatch(tenant: string, version: string, id: string) {
-  {
-    try {
-      await start(deliver, [tenant, version, id]);
-    } catch {
-      await scoped(tenant, (tx) =>
-        tx
-          .update(messages)
-          .set({ status: "failed" })
-          .where(and(eq(messages.id, id), eq(messages.status, "pending"))),
-      );
-    }
+  try {
+    await start(deliver, [tenant, version, id]);
+  } catch {
+    await scoped(tenant, (tx) =>
+      tx
+        .update(messages)
+        .set({ status: "failed" })
+        .where(and(eq(messages.id, id), eq(messages.status, "pending"))),
+    );
   }
 }
 export async function queueReply(

@@ -3,7 +3,15 @@ import { auth } from "@/lib/session";
 export async function GET(request: Request) {
   if (new URL(request.url).pathname !== "/api/auth/oauth2/authorize")
     return new Response(null, { status: 404 });
-  return auth().handler(request);
+  const url = new URL(request.url);
+  if (!url.searchParams.get("scope"))
+    url.searchParams.set("scope", "threads:read");
+  if (!url.searchParams.has("resource"))
+    url.searchParams.set(
+      "resource",
+      new URL("/api/mcp", process.env.BETTER_AUTH_URL).href,
+    );
+  return auth().handler(new Request(url, request));
 }
 export async function POST(request: Request) {
   const url = new URL(request.url);

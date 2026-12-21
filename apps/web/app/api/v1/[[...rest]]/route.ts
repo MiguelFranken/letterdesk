@@ -1,3 +1,4 @@
+import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIGenerator } from "@orpc/openapi";
 import { OpenAPIReferenceHandlerPlugin } from "@orpc/openapi/plugins";
@@ -10,6 +11,7 @@ const generator = new OpenAPIGenerator({ converters });
 const prefix = "/api/v1";
 const handler = new OpenAPIHandler(router, {
   plugins: [
+    new RequestLimitHandlerPlugin({ maxBodySize: 256 * 1024 }),
     new SmartCoercionHandlerPlugin({ converters }),
     new OpenAPIReferenceHandlerPlugin({
       docsPath: "/docs",

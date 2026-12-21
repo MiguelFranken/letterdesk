@@ -1,10 +1,22 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { messages } from "@/db/schema";
+import { scoped } from "@/lib/db";
 import { createHash, randomBytes } from "node:crypto";
 import { expect } from "vitest";
 import { POST, GET } from "@/app/api/auth/[...all]/route";
 import { POST as mcp } from "@/app/api/mcp/route";
 import { GET as metadata } from "@/app/.well-known/oauth-authorization-server/api/auth/route";
 import { disconnect } from "@/lib/api/access";
-export async function connectApp(origin: string, cookie: string, user: string) {
+export async function connectApp(
+  origin: string,
+  cookie: string,
+  user: string,
+  tenant: string,
+  write = false,
+) {
   const base = origin + "/api/auth/oauth2/";
   const resource = origin + "/api/mcp";
   const info = await (
@@ -14,7 +26,9 @@ export async function connectApp(origin: string, cookie: string, user: string) {
   ).json();
   expect(info.issuer).toBe(origin + "/api/auth");
   const redirect_uri = "https://example.org/callback";
-  const scope = "threads:read";
+  const scope = write
+    ? "threads:read messages:read drafts:write"
+    : "threads:read";
   const send = (path: string, body: object, session = false) =>
     POST(
       new Request(base + path, {
@@ -93,18 +107,62 @@ export async function connectApp(origin: string, cookie: string, user: string) {
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       }),
     );
-  const list = await invoke("tools/list");
-  expect(list.status).toBe(200);
-  expect(
-    (await list.json()).result.tools
-      .map((t: { name: string }) => t.name)
-      .sort(),
-  ).toEqual(["get_thread", "list_threads"]);
-  const call = await invoke("tools/call", {
-    name: "list_threads",
-    arguments: { needsReply: true },
+  const client = new Client({ name: "External client", version: "1" });
+  const transport = new StreamableHTTPClientTransport(new URL(resource), {
+    requestInit: {
+      headers: { authorization: "Bearer " + result.access_token },
+    },
+    fetch: async (input, init) => {
+      const req = new Request(input, init);
+      if (req.method !== "POST") return new Response(null, { status: 405 });
+      return mcp(req);
+    },
   });
-  expect((await call.json()).result.structuredContent.items).toEqual([]);
+  await client.connect(transport);
+  try {
+    const names = (await client.listTools()).tools.map((t) => t.name).sort();
+    expect(names).toEqual(
+      write
+        ? ["create_draft", "get_thread", "list_messages", "list_threads"]
+        : ["get_thread", "list_threads"],
+    );
+    const call = await client.callTool({
+      name: "list_threads",
+      arguments: { needsReply: true },
+    });
+    expect(call.structuredContent).toMatchObject({ items: [] });
+    if (write) {
+      const threadId = crypto.randomUUID(),
+        sourceId = crypto.randomUUID();
+      await scoped(tenant, (tx) =>
+        tx.insert(messages).values({
+          tenantId: tenant,
+          id: sourceId,
+          thread: threadId,
+          subject: "Question",
+          body: "test",
+          sender: "test@example.org",
+          recipient: "box@example.org",
+          status: "received",
+        }),
+      );
+      const reply = await client.callTool({
+        name: "create_draft",
+        arguments: {
+          threadId,
+          sourceId,
+          text: "A suggestion",
+          requestId: crypto.randomUUID(),
+        },
+      });
+      expect(reply.structuredContent).toHaveProperty("version");
+      expect(
+        await scoped(tenant, (tx) => tx.select().from(messages)),
+      ).toHaveLength(1);
+    }
+  } finally {
+    await client.close();
+  }
   await disconnect(user, client_id);
   expect((await invoke("tools/list")).status).toBe(401);
 }
