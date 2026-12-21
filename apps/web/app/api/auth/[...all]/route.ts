@@ -1,9 +1,26 @@
 import { auth } from "@/lib/session";
 // Enable only the flows the workspace exposes.
+export async function GET(request: Request) {
+  if (new URL(request.url).pathname !== "/api/auth/oauth2/authorize")
+    return new Response(null, { status: 404 });
+  return auth().handler(request);
+}
 export async function POST(request: Request) {
   const url = new URL(request.url);
   if (
+    [
+      "/api/auth/oauth2/register",
+      "/api/auth/oauth2/token",
+      "/api/auth/oauth2/revoke",
+    ].includes(url.pathname)
+  ) {
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    return auth().handler(new Request(request, { headers }));
+  }
+  if (
     ![
+      "/api/auth/oauth2/consent",
       "/api/auth/sign-in/email",
       "/api/auth/sign-up/email",
       "/api/auth/sign-out",

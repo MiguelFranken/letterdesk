@@ -1,3 +1,9 @@
+import { oauthProvider } from "@better-auth/oauth-provider";
+import { agentScopes } from "@letterdesk/api-contract";
+import { createHash } from "node:crypto";
+export function tokenHash(value: string) {
+  return createHash("sha256").update(value).digest("base64url");
+}
 import { sendMail } from "./system-mail";
 import { cache } from "react";
 import { betterAuth } from "better-auth";
@@ -12,6 +18,29 @@ function createAuth() {
   const baseURL = z.url().parse(process.env.BETTER_AUTH_URL);
   return betterAuth({
     baseURL,
+    plugins: [
+      oauthProvider({
+        disableJwtPlugin: true,
+        loginPage: "/oauth/login",
+        consentPage: "/oauth/consent",
+        resources: [new URL("/api/mcp", baseURL).href],
+        clientRegistrationDefaultResources:[new URL("/api/mcp",baseURL).href],
+        scopes: [...agentScopes, "offline_access"],
+        grantTypes: ["authorization_code", "refresh_token"],
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        storeTokens: { hash: tokenHash },
+        postLogin: {
+          page: "/",
+          shouldRedirect: () => false,
+          consentReferenceId: async ({ user }) => {
+            const member = await membershipFor(user.id);
+            if (!member) throw Error("Workspace required");
+            return member.tenant + ":" + member.team;
+          },
+        },
+      }),
+    ],
     secret: z.string().min(32).parse(process.env.BETTER_AUTH_SECRET),
     database: drizzleAdapter(db(), { provider: "pg", schema }),
     emailVerification: {
@@ -54,21 +83,7 @@ export const currentSession = cache(async () =>
 export const identity = cache(async function identity() {
   const session = await currentSession();
   if (!session) return null;
-  const [row] = await db().transaction(async (tx) => {
-    await tx.execute(
-      sql`select set_config('app.user_id',${session.user.id},true)`,
-    );
-    return tx
-      .select({
-        tenant: membership.tenantId,
-        team: membership.teamId,
-        owner: membership.owner,
-        workspace: tenants.name,
-      })
-      .from(membership)
-      .innerJoin(tenants, eq(tenants.id, membership.tenantId))
-      .where(eq(membership.userId, session.user.id));
-  });
+  const row = await membershipFor(session.user.id);
   return row
     ? {
         ...row,
@@ -82,4 +97,21 @@ export async function requireIdentity() {
   const who = await identity();
   if (!who) throw Error("Sign in required");
   return who;
+}
+
+export async function membershipFor(userId: string) {
+  const [row] = await db().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id',${userId},true)`);
+    return tx
+      .select({
+        tenant: membership.tenantId,
+        team: membership.teamId,
+        owner: membership.owner,
+        workspace: tenants.name,
+      })
+      .from(membership)
+      .innerJoin(tenants, eq(tenants.id, membership.tenantId))
+      .where(eq(membership.userId, userId));
+  });
+  return row;
 }

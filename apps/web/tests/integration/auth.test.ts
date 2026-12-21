@@ -1,3 +1,4 @@
+import { connectApp } from "./oauth";
 import { randomUUID } from "node:crypto";
 import { test, vi, expect } from "vitest";
 import { POST } from "@/app/api/auth/[...all]/route";
@@ -62,6 +63,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
   expect(await onboard({ mode: "create", name: "Support" })).toBe(true);
   expect(await identity()).toMatchObject({ owner: true, workspace: "Support" });
   const who = await identity();
+  await connectApp(origin, cookie, who!.userId);
   const { roster } = await import("@/lib/teams");
   const invite = {
     kind: "invite" as const,

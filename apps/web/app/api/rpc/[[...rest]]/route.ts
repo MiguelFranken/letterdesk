@@ -1,0 +1,19 @@
+import { RPCHandler } from "@orpc/server/fetch";
+import { scopes } from "@letterdesk/api-contract";
+import { identity } from "@/lib/session";
+import { router } from "@/lib/api/router";
+const handler = new RPCHandler(router);
+export async function POST(request: Request) {
+  if (
+    request.headers.get("origin") !==
+    new URL(process.env.BETTER_AUTH_URL!).origin
+  )
+    return new Response(null, { status: 403 });
+  const member = await identity();
+  if (!member) return new Response(null, { status: 401 });
+  const result = await handler.handle(request, {
+    prefix: "/api/rpc",
+    context: { who: { ...member, actor: "web:" + member.userId, scopes } },
+  });
+  return result.matched ? result.response : new Response(null, { status: 404 });
+}

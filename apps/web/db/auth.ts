@@ -76,3 +76,4 @@ export const rateLimit = pgTable("auth_rate_limit", {
   count: integer().notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+export * from "./oauth";

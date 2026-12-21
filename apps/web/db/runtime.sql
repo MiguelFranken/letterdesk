@@ -16,3 +16,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON agent_profiles, agent_servers TO letterd
 GRANT INSERT ON integration_audit TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE ON automations, automation_runs TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON reply_drafts TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON api_keys TO letterdesk_runtime;
+GRANT SELECT, INSERT ON api_receipts, api_events TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "oauthClient", "oauthResource", "oauthClientResource", "oauthRefreshToken", "oauthAccessToken", "oauthConsent", "oauthClientAssertion" TO letterdesk_runtime;

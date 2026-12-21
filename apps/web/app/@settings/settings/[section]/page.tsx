@@ -1,3 +1,4 @@
+import { Developer } from "@/app/settings/developer";
 import { desc } from "drizzle-orm";
 import { automations, runs } from "@/db/schema";
 import { AutomationSettings } from "@/app/settings/automations";
@@ -67,6 +68,7 @@ export default async function Settings({
         <p className="mt-2 mb-6 text-ui text-muted-foreground">
           {page.description}
         </p>
+        {section === "developer" && <Developer />}
         {section === "teams" && people && <TeamSettings {...people} />}
         {automation && people && (
           <AutomationSettings

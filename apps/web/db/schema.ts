@@ -297,3 +297,55 @@ export const drafts = pgTable(
   },
   (t) => [...scopedTeam(t), unique().on(t.tenantId, t.teamId, t.thread)],
 );
+
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    tenantId: tenantId(),
+    teamId: uuid("team_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => membership.userId, { onDelete: "cascade" }),
+    name: text().notNull(),
+    hash: text().notNull().unique(),
+    scopes: text().array().notNull(),
+    expires: timestamp({ withTimezone: true }).notNull(),
+    lastUsed: timestamp("last_used", { withTimezone: true }),
+  },
+  () => [
+    tenantPolicy(),
+    pgPolicy("verify_key", {
+      for: "select",
+      using: sql`hash = current_setting('app.key_hash',true)`,
+    }),
+  ],
+);
+export const apiReceipts = pgTable(
+  "api_receipts",
+  {
+    tenantId: tenantId(),
+    actor: text().notNull(),
+    requestId: uuid("request_id").notNull(),
+    fingerprint: text().notNull(),
+    result: jsonb().$type<{ id: string; version?: string }>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    tenantPolicy(),
+    primaryKey({ columns: [t.tenantId, t.actor, t.requestId] }),
+  ],
+);
+export const apiEvents = pgTable(
+  "api_events",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    tenantId: tenantId(),
+    actor: text().notNull(),
+    operation: text().notNull(),
+    at: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [tenantPolicy(), index("api_rate").on(t.tenantId, t.actor, t.at)],
+);
