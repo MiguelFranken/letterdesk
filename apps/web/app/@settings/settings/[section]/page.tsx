@@ -9,7 +9,7 @@ import { agentProfiles } from "@/db/schema";
 import { scoped } from "@/lib/db";
 
 import { TeamSettings } from "@/app/settings/team";
-import { roster } from "@/lib/teams";
+import { roster, teamGroups } from "@/lib/teams";
 import { redirect, notFound } from "next/navigation";
 
 import { identity } from "@/lib/session";
@@ -19,7 +19,7 @@ import { ResendSettings, PasswordSettings } from "@/app/settings/forms";
 import { ThemeToggle } from "@/components/workspace";
 
 import { pages } from "@/app/settings/pages";
-export const dynamic = "force-dynamic";
+
 export default async function Settings({
   params,
   searchParams,
@@ -32,32 +32,40 @@ export default async function Settings({
   const { section } = await params;
   const page = pages.find((p) => p.id === section);
   if (!page || ("private" in page && !who.owner)) notFound();
-  const channel =
-    (section === "channels" || section === "automations") && who.owner
-      ? await readChannel(who.tenant)
-      : null;
-  const people =
-    section === "teams" || section === "agent" || section === "automations"
-      ? await roster(who.tenant, who.owner)
-      : null;
-  const profiles =
-    section === "agent" && who.owner
-      ? await scoped(who.tenant, (tx) => tx.select().from(agentProfiles))
-      : null;
-  const automation =
-    section === "automations" && who.owner
-      ? await scoped(who.tenant, async (tx) => ({
-          rules: await tx.select().from(automations),
-          history: (
-            await tx.select().from(runs).orderBy(desc(runs.started)).limit(100)
-          ).map((r) => ({
-            rule: r.rule,
-            status: r.status,
-            started: r.started.toISOString(),
-            finished: r.finished?.toISOString() ?? null,
-          })),
-        }))
-      : null;
+  const [channel, people, groups, profiles, automation, servers] =
+    await Promise.all([
+      (section === "channels" || section === "automations") && who.owner
+        ? readChannel(who.tenant)
+        : null,
+
+      section === "teams" ? roster(who.tenant, who.owner) : null,
+
+      section === "agent" || section === "automations"
+        ? teamGroups(who.tenant)
+        : null,
+      section === "agent" && who.owner
+        ? scoped(who.tenant, (tx) => tx.select().from(agentProfiles))
+        : null,
+
+      section === "automations" && who.owner
+        ? scoped(who.tenant, async (tx) => ({
+            rules: await tx.select().from(automations),
+            history: (
+              await tx
+                .select()
+                .from(runs)
+                .orderBy(desc(runs.started))
+                .limit(100)
+            ).map((r) => ({
+              rule: r.rule,
+              status: r.status,
+              started: r.started.toISOString(),
+              finished: r.finished?.toISOString() ?? null,
+            })),
+          }))
+        : null,
+      section === "automations" && who.owner ? list(who) : [],
+    ]);
   return (
     <div
       key={section}
@@ -70,13 +78,13 @@ export default async function Settings({
         </p>
         {section === "developer" && <Developer />}
         {section === "teams" && people && <TeamSettings {...people} />}
-        {automation && people && (
+        {automation && groups && (
           <AutomationSettings
             {...automation}
-            groups={people.groups}
+            groups={groups}
             initial={who.team}
             address={channel?.summary.address}
-            servers={(await list(who)).map((s) => ({
+            servers={servers.map((s) => ({
               id: s.id,
               name: s.name,
               reads: s.tools.filter((t) => t.mode === "allow" && t.readOnly)
@@ -84,10 +92,10 @@ export default async function Settings({
             }))}
           />
         )}
-        {profiles && people && (
+        {profiles && groups && (
           <AgentSettings
             profiles={profiles}
-            groups={people.groups}
+            groups={groups}
             initial={who.team}
           />
         )}

@@ -11,7 +11,7 @@ import {
   invitations,
   user,
 } from "@/db/schema";
-import { scoped } from "./db";
+import { scoped, type Transaction } from "./db";
 
 const name = z.string().trim().min(1).max(80);
 const digest = (token: string) =>
@@ -58,12 +58,18 @@ export async function enter(userId: string, email: string, input: unknown) {
   });
 }
 
+function selectGroups(tx: Transaction) {
+  return tx
+    .select({ id: teams.id, name: teams.name })
+    .from(teams)
+    .orderBy(teams.name);
+}
+export function teamGroups(tenant: string) {
+  return scoped(tenant, selectGroups);
+}
 export function roster(tenant: string, owner: boolean) {
   return scoped(tenant, async (tx) => {
-    const groups = await tx
-      .select({ id: teams.id, name: teams.name })
-      .from(teams)
-      .orderBy(teams.name);
+    const groups = await selectGroups(tx);
     const members = await tx
       .select({
         id: user.id,

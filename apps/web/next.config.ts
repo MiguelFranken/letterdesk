@@ -4,6 +4,11 @@ import { createMDX } from "fumadocs-mdx/next";
 const withMDX = createMDX();
 export default withEve(
   withWorkflow(
-    withMDX({ devIndicators: false, transpilePackages: ["@letterdesk/ui"] }),
+    withMDX({
+      cacheComponents: true,
+      partialPrefetching: true,
+      devIndicators: false,
+      transpilePackages: ["@letterdesk/ui"],
+    }),
   ),
 );

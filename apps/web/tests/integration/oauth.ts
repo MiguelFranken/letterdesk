@@ -5,7 +5,11 @@ import {
 import { messages } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { createHash, randomBytes } from "node:crypto";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  connection: async () => {},
+}));
 import { POST, GET } from "@/app/api/auth/[...all]/route";
 import { POST as mcp } from "@/app/api/mcp/route";
 import { GET as metadata } from "@/app/.well-known/oauth-authorization-server/api/auth/route";
