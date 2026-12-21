@@ -103,6 +103,7 @@ export function DraftPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           demo,
           thread,
           request,

@@ -1,5 +1,5 @@
 import { Client } from "eve/client";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { messages } from "@/db/schema";
 import { rateLimit } from "@/db/auth";
@@ -11,6 +11,18 @@ export const maxDuration = 90;
 const input = z.strictObject({
   thread: z.string().max(64),
   demo: z.boolean(),
+  zone: z
+    .string()
+    .max(80)
+    .refine((v) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: v });
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .default("UTC"),
   request: z.string().trim().min(1).max(2000),
   history: z
     .array(
@@ -21,27 +33,6 @@ const input = z.strictObject({
     )
     .max(4),
 });
-
-async function exchange(tenant: string, thread: string) {
-  const rows = await scoped(tenant, (tx) =>
-    tx
-      .select({
-        subject: sql<string>`left(${messages.subject},512)`,
-        body: sql<string>`left(${messages.body},6000)`,
-        status: messages.status,
-      })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.thread, thread),
-          inArray(messages.status, ["received", "sent"]),
-        ),
-      )
-      .orderBy(desc(messages.created_at), desc(messages.id))
-      .limit(16),
-  );
-  return rows.reverse();
-}
 
 async function allowed(tenant: string) {
   const key = "letterdesk:draft:" + tenant;
@@ -84,16 +75,19 @@ export async function POST(req: Request) {
   if (!localDemo && !who) return fail(401);
   if (!demo && !z.uuid().safeParse(thread).success) return fail(400);
   const rows = who
-    ? await exchange(who.tenant, thread)
+    ? await scoped(who.tenant, (tx) =>
+        tx
+          .select({ status: messages.status })
+          .from(messages)
+          .where(
+            and(eq(messages.thread, thread), eq(messages.status, "received")),
+          )
+          .limit(1),
+      )
     : samples.filter((m) => m.thread === thread);
   if (!rows.some((m) => m.status === "received")) return fail(404);
   if (!(await allowed(who?.tenant ?? "local-demo"))) return fail(429);
   const message = JSON.stringify({
-    exchange: rows.map(({ subject, body, status }) => ({
-      subject,
-      body,
-      from: status === "received" ? "customer" : "team",
-    })),
     history,
     request,
   });
@@ -101,6 +95,14 @@ export async function POST(req: Request) {
     const client = new Client({
       baseUrl,
       auth: { bearer },
+      headers: {
+        "x-letterdesk-zone": parsed.data.zone,
+        "x-letterdesk-scope": JSON.stringify({
+          tenant: who?.tenant ?? "demo",
+          team: who?.team ?? "demo",
+          thread,
+        }),
+      },
       redirect: "manual",
     });
     const { session, delivery } = await client.sessions.create({ message });

@@ -12,3 +12,4 @@ GRANT INSERT,DELETE,UPDATE(team_id) ON membership TO letterdesk_runtime;
 GRANT SELECT,INSERT,DELETE,UPDATE(name) ON teams TO letterdesk_runtime;
 GRANT SELECT,INSERT,DELETE ON team_invites TO letterdesk_runtime;
 GRANT UPDATE(email_verified,updated_at) ON auth_user TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON agent_profiles, agent_servers TO letterdesk_runtime;

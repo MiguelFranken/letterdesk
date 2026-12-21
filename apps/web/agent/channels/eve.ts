@@ -13,7 +13,10 @@ const internal: AuthFn<Request> = async (request) => {
   )
     return null;
   return {
-    attributes: {},
+    attributes: {
+      scope: request.headers.get("x-letterdesk-scope") ?? "",
+      zone: request.headers.get("x-letterdesk-zone") ?? "UTC",
+    },
     authenticator: "letterdesk",
     principalId: "drafts",
     principalType: "service",

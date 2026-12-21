@@ -50,6 +50,13 @@
       "when": 1797812607917,
       "tag": "0006_invitation_email",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797846243066,
+      "tag": "0007_overjoyed_siren",
+      "breakpoints": true
     }
   ]
 }

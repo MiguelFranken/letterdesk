@@ -156,3 +156,43 @@ export type InternalNote = Omit<
 > & {
   created_at: string;
 };
+
+export const agentProfiles = pgTable(
+  "agent_profiles",
+  {
+    tenantId: tenantId(),
+    teamId: uuid("team_id").notNull(),
+    facts: text().notNull(),
+    voice: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.teamId] }),
+    foreignKey({
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }).onDelete("cascade"),
+    tenantPolicy(),
+  ],
+);
+
+export const agentServers = pgTable(
+  "agent_servers",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    tenantId: tenantId(),
+    teamId: uuid("team_id").notNull(),
+    name: text().notNull(),
+    url: text().notNull(),
+    config: text().notNull(),
+    connected: boolean().default(false).notNull(),
+    version: uuid().defaultRandom().notNull(),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.teamId, t.name),
+    foreignKey({
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }).onDelete("cascade"),
+    tenantPolicy(),
+  ],
+);
