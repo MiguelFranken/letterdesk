@@ -280,7 +280,7 @@ export function Desk({
   }, [selected]);
   const status = note || (offline ? "Can’t refresh the inbox. Retrying…" : "");
   return (
-    <main className="flex h-dvh overflow-hidden md:gap-1 md:py-2 md:pr-2">
+    <main className="flex h-dvh overflow-hidden bg-background">
       <aside
         className={cn(
           "w-full shrink-0 flex-col md:flex md:w-mailbox",
@@ -435,7 +435,7 @@ export function Desk({
       <section
         aria-label="Conversation"
         className={cn(
-          "relative min-w-0 flex-1 flex-col overflow-hidden bg-panel md:flex md:rounded-xl md:border",
+          "relative min-w-0 flex-1 flex-col overflow-hidden md:flex",
           selected && current ? "flex" : "hidden",
         )}
       >

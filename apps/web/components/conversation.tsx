@@ -59,7 +59,7 @@ export function ConversationBar({
   back: () => void;
 }) {
   return (
-    <header className="flex min-h-toolbar shrink-0 items-center gap-2 border-b px-2 md:pl-5 md:pr-3">
+    <header className="flex min-h-toolbar shrink-0 items-center gap-2 px-2 md:px-4">
       <Tool
         label="Back"
         icon={ArrowLeft}

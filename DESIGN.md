@@ -14,7 +14,7 @@ The single App Router page selects the workspace gate or authenticated mailbox. 
 
 ## Conventions
 
-- Use the semantic palette in `packages/ui/src/theme.css`. Background is the workspace canvas, panel holds the reader, elevated holds inputs and the composer. Muted is hover and selected is a persistent selection. Use body for mail and muted-foreground for metadata. Preserve text or icons alongside state colors.
+- Use the semantic palette in `packages/ui/src/theme.css`. The sidebar and reader share one edge-to-edge background. Keep both toolbars aligned and borderless. Use elevated for inputs and the composer. Muted is hover and selected is a persistent selection. Use body for mail and muted-foreground for metadata. Preserve text or icons alongside state colors.
 - Use Tailwind's 4px spacing scale. Toolbar is 48px, mailbox width scales from 19 to 24rem, reading measure caps at 48rem. At md the list and detail appear together. On smaller screens they occupy the same space in sequence.
 - Inter Variable supplies controls, labels and reading text. Use text-ui for 13px controls, text-reading for 15px prose and font-heading for variable weight 540. Reserve JetBrains Mono for keyboard hints and positional counters.
 - Reuse the Base UI button and input wrappers in `@letterdesk/ui/components`. Workspace owns identity, theme, icon actions, avatars and timestamps. MailList owns search and row presentation. ConversationBar, History, Composer and EmptyConversation own the reader. apps/web/app/ui.tsx coordinates actions and drafts.
