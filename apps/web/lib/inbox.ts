@@ -37,7 +37,7 @@ export function prependOnce<T extends { id: string }>(all: T[], entry: T) {
 }
 
 // Today every message is email. Use the mailbox side of the exchange,
-// even if the latest item is an outgoing reply or the connector changed.
+// even if the latest item is an outgoing reply or the channel changed.
 export function mailboxOf(m: Message) {
   return m.status === "received" ? m.recipient : m.sender;
 }

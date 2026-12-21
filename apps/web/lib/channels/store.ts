@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { connectors } from "@/db/schema";
+import { channels } from "@/db/schema";
 import { scoped, type Transaction } from "../db";
-import { unseal, seal } from "./vault";
+import { unseal, seal } from "../vault";
 import type { catalog } from "./catalog";
 
 type Adapter<C, S> = {
@@ -13,12 +13,12 @@ type Adapter<C, S> = {
 };
 
 // Only the server chooses an adapter. No browser-supplied tenant or provider IDs.
-export function connectorStore<C, S>(adapter: Adapter<C, S>) {
+export function channelStore<C, S>(adapter: Adapter<C, S>) {
   const match = (tenant: string) =>
-    and(eq(connectors.tenantId, tenant), eq(connectors.kind, adapter.kind));
-  async function readConnector(tenant: string, transaction?: Transaction) {
+    and(eq(channels.tenantId, tenant), eq(channels.kind, adapter.kind));
+  async function readChannel(tenant: string, transaction?: Transaction) {
     const read = (tx: Transaction) =>
-      tx.select().from(connectors).where(match(tenant));
+      tx.select().from(channels).where(match(tenant));
     const [row] = await (transaction
       ? read(transaction)
       : scoped(tenant, read));
@@ -32,13 +32,13 @@ export function connectorStore<C, S>(adapter: Adapter<C, S>) {
     };
   }
   async function active(tenant: string, version?: string) {
-    const row = await readConnector(tenant);
+    const row = await readChannel(tenant);
     if (!row?.enabled || (version && row.version !== version))
-      throw Error("Connector unavailable");
+      throw Error("Channel unavailable");
     return row;
   }
-  async function saveConnector(tenant: string, input: FormData) {
-    const current = await readConnector(tenant);
+  async function saveChannel(tenant: string, input: FormData) {
+    const current = await readChannel(tenant);
     if ((input.get("version") || "") !== (current?.version ?? "")) return false;
     const data = adapter.validate.safeParse(
       adapter.fields(input, current?.config),
@@ -52,18 +52,18 @@ export function connectorStore<C, S>(adapter: Adapter<C, S>) {
     return scoped(tenant, async (tx) => {
       const result = current
         ? await tx
-            .update(connectors)
+            .update(channels)
             .set(values)
-            .where(and(match(tenant), eq(connectors.version, current.version)))
-            .returning({ version: connectors.version })
+            .where(and(match(tenant), eq(channels.version, current.version)))
+            .returning({ version: channels.version })
         : await tx
-            .insert(connectors)
+            .insert(channels)
             .values({ ...values, tenantId: tenant, kind: adapter.kind })
             .onConflictDoNothing()
-            .returning({ version: connectors.version });
+            .returning({ version: channels.version });
       return result.length === 1;
     });
   }
 
-  return { readConnector, active, saveConnector };
+  return { readChannel, active, saveChannel };
 }

@@ -1,7 +1,7 @@
 import { desc } from "drizzle-orm";
 import { automations, runs } from "@/db/schema";
 import { AutomationSettings } from "@/app/settings/automations";
-import { Integrations } from "@/app/settings/integrations";
+import { Connectors } from "@/app/settings/connectors";
 import { list } from "@/lib/mcp/store";
 import { AgentSettings } from "@/app/settings/agent";
 import { agentProfiles } from "@/db/schema";
@@ -12,8 +12,8 @@ import { roster } from "@/lib/teams";
 import { redirect, notFound } from "next/navigation";
 
 import { identity } from "@/lib/session";
-import { readConnector } from "@/lib/connectors/resend";
-import { catalog } from "@/lib/connectors/catalog";
+import { readChannel } from "@/lib/channels/resend";
+import { catalog } from "@/lib/channels/catalog";
 import { ResendSettings, PasswordSettings } from "@/app/settings/forms";
 import { ThemeToggle } from "@/components/workspace";
 
@@ -31,9 +31,9 @@ export default async function Settings({
   const { section } = await params;
   const page = pages.find((p) => p.id === section);
   if (!page || ("private" in page && !who.owner)) notFound();
-  const connection =
-    (section === "connectors" || section === "automations") && who.owner
-      ? await readConnector(who.tenant)
+  const channel =
+    (section === "channels" || section === "automations") && who.owner
+      ? await readChannel(who.tenant)
       : null;
   const people =
     section === "teams" || section === "agent" || section === "automations"
@@ -73,7 +73,7 @@ export default async function Settings({
             {...automation}
             groups={people.groups}
             initial={who.team}
-            address={connection?.summary.address}
+            address={channel?.summary.address}
             servers={(await list(who)).map((s) => ({
               id: s.id,
               name: s.name,
@@ -89,13 +89,13 @@ export default async function Settings({
             initial={who.team}
           />
         )}
-        {section === "integrations" && who.owner && (
-          <Integrations
+        {section === "connectors" && who.owner && (
+          <Connectors
             servers={await list(who, true)}
             status={(await searchParams).mcp}
           />
         )}
-        {section === "connectors" && (
+        {section === "channels" && (
           <div className="divide-y overflow-hidden rounded-xl border bg-panel">
             {catalog.map((item) => (
               <section key={item.id} className="p-4 sm:p-5">
@@ -108,12 +108,12 @@ export default async function Settings({
                   ) : who.owner ? (
                     <span
                       className={
-                        connection?.enabled
+                        channel?.enabled
                           ? "text-xs text-identity"
                           : "text-xs text-muted-foreground"
                       }
                     >
-                      {connection?.enabled ? "Active" : "Inactive"}
+                      {channel?.enabled ? "Active" : "Inactive"}
                     </span>
                   ) : null}
                 </div>
@@ -123,13 +123,13 @@ export default async function Settings({
                 {item.available &&
                   (who.owner ? (
                     <ResendSettings
-                      connection={connection?.summary ?? null}
+                      channel={channel?.summary ?? null}
                       base={process.env.BETTER_AUTH_URL!}
                       tenant={who.tenant}
                     />
                   ) : (
                     <p className="mt-2 text-ui">
-                      Only workspace owners can manage connections.
+                      Only workspace owners can manage channels.
                     </p>
                   ))}
               </section>

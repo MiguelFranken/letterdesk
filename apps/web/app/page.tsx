@@ -1,12 +1,12 @@
 import { environment } from "@/lib/mcp/credentials";
-import { readConnector } from "@/lib/connectors/resend";
+import { readChannel } from "@/lib/channels/resend";
 import { inboxRevision, settledThreads } from "@/lib/revision";
 import { identity, currentSession } from "@/lib/session";
 import { scoped } from "@/lib/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   drafts,
-  agentServers,
+  mcpConnectors,
   messages,
   notes,
   settlements,
@@ -24,7 +24,7 @@ export default async function Page() {
     );
   }
 
-  const [rows, privateNotes, connector, servers, suggestions] = await scoped(
+  const [rows, privateNotes, channel, servers, suggestions] = await scoped(
     who.tenant,
     async (database) => {
       const rows = await database
@@ -46,19 +46,19 @@ export default async function Page() {
       return [
         rows,
         privateNotes,
-        await readConnector(who.tenant, database),
+        await readChannel(who.tenant, database),
         await database
           .select({
-            id: agentServers.id,
-            name: agentServers.name,
-            status: agentServers.status,
+            id: mcpConnectors.id,
+            name: mcpConnectors.name,
+            status: mcpConnectors.status,
           })
-          .from(agentServers)
+          .from(mcpConnectors)
           .where(
             and(
-              eq(agentServers.environment, environment()),
-              eq(agentServers.provider, "connect"),
-              inArray(agentServers.status, [
+              eq(mcpConnectors.environment, environment()),
+              eq(mcpConnectors.provider, "connect"),
+              inArray(mcpConnectors.status, [
                 "connected",
                 "reauthorization-required",
               ]),
@@ -70,6 +70,7 @@ export default async function Page() {
             source: drafts.source,
             thread: drafts.thread,
             body: drafts.body,
+            editedBy: drafts.editedBy,
             version: drafts.version,
           })
           .from(drafts)
@@ -83,7 +84,7 @@ export default async function Page() {
       servers={servers}
       key={who.tenant + who.team}
       account={{ name: who.name, email: who.email }}
-      mailbox={connector?.config.address}
+      mailbox={channel?.config.address}
       suggestions={suggestions}
       revision={inboxRevision(rows, privateNotes, suggestions)}
       notes={privateNotes.map((n) => ({
@@ -104,9 +105,9 @@ export default async function Page() {
         status: m.status,
         created_at: m.created_at.toISOString(),
       }))}
-      connected={!!connector?.enabled}
-      bridge={connector?.enabled && connector.config.mode === "bridge"}
-      webhook={!!connector?.enabled && connector.config.mode === "webhook"}
+      connected={!!channel?.enabled}
+      bridge={channel?.enabled && channel.config.mode === "bridge"}
+      webhook={!!channel?.enabled && channel.config.mode === "webhook"}
     />
   );
 }

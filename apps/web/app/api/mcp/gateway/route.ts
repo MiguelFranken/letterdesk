@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         error: {
           code: -32001,
           message:
-            "Integration unavailable. Ask a workspace owner to test or reconnect it.",
+            "Connector unavailable. Ask a workspace owner to test or reconnect it.",
         },
       },
       { headers },

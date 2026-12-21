@@ -1,12 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import {
-  agentServers as servers,
-  integrationAudit,
+  mcpConnectors as servers,
+  connectorAudit,
   membership,
   type ToolPolicy,
 } from "@/db/schema";
 import { scoped, type Transaction } from "../db";
-import { seal, unseal } from "../connectors/vault";
+import { seal, unseal } from "../vault";
 import {
   credentials,
   destination,
@@ -22,7 +22,7 @@ type Attempt = {
   pending?: { state: string; user: string; expires: number; initial?: boolean };
 };
 export type Actor = { tenant: string; userId: string };
-const kind = (row: Server) => "integration:" + row.environment + ":" + row.id;
+const kind = (row: Server) => "connector:" + row.environment + ":" + row.id;
 const encrypt = (row: Server, data: Attempt) =>
   seal(row.tenantId, kind(row), data);
 const decrypt = (row: Server) =>
@@ -53,9 +53,12 @@ async function audit(
   server: string,
   event: string,
 ) {
-  await tx
-    .insert(integrationAudit)
-    .values({ tenantId: who.tenant, actor: who.userId, server, event });
+  await tx.insert(connectorAudit).values({
+    tenantId: who.tenant,
+    actor: who.userId,
+    connectorId: server,
+    event,
+  });
 }
 async function locked(tx: Transaction, who: Actor, id: string, admin = true) {
   await member(tx, who, admin);
@@ -64,7 +67,7 @@ async function locked(tx: Transaction, who: Actor, id: string, admin = true) {
     .from(servers)
     .where(matches(who, id))
     .for("update");
-  if (!row) throw Error("Unknown integration");
+  if (!row) throw Error("Unknown connector");
   return row;
 }
 async function save(
@@ -122,7 +125,7 @@ export async function begin(who: Actor, input: NewServer | string) {
         author: who.userId,
         environment: environment(),
         provider: "connect",
-        connector: "oauth/ld-" + id.replaceAll("-", ""),
+        providerUid: "oauth/ld-" + id.replaceAll("-", ""),
         config: "",
       });
     }
@@ -276,7 +279,7 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
     if (input.kind === "disable") {
       if (row.status !== "connected") throw Error("Not connected");
       await save(tx, who, row, { status: "disabled" }, "disabled");
-      return "Integration disabled.";
+      return "Connector disabled.";
     }
     if (input.kind === "remove") {
       let revoked = false;
@@ -292,7 +295,7 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
       await tx.delete(servers).where(matches(who, row.id));
       await audit(tx, who, row.id, revoked ? "revoked" : "removed.locally");
       return revoked
-        ? "Integration removed."
+        ? "Connector removed."
         : "Removed locally. Revoke remaining access at the provider.";
     }
     if (
@@ -337,12 +340,12 @@ export async function invoke(
   return scoped(who.tenant, async (tx) => {
     if (automation) {
       const rule = await checkedRule(tx, { ...who, ...automation });
-      if (!rule.servers.includes(id) || call?.approved)
+      if (!rule.connectorIds.includes(id) || call?.approved)
         throw Error("Forbidden");
     }
     const row = await locked(tx, who, id, false);
     if (row.status !== "connected" || version !== row.version)
-      throw Error("Integration unavailable");
+      throw Error("Connector unavailable");
     const enabled = row.tools.filter((t) =>
       automation ? t.mode === "allow" && t.readOnly : t.mode !== "off",
     );

@@ -1,9 +1,9 @@
 import { connect } from "@vercel/connect/eve";
 import { revokeToken } from "@vercel/connect";
 import { checkDestination } from "./network";
-import type { agentServers } from "@/db/schema";
+import type { mcpConnectors } from "@/db/schema";
 
-export type Server = typeof agentServers.$inferSelect;
+export type Server = typeof mcpConnectors.$inferSelect;
 function stage() {
   return (
     process.env.VERCEL_TARGET_ENV ?? process.env.VERCEL_ENV ?? "development"
@@ -32,9 +32,9 @@ export function credentials(
   member: string,
 ): Provider {
   if (row.environment !== environment()) throw Error("Wrong deployment");
-  if (row.provider !== "connect" || !row.connector)
-    throw Error("Unsupported integration");
-  const connector = row.connector;
+  if (row.provider !== "connect" || !row.providerUid)
+    throw Error("Unsupported connector");
+  const connector = row.providerUid;
   const binding = subject(row);
   const adapter = connect({
     connector,

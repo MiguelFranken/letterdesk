@@ -5,7 +5,7 @@ function key() {
     z
       .string()
       .regex(/^[a-f0-9]{64}$/)
-      .parse(process.env.CONNECTOR_KEY),
+      .parse(process.env.VAULT_KEY),
     "hex",
   );
 }

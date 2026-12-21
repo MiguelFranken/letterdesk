@@ -3,8 +3,8 @@ import { test, assert, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { scoped } from "@/lib/db";
-import { connectors, messages } from "@/db/schema";
-import { seal } from "@/lib/connectors/vault";
+import { channels, messages } from "@/db/schema";
+import { seal } from "@/lib/vault";
 import { deliver } from "@/lib/process";
 
 // The disposable CI database has no mail provider credentials or real mail.
@@ -18,7 +18,7 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
     version = randomUUID();
   const apiKey = "re_" + randomUUID();
   await scoped(tenant, async (tx) => {
-    await tx.insert(connectors).values({
+    await tx.insert(channels).values({
       tenantId: tenant,
       kind: "resend",
       version,

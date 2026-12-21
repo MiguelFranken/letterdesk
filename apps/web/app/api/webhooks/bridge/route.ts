@@ -1,6 +1,6 @@
 import { start } from "workflow/api";
 import { runAutomation } from "@/lib/process";
-import { receiver, verifyBridge } from "@/lib/connectors/ingress";
+import { receiver, verifyBridge } from "@/lib/channels/ingress";
 import { saveIncoming } from "@/lib/inbound";
 export async function POST(request: Request) {
   if (!request.headers.has("x-bridge-signature"))

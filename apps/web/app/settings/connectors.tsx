@@ -4,9 +4,9 @@ import { Plus, Trash2, ChevronRight, Server, LoaderCircle } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 import type { list } from "@/lib/mcp/store";
-import { integrationAction } from "./integration-actions";
+import { connectorAction } from "./connector-actions";
 
-type Action = Parameters<typeof integrationAction>[0];
+type Action = Parameters<typeof connectorAction>[0];
 type Rows = Awaited<ReturnType<typeof list>>;
 const labels = {
   pending: "Awaiting consent",
@@ -15,7 +15,7 @@ const labels = {
   failed: "Authorization failed",
   "reauthorization-required": "Reconnect required",
 };
-export function Integrations({
+export function Connectors({
   servers,
   status,
 }: {
@@ -38,7 +38,7 @@ export function Integrations({
     setNotice("");
     start(async () => {
       try {
-        const result = await integrationAction(action);
+        const result = await connectorAction(action);
         if ("location" in result) {
           if (result.location) {
             if (
@@ -60,14 +60,14 @@ export function Integrations({
         dialog.current?.close();
       } catch {
         const message =
-          "Could not update this integration. Check your permissions and the public HTTPS address.";
+          "Could not update this connector. Check your permissions and the public HTTPS address.";
         if (dialog.current?.open) setError(message);
         else setNotice(message);
       }
     });
   }
   return (
-    <section id="integrations" className="mt-8 scroll-mt-6">
+    <section id="connectors" className="mt-8 scroll-mt-6">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-heading">MCP servers</h2>
         <Button
@@ -208,7 +208,7 @@ export function Integrations({
         {pending ? (
           <>
             <LoaderCircle className="size-4 animate-spin" />
-            Updating integration…
+            Updating connector…
           </>
         ) : (
           notice

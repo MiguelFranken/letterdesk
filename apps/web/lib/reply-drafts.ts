@@ -5,7 +5,7 @@ import { replyInput } from "./validation";
 
 export type ReplyDraft = Pick<
   typeof drafts.$inferSelect,
-  "id" | "thread" | "source" | "version" | "body"
+  "id" | "thread" | "source" | "version" | "body" | "editedBy"
 >;
 export async function lockThread(
   tx: Transaction,

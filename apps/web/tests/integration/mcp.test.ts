@@ -1,5 +1,5 @@
 import { POST as gateway } from "@/app/api/mcp/gateway/route";
-import { integrationAction } from "@/app/settings/integration-actions";
+import { connectorAction } from "@/app/settings/connector-actions";
 import { membership } from "@/db/schema";
 import { eq } from "drizzle-orm";
 const { subjectIds, revoke } = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ import { randomUUID } from "node:crypto";
 import { expect, vi, test } from "vitest";
 import { addMember, createTenant } from "./fixtures";
 import { scoped } from "@/lib/db";
-import { teams, agentServers, agentProfiles } from "@/db/schema";
+import { teams, mcpConnectors, agentProfiles } from "@/db/schema";
 import { updateAgent } from "@/app/settings/agent-actions";
 import { GET } from "@/app/api/mcp/callback/route";
 import { begin, finish, list, manage, invoke } from "@/lib/mcp/store";
@@ -94,7 +94,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
     server = "https://tools.example.org",
     url = server + "/mcp";
   vi.stubEnv("BETTER_AUTH_URL", origin);
-  vi.stubEnv("CONNECTOR_KEY", "a".repeat(64));
+  vi.stubEnv("VAULT_KEY", "a".repeat(64));
   const profile = {
     kind: "profile" as const,
     team,
@@ -146,19 +146,25 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   const callback = (s = state) =>
     GET(new Request(origin + "/api/mcp/callback?code=ok&state=" + s));
   identity.mockReturnValue({ ...owner, userId: "stranger" });
-  expect((await callback()).headers.get("location")).toContain("failed");
+  expect((await callback()).headers.get("location")).toBe(
+    "/settings/connectors?mcp=failed",
+  );
   identity.mockReturnValue(owner);
   expect((await callback(state + "x")).headers.get("location")).toContain(
     "failed",
   );
-  expect((await callback()).headers.get("location")).toContain("connected");
-  expect((await callback()).headers.get("location")).toContain("failed");
-  const [saved] = await scoped(tenant, (tx) => tx.select().from(agentServers));
+  expect((await callback()).headers.get("location")).toBe(
+    "/settings/connectors?mcp=connected",
+  );
+  expect((await callback()).headers.get("location")).toBe(
+    "/settings/connectors?mcp=failed",
+  );
+  const [saved] = await scoped(tenant, (tx) => tx.select().from(mcpConnectors));
   expect(saved.config).toBe("");
   expect(saved.tools.map((t) => t.mode)).toEqual(["allow", "chat"]);
   await expect(
-    integrationAction({ ...add, kind: "add", direct: true } as Parameters<
-      typeof integrationAction
+    connectorAction({ ...add, kind: "add", direct: true } as Parameters<
+      typeof connectorAction
     >[0]),
   ).rejects.toThrow(/direct/);
   const member = await addMember(tenant, other, randomUUID());
@@ -250,10 +256,10 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   );
   const outside = await addMember(second, team2, randomUUID(), true);
   await expect(invoke(outside, id, fresh.version)).rejects.toThrow(
-    "Unknown integration",
+    "Unknown connector",
   );
   await expect(manage(outside, { kind: "remove", id })).rejects.toThrow(
-    "Unknown integration",
+    "Unknown connector",
   );
   const ids = new Set<string>();
   for (const account of [owner, owner, outside]) {
@@ -261,7 +267,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
     const nonce = new URL(start!.url).searchParams.get("state")!;
     await expect(
       finish(account === owner ? outside : owner, nonce),
-    ).rejects.toThrow("Unknown integration");
+    ).rejects.toThrow("Unknown connector");
     expect(await finish(account, nonce)).toBe(true);
     ids.add(nonce.split(".")[0]);
   }
@@ -307,11 +313,9 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   expect(await list(outside, true)).toContainEqual(
     expect.objectContaining({ status: "failed" }),
   );
-  expect(await integrationAction({ kind: "test", id })).toHaveProperty(
-    "message",
-  );
-  await integrationAction({ kind: "disable", id });
-  const reconnect = await integrationAction({ kind: "authorize", id });
+  expect(await connectorAction({ kind: "test", id })).toHaveProperty("message");
+  await connectorAction({ kind: "disable", id });
+  const reconnect = await connectorAction({ kind: "authorize", id });
   expect(reconnect).toHaveProperty("location");
   const retry = new URL(
     ("location" in reconnect && reconnect.location?.url) || "",
@@ -323,14 +327,14 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   searchAnnotations = undefined;
   await scoped(tenant, (tx) =>
     tx
-      .update(agentServers)
+      .update(mcpConnectors)
       .set({
         tools: [
           { name: "search", mode: "allow", readOnly: true, reviewedRead: true },
           { name: "delete", mode: "off", readOnly: false },
         ],
       })
-      .where(eq(agentServers.id, id)),
+      .where(eq(mcpConnectors.id, id)),
   );
   await manage(owner, { kind: "test", id });
   const trusted = (await list(owner)).find((s) => s.id === id)!;
@@ -348,9 +352,9 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
     "off",
   );
   await manage(owner, { kind: "disable", id });
-  await integrationAction({ kind: "add", ...add });
+  await connectorAction({ kind: "add", ...add });
   identity.mockReturnValue({ ...owner, owner: false });
-  await expect(integrationAction({ kind: "test", id })).rejects.toThrow(
+  await expect(connectorAction({ kind: "test", id })).rejects.toThrow(
     "Forbidden",
   );
   await expect(invoke(owner, id, fresh.version)).rejects.toThrow("unavailable");

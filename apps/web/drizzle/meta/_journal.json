@@ -71,6 +71,20 @@
       "when": 1797877637897,
       "tag": "0009_team_automations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797879452544,
+      "tag": "0010_draft_editor",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797879643553,
+      "tag": "0011_channels_and_connectors",
+      "breakpoints": true
     }
   ]
 }

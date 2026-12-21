@@ -3,7 +3,7 @@ import { expect, vi, test } from "vitest";
 import { createTenant } from "./fixtures";
 import { scoped } from "@/lib/db";
 import { messages } from "@/db/schema";
-import { active, saveConnector } from "@/lib/connectors/resend";
+import { active, saveChannel } from "@/lib/channels/resend";
 import { POST } from "@/app/api/webhooks/resend/route";
 import { receive } from "@/lib/process";
 
@@ -12,7 +12,7 @@ const start = vi.hoisted(() =>
 );
 vi.mock("workflow/api", () => ({ start }));
 
-async function connector() {
+async function channel() {
   const tenant = await createTenant();
   const secret = randomUUID();
   const form = new FormData();
@@ -24,12 +24,12 @@ async function connector() {
     enabled: "on",
   }))
     form.set(key, value);
-  expect(await saveConnector(tenant, form)).toBe(true);
+  expect(await saveChannel(tenant, form)).toBe(true);
   const { version } = await active(tenant);
   return { tenant, version, secret };
 }
-test("only signed, valid received events enqueue the current connector version", async () => {
-  const { tenant, version, secret } = await connector();
+test("only signed, valid received events enqueue the current channel version", async () => {
+  const { tenant, version, secret } = await channel();
   const id = randomUUID();
   async function post(type: string, email_id: string, key: string = secret) {
     const body = JSON.stringify({ type, data: { email_id } });
@@ -61,7 +61,7 @@ test("only signed, valid received events enqueue the current connector version",
   expect(start).toHaveBeenCalledExactlyOnceWith(receive, [tenant, version, id]);
 });
 test("receiving ignores misrouted email and retries, storing the reply address and plain text fallback", async () => {
-  const { tenant, version } = await connector();
+  const { tenant, version } = await channel();
   const id = randomUUID();
   const message = {
     from: "Mira <mira@example.org>",

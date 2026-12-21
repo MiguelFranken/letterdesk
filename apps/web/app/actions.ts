@@ -1,11 +1,11 @@
 "use server";
 import { z } from "zod";
-import { seal, unseal } from "@/lib/connectors/vault";
+import { seal, unseal } from "@/lib/vault";
 import { lockThread, unanswered } from "@/lib/reply-drafts";
 import { drafts } from "@/db/schema";
 import { receivedDigest } from "@/lib/revision";
 import { messages, notes, settlements } from "@/db/schema";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { noteInput, replyInput, settlementInput } from "@/lib/validation";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
@@ -13,12 +13,12 @@ import { scoped } from "@/lib/db";
 import { requireIdentity } from "@/lib/session";
 import { deliver, receive } from "@/lib/process";
 import { subjectLine } from "@/lib/mail";
-import { active, resendAdapter, saveConnector } from "@/lib/connectors/resend";
+import { active, resendAdapter, saveChannel } from "@/lib/channels/resend";
 
 export async function configure(form: FormData) {
   const who = await requireIdentity();
   if (!who.owner) throw Error("Forbidden");
-  const ok = await saveConnector(who.tenant, form);
+  const ok = await saveChannel(who.tenant, form);
   if (ok) {
     revalidatePath("/settings", "layout");
     revalidatePath("/");
@@ -60,13 +60,18 @@ const reviewSchema = z.object({
   text: replyInput.shape.text,
 });
 export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
-  const { tenant, team, userId } = await requireIdentity();
+  const { tenant, team, userId, name } = await requireIdentity();
   const { id, version, text } = reviewSchema.parse(data);
   const next = crypto.randomUUID();
   const [saved] = await scoped(tenant, (tx) =>
     tx
       .update(drafts)
-      .set({ body: text, version: next })
+      .set({
+        body: text,
+        version: next,
+        // Reviewing an unchanged draft must preserve its last editor.
+        editedBy: sql`case when ${drafts.body} <> ${text} then ${name} else ${drafts.editedBy} end`,
+      })
       .where(
         and(
           eq(drafts.teamId, team),

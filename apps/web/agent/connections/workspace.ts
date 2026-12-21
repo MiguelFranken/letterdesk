@@ -21,7 +21,7 @@ export default defineDynamic(async (ctx) => {
   )
     return null;
   const servers: Connection[] = await ctx.memo(
-    ["integrations", ctx.session.id, scope],
+    ["connectors", ctx.session.id, scope],
     () => context(scope, { catalog: true }),
   );
   const entries = servers.flatMap((server) => {

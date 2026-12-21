@@ -14,8 +14,8 @@ export const pages = [
   },
   {
     group: "Workspace",
-    id: "connectors",
-    title: "Connectors",
+    id: "channels",
+    title: "Channels",
     description: "Choose where you receive messages and send replies.",
   },
   {
@@ -28,8 +28,8 @@ export const pages = [
   },
   {
     group: "Reply agent",
-    id: "integrations",
-    title: "Integrations",
+    id: "connectors",
+    title: "Connectors",
     description:
       "Connect shared MCP tools and choose when the agent needs approval.",
     private: true,

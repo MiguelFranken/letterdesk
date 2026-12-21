@@ -149,7 +149,7 @@ export function DraftPanel({
               : response.status === 401
                 ? "Sign in again to continue."
                 : response.status === 409
-                  ? "Integration unavailable. Ask a workspace owner to reconnect it."
+                  ? "Connector unavailable. Ask a workspace owner to reconnect it."
                   : response.status === 503
                     ? "The agent is not configured."
                     : "Couldn’t draft a reply. Try again.",
@@ -349,13 +349,13 @@ export function DraftPanel({
         <div className="flex items-center justify-between">
           {activeServers.length ? (
             <select
-              aria-label="MCP integration"
+              aria-label="MCP connector"
               className="max-w-48 truncate bg-elevated text-xs text-body"
               value={server}
               disabled={!!pending || !!approval}
               onChange={(e) => setServer(e.target.value)}
             >
-              <option value="all">All integrations</option>
+              <option value="all">All connectors</option>
               <option value="">Thread only</option>
               {activeServers.map((s) => (
                 <option key={s.id} value={s.id}>

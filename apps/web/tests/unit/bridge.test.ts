@@ -1,6 +1,6 @@
 import { test, assert } from "vitest";
 import { createHmac } from "node:crypto";
-import { verifyBridge } from "@/lib/connectors/ingress";
+import { verifyBridge } from "@/lib/channels/ingress";
 
 test("bridge rejects unsigned, altered, stale and malformed payloads before database access", async () => {
   const secret = "fixture".repeat(8);

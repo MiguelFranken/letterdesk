@@ -42,7 +42,7 @@ export default async function setup(project: TestProject) {
       DATABASE_URL: "postgres://postgres:" + password + "@" + target,
       LETTERDESK_DATABASE_URL:
         "postgres://letterdesk_runtime:" + key() + "@" + target,
-      CONNECTOR_KEY: key(),
+      VAULT_KEY: key(),
     };
     for (let attempt = 0; ; attempt++) {
       try {

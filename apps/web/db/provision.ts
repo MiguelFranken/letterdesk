@@ -2,8 +2,8 @@ import { Client } from "pg";
 import { hashPassword } from "better-auth/crypto";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { configSchema, legacyTenant } from "../lib/connectors/resend";
-import { seal } from "../lib/connectors/vault";
+import { configSchema, legacyTenant } from "../lib/channels/resend";
+import { seal } from "../lib/vault";
 
 async function provision() {
   const legacy = process.argv.includes("--legacy");
@@ -54,7 +54,7 @@ async function provision() {
           "",
       });
       await client.query(
-        "insert into connectors(tenant_id,kind,config,enabled) values($1,'resend',$2,true)",
+        "insert into channels(tenant_id,kind,config,enabled) values($1,'resend',$2,true)",
         [tenant, seal(tenant, "resend", config)],
       );
     } else

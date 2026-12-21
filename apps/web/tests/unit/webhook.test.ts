@@ -1,6 +1,6 @@
 import { test, assert, expect } from "vitest";
 import { createHmac } from "node:crypto";
-import { verifyEvent } from "@/lib/connectors/ingress";
+import { verifyEvent } from "@/lib/channels/ingress";
 
 test("webhook fails closed and verifies raw event signatures without sending mail", async () => {
   const body = JSON.stringify({ type: "email.sent", data: {} });

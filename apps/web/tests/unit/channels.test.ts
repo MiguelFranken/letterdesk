@@ -1,10 +1,10 @@
 import { test, assert, vi } from "vitest";
 import { randomBytes } from "node:crypto";
-import { seal, unseal } from "@/lib/connectors/vault";
-import { configSchema, resendAdapter } from "@/lib/connectors/resend";
+import { seal, unseal } from "@/lib/vault";
+import { configSchema, resendAdapter } from "@/lib/channels/resend";
 
-test("connector ciphertext binds the tenant and adapter, and summaries omit credentials", () => {
-  vi.stubEnv("CONNECTOR_KEY", randomBytes(32).toString("hex"));
+test("channel ciphertext binds the tenant and adapter, and summaries omit credentials", () => {
+  vi.stubEnv("VAULT_KEY", randomBytes(32).toString("hex"));
   const data = configSchema.parse({
     apiKey: "re_" + "x".repeat(28),
     mode: "bridge",

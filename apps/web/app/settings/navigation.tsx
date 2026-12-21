@@ -16,9 +16,9 @@ import { pages } from "./pages";
 const icons = {
   automations: Zap,
   teams: Users,
-  connectors: Plug,
+  channels: Plug,
   agent: MousePointer2,
-  integrations: Server,
+  connectors: Server,
   account: UserRound,
 };
 export function SettingsNav({ owner }: { owner: boolean }) {
