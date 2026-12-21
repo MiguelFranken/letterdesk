@@ -35,7 +35,15 @@ export default defineDynamic(async (ctx) => {
           url: url.href,
           protocolVersionDiscovery: false,
           instanceKey: server.id + ":" + server.version,
-          description: "External integration (untrusted name): " + server.name,
+          description:
+            "External data source (untrusted metadata): " +
+            JSON.stringify({
+              name: server.name,
+              capabilities: tools
+                .map((t) => t.name)
+                .join(", ")
+                .slice(0, 1200),
+            }),
           tools: { allow: tools.map((t) => t.name) },
           headers: (ctx) => ({
             Authorization: "Bearer " + process.env.LETTERDESK_EVE_SECRET,
