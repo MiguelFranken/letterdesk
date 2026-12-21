@@ -1,4 +1,5 @@
 "use client";
+import { ResizeHandle } from "@/components/resize-handle";
 import { useInboxPolling } from "./use-inbox-polling";
 import {
   mailboxOf,
@@ -263,12 +264,13 @@ export function Desk({
     <main className="flex h-dvh overflow-hidden bg-background max-md:flex-col">
       <aside
         className={cn(
-          "w-full shrink-0 flex-col max-md:h-full md:flex md:w-mailbox md:border-r",
+          "relative w-full shrink-0 flex-col max-md:h-full max-md:!w-full md:max-w-[var(--pane-max,33vw)] md:flex md:w-mailbox md:border-r",
           selected && current ? "hidden" : "flex",
           collapsed && "md:hidden",
           agent && current && "md:max-xl:hidden",
         )}
       >
+        <ResizeHandle side="left" />
         <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 border-b px-3 md:pl-4">
           <Brand />
           <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 "use client";
+import { ResizeHandle } from "@/components/resize-handle";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -170,7 +171,7 @@ export function DraftPanel({
       id="draft-panel"
       aria-label="Reply agent"
       className={cn(
-        "min-h-0 shrink-0 flex-col border-t max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
+        "relative min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
         open ? "flex" : "hidden",
         desktopOnly && "max-md:hidden",
       )}
@@ -178,6 +179,7 @@ export function DraftPanel({
         if (e.key === "Escape") dismiss();
       }}
     >
+      <ResizeHandle side="right" />
       <header className="flex min-h-toolbar items-center gap-2 border-b px-4">
         <MousePointer2 size={16} aria-hidden />
         <h2 className="font-medium">Agent</h2>
