@@ -1,7 +1,6 @@
 import { connect } from "@vercel/connect/eve";
 import { revokeToken } from "@vercel/connect";
-import { authorize, type Credentials } from "./client";
-import { checkDestination, remoteFetch } from "./network";
+import { checkDestination } from "./network";
 import type { agentServers } from "@/db/schema";
 
 export type Server = typeof agentServers.$inferSelect;
@@ -23,53 +22,19 @@ export function subject(row: Server) {
 }
 interface Provider {
   start(callbackUrl: string): Promise<{ url: string; code?: string }>;
-  complete(code: string): Promise<void>;
-  access(): Promise<string | undefined>;
+
+  access(): Promise<string>;
   revoke(): Promise<boolean>;
 }
 export function credentials(
   row: Server,
-  data: Credentials,
+
   member: string,
 ): Provider {
   if (row.environment !== environment()) throw Error("Wrong deployment");
-  if (row.provider === "direct")
-    return {
-      start: async () => ({ url: await authorize(row.url, data) }),
-      complete: async (code) => {
-        if (!code) throw Error("Missing code");
-        await authorize(row.url, data, code);
-      },
-      access: async () => {
-        if (!data.tokens?.access_token) throw Error("No grant");
-        return undefined;
-      },
-      async revoke() {
-        const endpoint = (
-          data.discovery?.authorizationServerMetadata as
-            | { revocation_endpoint?: string }
-            | undefined
-        )?.revocation_endpoint;
-        if (!data.tokens) return true;
-        if (!endpoint || !data.client) return false;
-        for (const token of [
-          data.tokens.refresh_token,
-          data.tokens.access_token,
-        ]) {
-          if (!token) continue;
-          const response = await remoteFetch(endpoint, {
-            method: "POST",
-            body: new URLSearchParams({
-              client_id: data.client.client_id,
-              token,
-            }),
-          });
-          if (!response.ok) return false;
-        }
-        return true;
-      },
-    };
-  const connector = row.connector!;
+  if (row.provider !== "connect" || !row.connector)
+    throw Error("Unsupported integration");
+  const connector = row.connector;
   const binding = subject(row);
   const adapter = connect({
     connector,
@@ -90,9 +55,6 @@ export function credentials(
       });
       if (!challenge.url) throw Error("No consent URL");
       return { url: challenge.url, code: challenge.userCode };
-    },
-    async complete() {
-      /* The verified token lookup below confirms the consent. */
     },
     async access() {
       const { token } = await adapter.getToken(ctx);

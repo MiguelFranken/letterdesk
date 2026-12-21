@@ -51,6 +51,7 @@ export default async function Page() {
           .where(
             and(
               eq(agentServers.environment, environment()),
+              eq(agentServers.provider, "connect"),
               inArray(agentServers.status, [
                 "connected",
                 "reauthorization-required",

@@ -13,21 +13,23 @@ import {
   environment,
   type Server,
 } from "./credentials";
-import { readServer, type Credentials, type Call } from "./client";
+import { readServer, type Call } from "./client";
 import { checkDestination } from "./network";
 import { z } from "zod";
 
+type Attempt = { pending?: { state: string; user: string; expires: number } };
 export type Actor = { tenant: string; userId: string };
 const kind = (row: Server) => "integration:" + row.environment + ":" + row.id;
-const encrypt = (row: Server, data: Credentials) =>
+const encrypt = (row: Server, data: Attempt) =>
   seal(row.tenantId, kind(row), data);
 const decrypt = (row: Server) =>
-  unseal(row.tenantId, kind(row), row.config) as Credentials;
+  unseal(row.tenantId, kind(row), row.config) as Attempt;
 const matches = (who: Actor, id: string) =>
   and(
     eq(servers.tenantId, who.tenant),
     eq(servers.id, id),
     eq(servers.environment, environment()),
+    eq(servers.provider, "connect"),
   );
 export async function member(tx: Transaction, who: Actor, admin = false) {
   const [m] = await tx
@@ -85,14 +87,14 @@ export async function list(who: Actor, admin = false) {
         status: servers.status,
         version: servers.version,
         url: servers.url,
-        provider: servers.provider,
+
         tools: servers.tools,
-        scopes: servers.scopes,
       })
       .from(servers)
       .where(
         and(
           eq(servers.environment, environment()),
+          eq(servers.provider, "connect"),
           admin ? undefined : eq(servers.status, "connected"),
         ),
       )
@@ -102,9 +104,6 @@ export async function list(who: Actor, admin = false) {
 type NewServer = {
   name: string;
   url: string;
-  clientId: string;
-  direct: boolean;
-  scopes?: string[];
 };
 export async function begin(who: Actor, input: NewServer | string) {
   const id = typeof input === "string" ? input : crypto.randomUUID();
@@ -112,7 +111,6 @@ export async function begin(who: Actor, input: NewServer | string) {
     await member(tx, who, true);
     if (typeof input !== "string") {
       const url = await destination(input.url);
-      const direct = input.direct || !!input.clientId;
       await tx.insert(servers).values({
         id,
         tenantId: who.tenant,
@@ -120,23 +118,15 @@ export async function begin(who: Actor, input: NewServer | string) {
         url: url.href,
         author: who.userId,
         environment: environment(),
-        scopes: direct ? [] : input.scopes,
-        provider: direct ? "direct" : "connect",
-        connector: direct ? null : "oauth/ld-" + id.replaceAll("-", ""),
+        provider: "connect",
+        connector: "oauth/ld-" + id.replaceAll("-", ""),
         config: "",
       });
     }
     const row = await locked(tx, who, id);
-    const old = row.config ? decrypt(row) : {};
     const state = id + "." + crypto.randomUUID();
-    const data: Credentials = {
+    const data: Attempt = {
       pending: { state, user: who.userId, expires: Date.now() + 600000 },
-      client:
-        typeof input === "string"
-          ? old.client
-          : input.clientId
-            ? { client_id: input.clientId }
-            : undefined,
     };
     try {
       const callback = new URL(
@@ -144,7 +134,7 @@ export async function begin(who: Actor, input: NewServer | string) {
         process.env.BETTER_AUTH_URL,
       );
       callback.searchParams.set("state", state);
-      const url = await credentials(row, data, who.userId).start(callback.href);
+      const url = await credentials(row, who.userId).start(callback.href);
       await checkDestination(url.url);
       await save(
         tx,
@@ -163,7 +153,7 @@ export async function begin(who: Actor, input: NewServer | string) {
         tx,
         who,
         row,
-        { status: "failed", config: encrypt(row, old) },
+        { status: "failed", config: "" },
         "authorization.failed",
       );
       return null;
@@ -172,12 +162,12 @@ export async function begin(who: Actor, input: NewServer | string) {
 }
 async function discover(
   row: Server,
-  data: Credentials,
+
   who: Actor,
   call?: Call,
 ) {
-  const bearer = await credentials(row, data, who.userId).access();
-  return readServer(row.url, data, bearer, call);
+  const bearer = await credentials(row, who.userId).access();
+  return readServer(row.url, bearer, call);
 }
 function policies(
   tools: Awaited<ReturnType<typeof readServer>>["tools"],
@@ -193,13 +183,7 @@ function policies(
     return { name: t.name, readOnly, mode } satisfies ToolPolicy;
   });
 }
-export async function finish(
-  who: Actor,
-  state: string,
-  code: string,
-  issuer: string | null,
-  denied = false,
-) {
+export async function finish(who: Actor, state: string, denied = false) {
   const id = z.uuid().parse(state.split(".")[0]);
   return scoped(who.tenant, async (tx) => {
     const row = await locked(tx, who, id);
@@ -212,24 +196,16 @@ export async function finish(
     )
       throw Error("Invalid state");
     try {
-      if (
-        denied ||
-        data.pending.expires < Date.now() ||
-        (row.provider === "direct" &&
-          issuer &&
-          issuer !== data.discovery?.authorizationServerUrl)
-      )
+      if (denied || data.pending.expires < Date.now())
         throw Error("Invalid authorization");
-      await credentials(row, data, who.userId).complete(code);
-      delete data.pending;
-      const { tools } = await discover(row, data, who);
+      const { tools } = await discover(row, who);
       await save(
         tx,
         who,
         row,
         {
           status: "connected",
-          config: encrypt(row, data),
+          config: "",
           tools: policies(
             tools,
             row.tools.map((t) => ({
@@ -237,20 +213,16 @@ export async function finish(
               mode: t.mode === "off" ? "off" : "ask",
             })),
           ),
-          scopes:
-            data.tokens?.scope?.split(/\s+/) ??
-            (row.provider === "connect" ? row.scopes : []),
         },
         "authorization.completed",
       );
       return true;
     } catch {
-      delete data.pending;
       await save(
         tx,
         who,
         row,
-        { status: "failed", config: encrypt(row, data) },
+        { status: "failed", config: "" },
         "authorization.failed",
       );
       return false;
@@ -289,11 +261,10 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
       await save(tx, who, row, { status: "disabled" }, "disabled");
       return "Integration disabled.";
     }
-    const data = decrypt(row);
     if (input.kind === "remove") {
       let revoked = false;
       try {
-        revoked = await credentials(row, data, who.userId).revoke();
+        revoked = await credentials(row, who.userId).revoke();
       } catch {
         /* remote grant may have expired */
       }
@@ -314,14 +285,14 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
     )
       throw Error("Authorize first");
     try {
-      const { tools } = await discover(row, data, who);
+      const { tools } = await discover(row, who);
       await save(
         tx,
         who,
         row,
         {
           status: "connected",
-          config: encrypt(row, data),
+          config: "",
           tools: policies(tools, row.tools),
         },
         "tested",
@@ -359,15 +330,8 @@ export async function invoke(
       )
     )
       throw Error("Approval required");
-    const data = decrypt(row);
-    const before = JSON.stringify(data);
     try {
-      const result = await discover(row, data, who, call);
-      if (before !== JSON.stringify(data))
-        await tx
-          .update(servers)
-          .set({ config: encrypt(row, data) })
-          .where(matches(who, id));
+      const result = await discover(row, who, call);
       await audit(
         tx,
         who,

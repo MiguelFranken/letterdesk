@@ -5,16 +5,10 @@ import { requireIdentity } from "@/lib/session";
 import { begin, manage, changeSchema } from "@/lib/mcp/store";
 const action = z.union([
   changeSchema,
-  z.object({
+  z.strictObject({
     kind: z.literal("add"),
     name: z.string().trim().min(1).max(64),
     url: z.url().max(2048),
-    direct: z.boolean(),
-    scopes: z
-      .array(z.string().regex(/^[\x21\x23-\x5b\x5d-\x7e]{1,128}$/))
-      .max(32)
-      .optional(),
-    clientId: z.string().trim().max(500),
   }),
   z.object({ kind: z.literal("authorize"), id: z.uuid() }),
 ]);

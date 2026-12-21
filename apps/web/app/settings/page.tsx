@@ -52,7 +52,6 @@ export default async function Settings({
       {who.owner && (
         <Integrations
           servers={await list(who, true)}
-          callback={process.env.BETTER_AUTH_URL + "/api/mcp/callback"}
           status={(await searchParams).mcp}
         />
       )}

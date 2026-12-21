@@ -10,13 +10,7 @@ export async function GET(req: Request) {
       params.getAll("state").length === 1 &&
       params.getAll("code").length <= 1 &&
       params.getAll("iss").length <= 1 &&
-      (await finish(
-        who,
-        params.get("state")!,
-        params.get("code") ?? "",
-        params.get("iss"),
-        params.has("error"),
-      ))
+      (await finish(who, params.get("state")!, params.has("error")))
     )
       status = "connected";
   } catch {

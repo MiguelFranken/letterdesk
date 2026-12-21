@@ -78,7 +78,7 @@ test("local calendar and HTTPS destinations", () => {
   expect(isPublic("1.1.1.1")).toBe(true);
 });
 
-test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", async () => {
+test("owner OAuth with Connect, workspace-shared tools and removal", async () => {
   const tenant = await createTenant(),
     team = randomUUID(),
     other = randomUUID(),
@@ -109,35 +109,7 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
   expect(
     await scoped(tenant, (tx) => tx.select().from(agentProfiles)),
   ).toMatchObject([{ voice: "Warm" }]);
-  remote.mockImplementation(async (input, opts) => {
-    const path = new URL(input).pathname;
-    if (path.startsWith("/.well-known/oauth-protected-resource"))
-      return Response.json({ resource: url, authorization_servers: [server] });
-    if (path.startsWith("/.well-known/"))
-      return Response.json({
-        issuer: server,
-        authorization_endpoint: server + "/authorize",
-        token_endpoint: server + "/token",
-        registration_endpoint: server + "/register",
-        response_types_supported: ["code"],
-        code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none"],
-      });
-    if (path === "/register")
-      return Response.json({
-        ...JSON.parse(String(opts?.body)),
-        client_id: "client",
-        token_endpoint_auth_method: "none",
-      });
-    if (path === "/token") {
-      if (!String(opts?.body).includes("code_verifier="))
-        throw Error("Missing verifier");
-      return Response.json({
-        access_token: "private-access",
-        token_type: "Bearer",
-        refresh_token: "private-refresh",
-      });
-    }
+  remote.mockImplementation(async (_input, opts) => {
     if (opts?.method !== "POST") return new Response(null, { status: 405 });
     const { id, method } = JSON.parse(String(opts.body));
     expect(new Headers(opts.headers).get("authorization")).toBe(
@@ -162,10 +134,10 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
           : { content: [{ type: "text", text: "Saturday" }] };
     return Response.json({ id, jsonrpc: "2.0", result });
   });
-  const add = { name: "Schedule", url, clientId: "", direct: true };
+  const add = { name: "Schedule", url };
   const location = await begin(owner, add);
   const params = new URL(location!.url).searchParams;
-  expect(params.get("code_challenge_method")).toBe("S256");
+
   const state = params.get("state")!;
   const id = state.split(".")[0];
   const callback = (s = state) =>
@@ -179,7 +151,12 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
   expect((await callback()).headers.get("location")).toContain("connected");
   expect((await callback()).headers.get("location")).toContain("failed");
   const [saved] = await scoped(tenant, (tx) => tx.select().from(agentServers));
-  expect(saved.config).not.toContain("private-access");
+  expect(saved.config).toBe("");
+  await expect(
+    integrationAction({ ...add, kind: "add", direct: true } as Parameters<
+      typeof integrationAction
+    >[0]),
+  ).rejects.toThrow(/direct/);
   const member = await addMember(tenant, other, randomUUID());
   expect(await list(member)).toMatchObject([{ id }]);
   await expect(manage(member, { kind: "remove", id })).rejects.toThrow(
@@ -276,18 +253,18 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
   );
   const ids = new Set<string>();
   for (const account of [owner, owner, outside]) {
-    const start = await begin(account, { ...add, direct: false });
+    const start = await begin(account, add);
     const nonce = new URL(start!.url).searchParams.get("state")!;
     await expect(
-      finish(account === owner ? outside : owner, nonce, "", null),
+      finish(account === owner ? outside : owner, nonce),
     ).rejects.toThrow("Unknown integration");
-    expect(await finish(account, nonce, "", null)).toBe(true);
+    expect(await finish(account, nonce)).toBe(true);
     ids.add(nonce.split(".")[0]);
   }
   expect(ids.size).toBe(3);
-  const retryRemoval = await begin(owner, { ...add, direct: false });
+  const retryRemoval = await begin(owner, add);
   const retryState = new URL(retryRemoval!.url).searchParams.get("state")!;
-  expect(await finish(owner, retryState, "", null)).toBe(true);
+  expect(await finish(owner, retryState)).toBe(true);
   const removeRetry = { kind: "remove" as const, id: retryState.split(".")[0] };
   revoke.mockRejectedValueOnce(Error("temporary"));
   expect(await manage(owner, removeRetry)).toContain("Retry removal");
@@ -300,18 +277,13 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 700000);
   try {
     expect(
-      await finish(
-        owner,
-        new URL(expired!.url).searchParams.get("state")!,
-        "ok",
-        null,
-      ),
+      await finish(owner, new URL(expired!.url).searchParams.get("state")!),
     ).toBe(false);
   } finally {
     clock.mockRestore();
   }
 
-  expect(new Set(subjectIds)).toHaveLength(4);
+  expect(new Set(subjectIds)).toHaveLength(5);
   expect(await list(owner)).toHaveLength(3);
   expect(await list(outside)).toHaveLength(1);
   await manage(owner, { kind: "remove", id: [...ids][0] });
@@ -324,8 +296,7 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
     await finish(
       outside,
       new URL(denied!.url).searchParams.get("state")!,
-      "",
-      null,
+
       true,
     ),
   ).toBe(false);
@@ -341,7 +312,7 @@ test("owner OAuth with PKCE, workspace-shared encrypted tools and removal", asyn
   const retry = new URL(
     ("location" in reconnect && reconnect.location?.url) || "",
   ).searchParams.get("state")!;
-  expect(await finish(owner, retry, "ok", null)).toBe(true);
+  expect(await finish(owner, retry)).toBe(true);
   expect(
     (await list(owner)).find((s) => s.id === id)?.tools.map((t) => t.mode),
   ).toEqual(["ask", "off"]);

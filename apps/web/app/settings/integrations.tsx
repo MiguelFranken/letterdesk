@@ -18,15 +18,13 @@ const labels = {
 export function Integrations({
   servers,
   status,
-  callback,
 }: {
   servers: Rows;
   status?: string;
-  callback: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, start] = useTransition();
-  const [direct, setDirect] = useState(false);
+
   const [notice, setNotice] = useState(
     status === "connected"
       ? "Connected. Review permissions before using tools."
@@ -46,7 +44,7 @@ export function Integrations({
             if (
               result.location.code &&
               !window.confirm(
-                "Continue to Vercel Connect? Check that the consent page shows " +
+                "Check that the authorization page shows " +
                   result.location.code +
                   ".",
               )
@@ -56,7 +54,7 @@ export function Integrations({
             return;
           }
           setNotice(
-            "Could not start authorization. Check the URL and provider registration, or try direct OAuth.",
+            "Couldn’t connect to this server. Check the URL and ask the provider to allow new connections, then try again.",
           );
         } else setNotice(result.message);
         dialog.current?.close();
@@ -162,15 +160,7 @@ export function Integrations({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                {s.provider === "direct"
-                  ? "Direct OAuth"
-                  : "Vercel Connect"} ·{" "}
                 {s.tools.length} tools
-                {s.scopes.length
-                  ? (s.provider === "direct"
-                      ? " · Granted "
-                      : " · Requested ") + s.scopes.join(", ")
-                  : ""}
               </p>
               {s.status === "connected" && (
                 <form
@@ -266,11 +256,6 @@ export function Integrations({
               kind: "add",
               name: String(data.get("name")),
               url: String(data.get("url")),
-              direct,
-              scopes: String(data.get("scopes") ?? "")
-                .split(/\s+/)
-                .filter(Boolean),
-              clientId: String(data.get("clientId") ?? ""),
             });
           }}
         >
@@ -301,45 +286,6 @@ export function Integrations({
               placeholder="https://example.com/mcp"
             />
           </label>
-          <label className="flex items-center gap-2 text-ui">
-            <input
-              type="checkbox"
-              checked={direct}
-              onChange={(e) => setDirect(e.target.checked)}
-            />
-            Use direct OAuth instead of Vercel Connect
-          </label>
-          {!direct && (
-            <details className="text-ui">
-              <summary className="cursor-pointer text-muted-foreground">
-                Advanced
-              </summary>
-              <label className="block mt-3">
-                Requested scopes (optional)
-                <Input
-                  name="scopes"
-                  className="mt-2"
-                  placeholder="Separate scopes with spaces"
-                />
-              </label>
-            </details>
-          )}
-          {direct && (
-            <>
-              <label className="block text-ui">
-                Public client ID (optional)
-                <Input
-                  name="clientId"
-                  className="mt-2"
-                  placeholder="Register automatically"
-                />
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Callback URL{" "}
-                <code className="select-all wrap-anywhere">{callback}</code>
-              </p>
-            </>
-          )}
           {error && (
             <p role="alert" className="text-destructive">
               {error}

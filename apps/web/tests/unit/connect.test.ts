@@ -60,13 +60,13 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
     if (init.method === "DELETE") return new Response(null, { status: 204 });
     throw Error("Unexpected request");
   });
-  const owner = credentials(row, {}, "owner");
+  const owner = credentials(row, "owner");
   expect(await owner.start(callback)).toEqual({
     url: "https://connect.vercel.com/authorize",
     code: "ABCD",
   });
   expect(await owner.access()).toBe("opaque");
-  expect(await credentials(row, {}, "member").access()).toBe("opaque");
+  expect(await credentials(row, "member").access()).toBe("opaque");
   expect(await owner.revoke()).toBe(true);
   expect(bodies[1]).toMatchObject({
     serverUrl: row.url,
@@ -76,5 +76,5 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
   expect(subjects).toEqual(Array(5).fill(subject(row)));
   expect(subject(row).type).toBe("user");
   vi.stubEnv("VERCEL_TARGET_ENV", "isolated-test-preview");
-  expect(() => credentials(row, {}, "owner")).toThrow("Wrong deployment");
+  expect(() => credentials(row, "owner")).toThrow("Wrong deployment");
 });
