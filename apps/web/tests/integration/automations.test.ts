@@ -3,6 +3,7 @@ import { expect, vi, test } from "vitest";
 import { createTenant, addMember } from "./fixtures";
 import { scoped } from "@/lib/db";
 import {
+  agentProfiles,
   automations,
   drafts,
   runs,
@@ -87,7 +88,9 @@ async function setup() {
   return { owner, tenant, team, rule, mail, config };
 }
 test("a new team gets one draft, edits require a fresh member-bound confirmation and delivery is idempotent", async () => {
-  const { tenant, owner, rule, mail } = await setup();
+  const { tenant, owner, rule, mail, config } = await setup();
+  const instructions = "## Follow-up\n\n- **Confirm** the location";
+  expect(await saveAutomation({ ...config, instructions })).toBe(true);
   expect(rule.enabled).toBe(true);
   const [job] = await saveIncoming(tenant, mail);
   expect(await saveIncoming(tenant, mail)).toEqual([job]);
@@ -96,6 +99,9 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
     runAutomation(tenant, job.id),
   ]);
   expect(create).toHaveBeenCalledOnce();
+  expect(create).toHaveBeenCalledWith({
+    message: expect.stringContaining(JSON.stringify(instructions)),
+  });
   const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
   expect(d.body).toBe("Wednesday");
   const lastEditor = async () =>
@@ -241,7 +247,14 @@ test("full thread snapshot and selected read tools are bound to an active run", 
   expect(rows[0].tools.map((t: { name: string }) => t.name)).toEqual([
     "search",
   ]);
+  const profile = { facts: "## Hours\n\nWeekdays", voice: "**Brief**" };
+  await scoped(tenant, (tx) =>
+    tx
+      .insert(agentProfiles)
+      .values({ tenantId: tenant, teamId: team, ...profile }),
+  );
   const data = await (await read(false)).json();
+  expect(data.profile).toEqual(profile);
   expect(data.exchange).toHaveLength(19);
   expect(data.exchange[0].body).toHaveLength(6100);
   await expect(

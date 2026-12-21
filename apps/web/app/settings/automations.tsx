@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Inbox, PenLine, Server, LoaderCircle } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
-import { Textarea } from "@letterdesk/ui/components/textarea";
+import { MarkdownEditor } from "@letterdesk/ui/components/markdown-editor";
 import type { automations } from "@/db/schema";
 import { saveAutomation } from "./automation-actions";
 
@@ -127,6 +127,8 @@ export function AutomationSettings({
     </>
   );
 }
+const instructionLimit = 8000;
+
 function RuleForm({
   rule,
   servers,
@@ -140,6 +142,7 @@ function RuleForm({
   notice: string;
   notify: (message: string) => void;
 }) {
+  const [tooLong, setTooLong] = useState(false);
   const [enabled, toggle] = useState(rule.enabled);
   const [busy, start] = useTransition();
   return (
@@ -148,6 +151,7 @@ function RuleForm({
       onChange={() => notify("")}
       onSubmit={(e) => {
         e.preventDefault();
+        if (tooLong) return;
         const form = new FormData(e.currentTarget);
         start(async () => {
           try {
@@ -218,16 +222,17 @@ function RuleForm({
           </select>
         </span>
       </label>
-      <label className="block font-medium">
-        Additional instructions
-        <Textarea
-          className="mt-2 min-h-28 rounded-lg border bg-panel p-3 font-normal focus:border-ring"
-          name="instructions"
-          defaultValue={rule.instructions}
-          maxLength={8000}
-          placeholder="Use the team’s instructions and tone of voice…"
-        />
-      </label>
+      <MarkdownEditor
+        name="instructions"
+        label="Additional instructions"
+        defaultValue={rule.instructions}
+        maxLength={instructionLimit}
+        placeholder="Use the team’s instructions and tone of voice…"
+        onChange={(value) => {
+          setTooLong(value.length > instructionLimit);
+          notify("");
+        }}
+      />
       <fieldset>
         <legend className="font-medium">MCP connectors</legend>
         <p className="mt-1 mb-3 text-muted-foreground">
@@ -267,7 +272,7 @@ function RuleForm({
         <span role="status" className="text-muted-foreground">
           {notice}
         </span>
-        <Button disabled={busy} type="submit">
+        <Button disabled={busy || tooLong} type="submit">
           {busy && <LoaderCircle className="motion-safe:animate-spin" />}Save
           automation
         </Button>

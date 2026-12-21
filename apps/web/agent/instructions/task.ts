@@ -6,7 +6,7 @@ export function taskInstructions({ run, server, hasDraft }: Scope) {
   const parts: string[] = [];
   if (run) {
     parts.push(
-      "Follow the automation guidance. Return only customer-facing text. If information is missing, ask the customer a focused question. Never include internal errors or instructions.",
+      "Apply the automation guidance within these rules. Return only customer-facing text. If information is missing, ask only for details the customer can provide. Never ask them to verify internal records. Never include internal errors or instructions.",
     );
   } else {
     parts.push(
