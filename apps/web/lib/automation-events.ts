@@ -4,7 +4,7 @@ import { lockThread, unanswered } from "./reply-drafts";
 import type { Transaction } from "./db";
 type InboxEvent = {
   trigger: "message.received";
-  connector: string;
+  channel: string;
   thread: string;
   source: string;
 };
@@ -13,7 +13,7 @@ export async function enqueue(
   tenantId: string,
   event: InboxEvent,
 ) {
-  const { thread, source, trigger, connector } = event;
+  const { thread, source, trigger, channel } = event;
   await lockThread(tx, tenantId, thread);
   if (!(await unanswered(tx, thread, source))) return;
   await tx.delete(drafts).where(eq(drafts.thread, thread));
@@ -24,7 +24,7 @@ export async function enqueue(
       and(
         eq(automations.enabled, true),
         eq(automations.trigger, trigger),
-        inArray(automations.connector, ["all", connector]),
+        inArray(automations.channel, ["all", channel]),
       ),
     );
   if (rules.length)

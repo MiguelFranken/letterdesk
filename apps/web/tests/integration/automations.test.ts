@@ -8,11 +8,11 @@ import {
   runs,
   teams,
   messages,
-  agentServers,
+  mcpConnectors,
 } from "@/db/schema";
 import { saveIncoming } from "@/lib/inbound";
 import { runAutomation, deliver } from "@/lib/process";
-import { saveConnector, active } from "@/lib/connectors/resend";
+import { saveChannel, active } from "@/lib/channels/resend";
 import { saveAutomation } from "@/app/settings/automation-actions";
 import { reviewDraft, confirmDraft, discardDraft } from "@/app/actions";
 import { POST } from "@/app/api/agent-context/route";
@@ -20,7 +20,8 @@ import { environment } from "@/lib/mcp/credentials";
 import { invoke } from "@/lib/mcp/store";
 
 const { session, start, create } = vi.hoisted(() => ({
-  session: vi.fn<() => Awaited<ReturnType<typeof addMember>>>(),
+  session:
+    vi.fn<() => Awaited<ReturnType<typeof addMember>> & { name?: string }>(),
   start: vi.fn<() => Promise<void>>(),
   create: vi.fn<() => Promise<unknown>>(),
 }));
@@ -57,7 +58,7 @@ async function setup() {
     secret: randomUUID(),
   }))
     form.set(k, v);
-  await saveConnector(tenant, form);
+  await saveChannel(tenant, form);
   const mail = {
     id: randomUUID(),
     sender: "person@example.org",
@@ -79,8 +80,8 @@ async function setup() {
     version: rule.version,
     enabled: true,
     zone: "UTC",
-    connector: "resend" as const,
-    servers: [],
+    channel: "resend" as const,
+    connectorIds: [],
     instructions: "",
   };
   return { owner, tenant, team, rule, mail, config };
@@ -97,12 +98,30 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
   expect(create).toHaveBeenCalledOnce();
   const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
   expect(d.body).toBe("Wednesday");
-  const first = await reviewDraft({ ...d, text: "First edit" });
+  const lastEditor = async () =>
+    (await scoped(tenant, (tx) => tx.select().from(drafts)))[0].editedBy;
+  session.mockReturnValue({ ...owner, name: "Alex Smith" });
+  const review = await reviewDraft({ ...d, text: d.body });
+  expect(await lastEditor()).toBeNull();
+  const first = await reviewDraft({
+    ...d,
+    version: review.version,
+    text: "First edit",
+  });
+  expect(await lastEditor()).toBe("Alex Smith");
+  session.mockReturnValue({ ...owner, name: "Casey Jones" });
+  const unchanged = await reviewDraft({
+    ...d,
+    version: first.version,
+    text: " First edit ",
+  });
+  expect(await lastEditor()).toBe("Alex Smith");
   const next = await reviewDraft({
     id: d.id,
-    version: first.version,
+    version: unchanged.version,
     text: "Wednesday at 2",
   });
+  expect(await lastEditor()).toBe("Casey Jones");
   await expect(confirmDraft(first.ticket)).rejects.toThrow("Draft changed");
   session.mockReturnValue({ ...owner, userId: randomUUID() });
   await expect(confirmDraft(next.ticket)).rejects.toThrow(/authenticat/i);
@@ -155,7 +174,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
   const { tenant, owner, team, mail, config } = await setup();
   const [a, b] = await scoped(tenant, (tx) =>
     tx
-      .insert(agentServers)
+      .insert(mcpConnectors)
       .values(
         ["a", "b"].map((name) => ({
           tenantId: tenant,
@@ -175,9 +194,9 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       .returning(),
   );
   await expect(
-    saveAutomation({ ...config, servers: [randomUUID()] }),
+    saveAutomation({ ...config, connectorIds: [randomUUID()] }),
   ).rejects.toThrow("Unknown server");
-  expect(await saveAutomation({ ...config, servers: [a.id] })).toBe(true);
+  expect(await saveAutomation({ ...config, connectorIds: [a.id] })).toBe(true);
   const [job] = await saveIncoming(tenant, mail);
   const [run] = await scoped(tenant, (tx) =>
     tx.update(runs).set({ status: "running" }).returning(),

@@ -13,7 +13,7 @@ import {
   Search,
   SearchX,
 } from "lucide-react";
-import { ConnectionPicker } from "./connection-picker";
+import { ChannelPicker } from "./channel-picker";
 
 import { Timestamp } from "./workspace";
 import type { Message } from "@/lib/mail";
@@ -31,8 +31,8 @@ export function MailList({
   active,
   select,
   actions,
-  connections,
-  connection,
+  channels,
+  channel,
   filter,
   demo,
   status,
@@ -48,8 +48,8 @@ export function MailList({
   pending: Set<string>;
   active?: string;
   select: (id: string) => void;
-  connections: string[];
-  connection: string;
+  channels: string[];
+  channel: string;
   filter: (value: string) => void;
   demo: boolean;
   actions: React.ReactNode;
@@ -159,21 +159,21 @@ export function MailList({
           />
           {!query && <kbd className="hidden text-xs md:inline">/</kbd>}
         </label>
-        <ConnectionPicker
+        <ChannelPicker
           demo={demo}
-          value={connection}
-          connections={connections}
+          value={channel}
+          channels={channels}
           onChange={filter}
         />
       </div>
-      {connection && (
+      {channel && (
         <button
           type="button"
           className="mx-4 mb-2 flex items-center gap-2 rounded-md bg-identity/10 px-2 py-1.5 text-xs text-identity"
-          aria-label={"Clear filter " + connection}
+          aria-label={"Clear filter " + channel}
           onClick={() => filter("")}
         >
-          <span className="truncate">{connection}</span>
+          <span className="truncate">{channel}</span>
           <span className="ml-auto">×</span>
         </button>
       )}

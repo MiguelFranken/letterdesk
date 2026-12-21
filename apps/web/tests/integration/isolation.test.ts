@@ -3,13 +3,13 @@ import { test, assert, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, scoped } from "@/lib/db";
-import { messages, notes, settlements, connectors } from "@/db/schema";
+import { messages, notes, settlements, channels } from "@/db/schema";
 
 test("runtime role isolates tenant rows and transaction scopes", async () => {
   const tenant = await createTenant();
   const other = randomUUID();
   const runtime = db();
-  for (const table of [messages, notes, settlements, connectors]) {
+  for (const table of [messages, notes, settlements, channels]) {
     assert.strictEqual(
       (await runtime.select({ tenant: table.tenantId }).from(table)).length,
       0,

@@ -14,13 +14,13 @@ Use Node.js 24+, pnpm 10 and a disposable Postgres database. Install with `pnpm 
 
 1. Export a direct administrator `DATABASE_URL`. Run `pnpm db:migrate` to apply the checked-in Drizzle migrations. For Neon use a direct endpoint and verify-full TLS.
 2. Set `LETTERDESK_DATABASE_URL` to the same database using login `letterdesk_runtime` and a new 64-character hexadecimal password from `openssl rand -hex 32`. The app supports a pooled endpoint. Run `pnpm db:setup-runtime` as administrator to create the role and grant limited access. Keep the role separate from the table owner.
-3. Generate independent `BETTER_AUTH_SECRET` and `CONNECTOR_KEY` values using the same random command once per secret. Back up the connector key securely. Changing it without re-encrypting existing settings makes them unreadable.
+3. Generate independent `BETTER_AUTH_SECRET` and `VAULT_KEY` values using the same random command once per secret. Back up the vault key securely. Changing it without re-encrypting existing settings makes them unreadable.
 4. Register in the app, confirm your email and create a team. For optional operator provisioning, set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD` (12–128 characters) and `WORKSPACE_NAME` in the operator shell. Run `pnpm db:provision` to create a workspace and its first owner. Repeat with a different email for another workspace.
 5. Put only the runtime variables from `apps/web/.env.example` in `apps/web/.env.local` or Vercel. Set `BETTER_AUTH_URL` to the exact origin without a trailing slash. Start with `pnpm dev`. Keep production secrets out of previews. Set a new password under Settings → Account.
 
 ## Teams and email
 
-Set the app-level `RESEND_API_KEY` and `LETTERDESK_FROM` to a sending key and verified sender address. Invitations and confirmations use these settings. Customer replies keep using the encrypted workspace connector. React Email renders the HTML and Resend receives a plain-text alternative.
+Set the app-level `RESEND_API_KEY` and `LETTERDESK_FROM` to a sending key and verified sender address. Invitations and confirmations use these settings. Customer replies keep using the encrypted workspace channel. React Email renders the HTML and Resend receives a plain-text alternative.
 
 For upgrades, coordinate the app release with `pnpm db:migrate` and `pnpm db:setup-runtime`. The new membership policies require the updated session lookup. Existing members start in a team named after the workspace. Previously unverified accounts receive a verification link on their next sign-in. Confirm within one hour and sign in again.
 
@@ -65,13 +65,17 @@ Put new `*.test.ts` files in `apps/web/tests/unit` or `apps/web/tests/integratio
 
 ## Upgrade the original inbox
 
-Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm db:provision --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the connector settings.
+Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm db:provision --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the channel settings.
 
 After validating sign-in and mail routing on the new deployment, execute apps/web/db/finish-rollout.sql as migration owner before provisioning other tenants. This removes the old view names and temporary global uniqueness indexes. Earlier builds cannot read the renamed mail tables. Keep deployments using the shared password retired.
 
-## Connectors
+## Upgrading to channels and MCP connectors
 
-In Settings, the owner sets a verified Resend sender and receiving mailbox, an API key and a receiving mode. Saving checks the format. A configured connection still requires the correct provider permissions and domain setup. Disabling it stops new intake and sending. Reconfiguration invalidates queued work using the old version.
+Migration 0011 renames tables and columns in place. Schedule the migration and app switch together because previous builds cannot use the renamed tables. Drain pending OAuth attempts before switching or restart those attempts afterward. Copy the existing encryption secret from `CONNECTOR_KEY` to `VAULT_KEY` without changing its value. Run `pnpm db:migrate` with the direct administrator connection. Check the existing mailbox at `/settings/channels` and MCP permissions at `/settings/connectors` before resuming traffic.
+
+## Channels
+
+In Settings, the owner sets a verified Resend sender and receiving mailbox, an API key and a receiving mode. Saving checks the format. A configured channel still requires the correct provider permissions and domain setup. Disabling it stops new intake and sending. Reconfiguration invalidates queued work using the old version.
 
 - **Signed forwarding bridge** uses a sending-only key and a unique random signing secret shared with your existing processor.
 - **Resend webhook** requires a full-access key and the webhook signing secret. Subscribe to email.received at the receiving URL displayed in Settings.
@@ -79,11 +83,11 @@ In Settings, the owner sets a verified Resend sender and receiving mailbox, an A
 
 The workspace ID in a receiving URL only selects a configuration. Signature and mailbox checks determine whether to accept mail. Unqualified webhook URLs resolve only to the original workspace. Generic webhook and Instagram adapters are placeholders.
 
-Add future adapters to apps/web/lib/connectors/catalog.ts. Provide a server-side schema, field mapping, public summary and provider client following resend.ts. Use connectorStore for versioned, authenticated encryption scoped to the tenant and adapter. Never pass the private config to client components or workflow arguments.
+Add future adapters to apps/web/lib/channels/catalog.ts. Provide a server-side schema, field mapping, public summary and provider client following resend.ts. Use channelStore for versioned, authenticated encryption scoped to the tenant and adapter. Never pass the private config to client components or workflow arguments.
 
 ## Access and testing
 
-Better Auth email/password accounts have one workspace membership per user. Only owners can change connectors. Runtime mail, notes, settlements and connectors use Postgres row-level security with transaction-local workspace scope. Derive this scope from the signed-in user for every server action. Test with `pnpm typecheck`, `pnpm db:check`, `pnpm test` and `pnpm build`. CI runs the restricted-role and simulated delivery tests on disposable Postgres.
+Better Auth email/password accounts have one workspace membership per user. Only owners can change channels. Runtime mail, notes, settlements and channels use Postgres row-level security with transaction-local workspace scope. Derive this scope from the signed-in user for every server action. Test with `pnpm typecheck`, `pnpm db:check`, `pnpm test` and `pnpm build`. CI runs the restricted-role and simulated delivery tests on disposable Postgres.
 
 The handler acknowledges after Workflow accepts the event. Steps retrieve mail, deduplicate on provider ID and link replies via In-Reply-To. Outgoing mail uses the stored reply UUID as a Resend idempotency key. Sent means provider acceptance. Inspect failed or stuck jobs in Vercel Workflows and verify Resend delivery before resending. A crash between saving a pending reply and starting the workflow can require manual recovery.
 
@@ -125,6 +129,6 @@ Run the app with `pnpm --filter @letterdesk/web dev --hostname 127.0.0.1 --port 
 
 Workspace owners can edit facts and writing examples separately for each team in Settings → Reply agent. Eve loads these with the current thread and the operator’s browser timezone for each request. Internal notes are excluded.
 
-Workspace owners manage shared accounts under **Settings → Integrations**. See [MCP configuration, access and release checks](docs/mcp.md) before upgrading. Existing team grants stay isolated and require fresh consent.
+Workspace owners manage shared accounts under **Settings → Connectors**. See [MCP configuration, access and release checks](docs/mcp.md) before upgrading. The naming migration preserves existing workspace grants and tool permissions.
 
 Use Vercel Agent Runs and traces to inspect execution. Eve tracing disables input and output recording. This is separate from model and workflow retention.

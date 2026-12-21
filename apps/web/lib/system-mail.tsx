@@ -98,7 +98,7 @@ export async function sendMail(to: string, mail: Mail) {
   if (error) throw Error("System email delivery failed");
 }
 
-// Customer replies retain the exact plain-text body and use the tenant's connector.
+// Customer replies retain the exact plain-text body and use the tenant's channel.
 export function renderReply(body: string) {
   return render(
     <Html>

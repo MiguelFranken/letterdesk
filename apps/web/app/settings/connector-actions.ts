@@ -12,7 +12,7 @@ const action = z.union([
   }),
   z.object({ kind: z.literal("authorize"), id: z.uuid() }),
 ]);
-export async function integrationAction(input: z.infer<typeof action>) {
+export async function connectorAction(input: z.infer<typeof action>) {
   const who = await requireIdentity();
   if (!who.owner) throw Error("Forbidden");
   const data = action.parse(input);

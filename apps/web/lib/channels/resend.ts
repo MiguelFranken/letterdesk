@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Resend } from "resend";
-import { connectorStore } from "./store";
-import type { Connection } from "./catalog";
+import { channelStore } from "./store";
+import type { Channel } from "./catalog";
 
 export const legacyTenant = "00000000-0000-4000-8000-000000000001";
 export const configSchema = z
@@ -36,7 +36,7 @@ export const resendAdapter = {
             (saved && mode === saved.mode ? saved.secret : ""),
     };
   },
-  summary: (config: Config, enabled: boolean, version: string): Connection => ({
+  summary: (config: Config, enabled: boolean, version: string): Channel => ({
     address: config.address,
     enabled,
     version,
@@ -44,5 +44,4 @@ export const resendAdapter = {
     hasSecret: !!config.secret,
   }),
 };
-export const { readConnector, active, saveConnector } =
-  connectorStore(resendAdapter);
+export const { readChannel, active, saveChannel } = channelStore(resendAdapter);

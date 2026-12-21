@@ -156,9 +156,9 @@ function RuleForm({
               version: rule.version,
               enabled,
               zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              connector: form.get("connector") === "all" ? "all" : "resend",
+              channel: form.get("channel") === "all" ? "all" : "resend",
               instructions: String(form.get("instructions")),
-              servers: form.getAll("servers").map(String),
+              connectorIds: form.getAll("connectorIds").map(String),
             });
             notify(
               ok
@@ -206,12 +206,12 @@ function RuleForm({
           <Inbox size={16} />
           Message received via
           <select
-            name="connector"
-            aria-label="Message connector"
-            defaultValue={rule.connector}
+            name="channel"
+            aria-label="Message channel"
+            defaultValue={rule.channel}
             className="min-w-0 max-w-full truncate rounded-md border bg-elevated px-2 py-1"
           >
-            <option value="all">All inbox connectors</option>
+            <option value="all">All inbox channels</option>
             <option value="resend">
               Resend{address ? " · " + address : ""}
             </option>
@@ -229,7 +229,7 @@ function RuleForm({
         />
       </label>
       <fieldset>
-        <legend className="font-medium">MCP integrations</legend>
+        <legend className="font-medium">MCP connectors</legend>
         <p className="mt-1 mb-3 text-muted-foreground">
           Only allowed read-only tools can run automatically. Tools that require
           approval stay off.
@@ -239,7 +239,7 @@ function RuleForm({
             <Link
               replace
               scroll={false}
-              href="/settings/integrations"
+              href="/settings/connectors"
               className="block p-4 text-identity"
             >
               Connect an MCP server
@@ -253,10 +253,10 @@ function RuleForm({
                 {s.reads} eligible
               </span>
               <input
-                name="servers"
+                name="connectorIds"
                 type="checkbox"
                 className="accent-identity"
-                defaultChecked={rule.servers.includes(s.id)}
+                defaultChecked={rule.connectorIds.includes(s.id)}
                 value={s.id}
               />
             </label>

@@ -17,7 +17,7 @@ async function draftReply({ rule, run, userId }: Context) {
     thread: run.thread,
     run: run.id,
     userId,
-    server: rule.servers.length ? "all" : undefined,
+    server: rule.connectorIds.length ? "all" : undefined,
     expires: Date.now() + 240000,
   };
   const client = new Client({

@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       const rows = await list(who);
       return Response.json(
         rows
-          .filter((s) => !rule || rule.servers.includes(s.id))
+          .filter((s) => !rule || rule.connectorIds.includes(s.id))
           .filter((s) => who.server === "all" || s.id === who.server)
           .map(({ id, version, name, tools }) => ({
             id,

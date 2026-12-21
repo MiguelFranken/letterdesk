@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   return new Response(null, {
     status: 303,
     headers: {
-      location: "/settings/integrations?mcp=" + status,
+      location: "/settings/connectors?mcp=" + status,
       "referrer-policy": "no-referrer",
       "cache-control": "no-store",
     },

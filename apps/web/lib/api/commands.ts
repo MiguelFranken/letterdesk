@@ -4,7 +4,7 @@ import { receivedDigest } from "@/lib/revision";
 import { scoped, type Transaction } from "@/lib/db";
 import { subjectLine } from "@/lib/mail";
 import { replyInput } from "@/lib/validation";
-import { active } from "@/lib/connectors/resend";
+import { active } from "@/lib/channels/resend";
 import { lockThread, unanswered, addReplyDraft } from "@/lib/reply-drafts";
 import { start } from "workflow/api";
 import { deliver } from "@/lib/process";

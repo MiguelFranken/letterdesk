@@ -1,4 +1,4 @@
-import { receiver, verifyEvent } from "@/lib/connectors/ingress";
+import { receiver, verifyEvent } from "@/lib/channels/ingress";
 import { emailEvent } from "@/lib/validation";
 import { start } from "workflow/api";
 import { receive } from "@/lib/process";

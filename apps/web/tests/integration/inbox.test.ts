@@ -3,7 +3,7 @@ import { expect, vi, test } from "vitest";
 import { createTenant } from "./fixtures";
 import { scoped } from "@/lib/db";
 import { messages, notes, settlements } from "@/db/schema";
-import { active, saveConnector } from "@/lib/connectors/resend";
+import { active, saveChannel } from "@/lib/channels/resend";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { GET } from "@/app/api/inbox/revision/route";
 import { configure, sync, addNote, setSettled, reply } from "@/app/actions";
@@ -35,7 +35,7 @@ async function mailbox() {
     enabled: "on",
   }))
     form.set(key, value);
-  expect(await saveConnector(tenant, form)).toBe(true);
+  expect(await saveChannel(tenant, form)).toBe(true);
   const event = {
     id: randomUUID(),
     sender: "person@example.org",
@@ -117,14 +117,14 @@ test("notes and settlement match the polling digest, late replies reopen only th
   expect(new Set((await rows()).map((m) => m.thread)).size).toBe(2);
 });
 
-test("stale connector edits fail and disabled connectors cannot receive", async () => {
+test("stale channel edits fail and disabled channels cannot receive", async () => {
   const { tenant, post, form } = await mailbox();
   const saved = await active(tenant);
-  expect(await saveConnector(tenant, form)).toBe(false);
+  expect(await saveChannel(tenant, form)).toBe(false);
   form.set("version", saved.version);
   form.delete("enabled");
   form.delete("apiKey");
-  expect(await saveConnector(tenant, form)).toBe(true);
+  expect(await saveChannel(tenant, form)).toBe(true);
   await expect(active(tenant)).rejects.toThrow("unavailable");
   expect(await post()).toBe(404);
 });

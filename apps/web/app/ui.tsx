@@ -25,7 +25,7 @@ import {
   LogOut,
   RefreshCw,
 } from "lucide-react";
-import { Brand, ThemeToggle, Tool } from "@/components/workspace";
+import { Brand, ThemeToggle, Tool, initials } from "@/components/workspace";
 import { MailList } from "@/components/mail-list";
 import {
   Composer,
@@ -124,8 +124,8 @@ export function Desk({
   );
   const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
-  const [connection, filter] = useState("");
-  const connections = useMemo(
+  const [channel, filter] = useState("");
+  const channels = useMemo(
     () =>
       Array.from(
         new Set([
@@ -137,10 +137,8 @@ export function Desk({
   );
   const filtered = useMemo(
     () =>
-      connection
-        ? groups.filter((ms) => mailboxOf(ms[0]) === connection)
-        : groups,
-    [groups, connection],
+      channel ? groups.filter((ms) => mailboxOf(ms[0]) === channel) : groups,
+    [groups, channel],
   );
   const matched = useMemo(
     () => searchThreads(filtered, query),
@@ -294,8 +292,8 @@ export function Desk({
             setSearchExpanded(true);
           }}
           count={activeThreads.length}
-          connections={connections}
-          connection={connection}
+          channels={channels}
+          channel={channel}
           demo={demo}
           filter={(value) => {
             navigation.current++;
@@ -374,12 +372,7 @@ export function Desk({
                     aria-hidden
                     className="grid size-8 shrink-0 place-items-center rounded-full bg-identity/10 text-xs font-medium text-identity uppercase"
                   >
-                    {account.name
-                      .trim()
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((part) => part[0])
-                      .join("")}
+                    {initials(account.name)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div
@@ -450,6 +443,7 @@ export function Desk({
               back={back}
             />
             <History
+              editor={account?.name}
               suggestion={suggestions.find((d) => d.source === current.id)}
               canSend={connected && current.recipient === mailbox}
               thread={thread}

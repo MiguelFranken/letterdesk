@@ -18,9 +18,9 @@ const icons = {
   developer: KeyRound,
   automations: Zap,
   teams: Users,
-  connectors: Plug,
+  channels: Plug,
   agent: MousePointer2,
-  integrations: Server,
+  connectors: Server,
   account: UserRound,
 };
 export function SettingsNav({ owner }: { owner: boolean }) {

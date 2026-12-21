@@ -11,9 +11,9 @@ const ruleInput = z.strictObject({
   id: z.uuid(),
   version: z.uuid(),
   enabled: z.boolean(),
-  connector: z.enum(["resend", "all"]),
+  channel: z.enum(["resend", "all"]),
   instructions: z.string().trim().max(8000),
-  servers: z.array(z.uuid()).max(100),
+  connectorIds: z.array(z.uuid()).max(100),
   zone: z
     .string()
     .max(80)
@@ -31,7 +31,7 @@ export async function saveAutomation(input: z.infer<typeof ruleInput>) {
   if (!who.owner) throw Error("Forbidden");
   const { id, version, ...data } = ruleInput.parse(input);
   const connected = await list(who);
-  if (data.servers.some((id) => !connected.some((s) => s.id === id)))
+  if (data.connectorIds.some((id) => !connected.some((s) => s.id === id)))
     throw Error("Unknown server");
   const updated = await scoped(who.tenant, async (tx) => {
     await member(tx, who, true);

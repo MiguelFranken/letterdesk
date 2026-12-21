@@ -5,15 +5,15 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON auth_session,auth_rate_limit,auth_verificat
 GRANT SELECT ON auth_user,auth_account TO letterdesk_runtime;
 GRANT UPDATE(password,updated_at) ON auth_account TO letterdesk_runtime;
 GRANT SELECT,INSERT ON workspace_notes TO letterdesk_runtime;
-GRANT SELECT,INSERT,UPDATE ON workspace_messages,connectors TO letterdesk_runtime;
+GRANT SELECT,INSERT,UPDATE ON workspace_messages,channels TO letterdesk_runtime;
 GRANT SELECT,INSERT,UPDATE,DELETE ON workspace_settlements TO letterdesk_runtime;
 GRANT INSERT ON auth_user,auth_account,tenants TO letterdesk_runtime;
 GRANT INSERT,DELETE,UPDATE(team_id) ON membership TO letterdesk_runtime;
 GRANT SELECT,INSERT,DELETE,UPDATE(name) ON teams TO letterdesk_runtime;
 GRANT SELECT,INSERT,DELETE ON team_invites TO letterdesk_runtime;
 GRANT UPDATE(email_verified,updated_at) ON auth_user TO letterdesk_runtime;
-GRANT SELECT, INSERT, UPDATE, DELETE ON agent_profiles, agent_servers TO letterdesk_runtime;
-GRANT INSERT ON integration_audit TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON agent_profiles, mcp_connectors TO letterdesk_runtime;
+GRANT INSERT ON connector_audit TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE ON automations, automation_runs TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON reply_drafts TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON api_keys TO letterdesk_runtime;

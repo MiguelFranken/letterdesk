@@ -9,7 +9,7 @@ export const catalog = [
     id: "webhook",
     name: "Webhook",
     available: false,
-    description: "Receive events from a custom integration.",
+    description: "Receive events from a custom webhook.",
   },
   {
     id: "instagram",
@@ -19,7 +19,7 @@ export const catalog = [
   },
 ] as const;
 export type Mode = "bridge" | "webhook" | "manual";
-export type Connection = {
+export type Channel = {
   enabled: boolean;
   address: string;
   mode: Mode;

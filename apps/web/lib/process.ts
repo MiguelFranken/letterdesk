@@ -5,7 +5,7 @@ import { messages } from "@/db/schema";
 import { inbound } from "./validation";
 import { saveIncoming } from "./inbound";
 import { scoped } from "./db";
-import { active, resendAdapter } from "./connectors/resend";
+import { active, resendAdapter } from "./channels/resend";
 import { address, parentId, replyHeaders } from "./mail";
 
 export async function receive(tenant: string, version: string, id: string) {

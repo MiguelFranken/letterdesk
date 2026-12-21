@@ -51,7 +51,7 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       await enqueue(database, tenant, {
         ...added,
         trigger: "message.received",
-        connector: "resend",
+        channel: "resend",
       });
     return database
       .select({ id: runs.id })

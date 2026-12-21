@@ -1,6 +1,6 @@
 import { draftStream } from "@/lib/draft-stream";
 import { createHash } from "node:crypto";
-import { seal, unseal } from "@/lib/connectors/vault";
+import { seal, unseal } from "@/lib/vault";
 import { list } from "@/lib/mcp/store";
 import { Client } from "eve/client";
 import { and, eq, sql } from "drizzle-orm";

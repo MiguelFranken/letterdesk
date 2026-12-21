@@ -5,18 +5,18 @@ import { Copy, Check } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 import { configure } from "../actions";
-import type { Connection, Mode } from "@/lib/connectors/catalog";
+import type { Channel, Mode } from "@/lib/channels/catalog";
 
 export function ResendSettings({
-  connection,
+  channel,
   base,
   tenant,
 }: {
-  connection: Connection | null;
+  channel: Channel | null;
   base: string;
   tenant: string;
 }) {
-  const [mode, setMode] = useState<Mode>(connection?.mode ?? "webhook");
+  const [mode, setMode] = useState<Mode>(channel?.mode ?? "webhook");
   const [status, setStatus] = useState("");
   const [copied, copy] = useState(false);
   const [busy, run] = useTransition();
@@ -27,7 +27,7 @@ export function ResendSettings({
     (mode === "bridge" ? "bridge" : "resend") +
     "?workspace=" +
     tenant;
-  const stored = connection?.mode === mode && connection.hasSecret;
+  const stored = channel?.mode === mode && channel.hasSecret;
   return (
     <form
       method="post"
@@ -57,13 +57,13 @@ export function ResendSettings({
         });
       }}
     >
-      <input type="hidden" name="version" value={connection?.version ?? ""} />
+      <input type="hidden" name="version" value={channel?.version ?? ""} />
       <label className="flex items-center gap-2 font-medium">
         <input
           className="size-4"
           type="checkbox"
           name="enabled"
-          defaultChecked={connection?.enabled ?? true}
+          defaultChecked={channel?.enabled ?? true}
         />
         Enable Resend
       </label>
@@ -74,7 +74,7 @@ export function ResendSettings({
             type="email"
             name="address"
             placeholder="hello@example.com"
-            defaultValue={connection?.address}
+            defaultValue={channel?.address}
             required
           />
         </label>
@@ -84,8 +84,8 @@ export function ResendSettings({
             name="apiKey"
             type="password"
             autoComplete="new-password"
-            placeholder={connection ? "Saved · leave blank to keep" : "re_…"}
-            required={!connection}
+            placeholder={channel ? "Saved · leave blank to keep" : "re_…"}
+            required={!channel}
           />
         </label>
       </div>

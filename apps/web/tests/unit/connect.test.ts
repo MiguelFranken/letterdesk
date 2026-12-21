@@ -25,7 +25,7 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
     provider: "connect",
     id: randomUUID(),
     tenantId: randomUUID(),
-    connector: "oauth/ld-test",
+    providerUid: "oauth/ld-test",
     url: "https://tools.example.org/mcp",
   } as Server;
   const callback = "https://desk.example.org/api/mcp/callback?state=test";
@@ -70,7 +70,7 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
   expect(await owner.revoke()).toBe(true);
   expect(bodies[1]).toMatchObject({
     serverUrl: row.url,
-    projectUid: row.connector,
+    projectUid: row.providerUid,
   });
   expect(bodies[2].returnUrl).toBe(callback);
   expect(subjects).toEqual(Array(5).fill(subject(row)));

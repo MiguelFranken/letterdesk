@@ -84,8 +84,8 @@ export const membership = pgTable(
     }),
   ],
 );
-export const connectors = pgTable(
-  "connectors",
+export const channels = pgTable(
+  "channels",
   {
     tenantId: tenantId(),
     kind: text().notNull(),
@@ -182,8 +182,8 @@ export type ToolPolicy = {
   reviewedRead?: boolean;
   mode: "off" | "ask" | "allow" | "chat";
 };
-export const agentServers = pgTable(
-  "agent_servers",
+export const mcpConnectors = pgTable(
+  "mcp_connectors",
   {
     id: uuid().defaultRandom().primaryKey(),
     tenantId: tenantId(),
@@ -197,7 +197,7 @@ export const agentServers = pgTable(
       .notNull()
       .default("direct"),
     authType: text("auth_type").notNull().default("oauth2"),
-    connector: text(),
+    providerUid: text("provider_uid"),
     author: text(),
     status: text({
       enum: [
@@ -217,16 +217,16 @@ export const agentServers = pgTable(
     updated: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("tenant_servers").on(t.tenantId, t.environment),
+    index("tenant_connectors").on(t.tenantId, t.environment),
     tenantPolicy(),
   ],
 );
-export const integrationAudit = pgTable(
-  "integration_audit",
+export const connectorAudit = pgTable(
+  "connector_audit",
   {
     id: uuid().defaultRandom().primaryKey(),
     tenantId: tenantId(),
-    server: uuid().notNull(),
+    connectorId: uuid("connector_id").notNull(),
     actor: text().notNull(),
     event: text().notNull(),
     created: timestamp({ withTimezone: true }).defaultNow().notNull(),
@@ -255,9 +255,12 @@ export const automations = pgTable(
     trigger: text().notNull().default("message.received"),
     action: text().notNull().default("draft-reply"),
     enabled: boolean().notNull().default(true),
-    connector: text().notNull().default("resend"),
+    channel: text().notNull().default("resend"),
     instructions: text().notNull().default(""),
-    servers: jsonb().$type<string[]>().notNull().default([]),
+    connectorIds: jsonb("connector_ids")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     zone: text().notNull().default("UTC"),
     version: uuid().defaultRandom().notNull(),
   },
@@ -292,6 +295,7 @@ export const drafts = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     source: uuid().notNull(),
     thread: uuid().notNull(),
+    editedBy: text("edited_by"),
     body: text().notNull(),
     version: uuid().defaultRandom().notNull(),
   },
