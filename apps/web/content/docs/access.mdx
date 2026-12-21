@@ -1,0 +1,36 @@
+---
+title: Keys, limits and errors
+description: Choose the narrowest permissions for each server integration.
+---
+
+## Permissions
+
+Send the key in the `Authorization` header as `Bearer <key>`. Keep the key out of client-side JavaScript, URLs and logs.
+
+| Scope           | Allows                                  |
+| --------------- | --------------------------------------- |
+| `threads:read`  | Read subjects, activity and status      |
+| `messages:read` | Read message bodies and email addresses |
+| `drafts:write`  | Save suggestions for review             |
+| `messages:send` | Send customer email directly            |
+| `threads:write` | Settle or reopen threads                |
+
+Keys expire after 90 days. To rotate a key, create its replacement in [Developer access](/settings/developer), update the integration and verify a request before revoking the old key.
+
+## Pagination
+
+When `nextCursor` is present, pass it as `cursor` with the same filters. Stop when it is null. Deduplicate IDs when polling an active inbox.
+
+Thread pages default to 20 entries and accept up to 50. Message pages return up to 20.
+
+## Handle errors
+
+| HTTP status | What to do                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| 400         | Check field types, UUIDs and the cursor against the endpoint schema.                             |
+| 401         | Verify the bearer key, its expiry and the issuing owner's current access.                        |
+| 403         | Check the scope required by the endpoint.                                                        |
+| 404         | Verify the resource ID belongs to this workspace.                                                |
+| 409         | Refresh the conversation. Check for an existing draft or a reused request ID with changed input. |
+| 429         | Wait for the number of seconds in `Retry-After`. The limit is 120 operations per minute per key. |
+| 5xx         | Check message history before retrying a write. Reuse its original request ID.                    |

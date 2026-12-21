@@ -53,7 +53,9 @@ export const contract = {
           method: "GET",
           path: "/threads",
           operationId: "list_threads",
-          summary: "List conversations by recent activity (threads:read)",
+          summary: "List threads",
+          description:
+            "Requires threads:read. Set needsReply to true to find open threads whose latest non-failed message is inbound. Results are ordered by recent activity.",
         }),
       )
       .input(
@@ -70,7 +72,9 @@ export const contract = {
           method: "GET",
           path: "/threads/{threadId}",
           operationId: "get_thread",
-          summary: "Read status and settlement precondition (threads:read)",
+          summary: "Get a thread",
+          description:
+            "Requires threads:read. Read the subject, delivery status and receivedDigest used to settle or reopen a thread.",
         }),
       )
       .input(z.strictObject(parent))
@@ -81,7 +85,9 @@ export const contract = {
           method: "PATCH",
           path: "/threads/{threadId}/settlement",
           operationId: "setSettled",
-          summary: "Settle or reopen at a received snapshot (threads:write)",
+          summary: "Settle or reopen a thread",
+          description:
+            "Requires threads:write. Pass the receivedDigest from Get a thread. Set settled to false to reopen. If new mail arrived, refresh the thread before retrying.",
         }),
       )
       .input(
@@ -100,7 +106,9 @@ export const contract = {
           method: "GET",
           path: "/threads/{threadId}/messages",
           operationId: "list_messages",
-          summary: "Read email history newest first (messages:read)",
+          summary: "List messages",
+          description:
+            "Requires messages:read. Returns up to 20 messages, newest first. Follow nextCursor to continue a truncated body at the returned character offset. Private notes are excluded.",
         }),
       )
       .input(z.strictObject({ ...parent, ...page }))
@@ -129,8 +137,9 @@ export const contract = {
           path: "/threads/{threadId}/replies",
           successStatus: 202,
           operationId: "reply",
-          summary:
-            "Queue a reply to the latest inbound message (messages:send)",
+          summary: "Send a reply",
+          description:
+            "Requires messages:send. This queues real email to the sender of the latest unanswered inbound message. A 202 response acknowledges the queue. Check message history for delivery.",
         }),
       )
       .input(write)
@@ -144,7 +153,9 @@ export const contract = {
           path: "/threads/{threadId}/drafts",
           successStatus: 201,
           operationId: "create_draft",
-          summary: "Save an unsent suggestion for human review (drafts:write)",
+          summary: "Create a draft",
+          description:
+            "Requires drafts:write. Use the latest unanswered inbound message ID as sourceId. The draft appears in your team inbox for review. No email is sent. An existing team draft causes a conflict.",
         }),
       )
       .input(write)

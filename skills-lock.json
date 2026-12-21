@@ -84,6 +84,13 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "fumadocs": {
+      "commit": "48b3ff7af0251cc28607545a5115ceec45598296",
+      "computedHash": "4ae8b79070379394e8025da055f39830bd9f2eab589b0c0e28f3f57965e4706b",
+      "skillPath": "skills/fumadocs/SKILL.md",
+      "source": "fuma-nama/fumadocs",
+      "sourceType": "github"
+    },
     "gestures": {
       "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
       "computedHash": "f0303491e662d2a3795a8115e986f876ce84c6c324feba20937c5008579730b9",

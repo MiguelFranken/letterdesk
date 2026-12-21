@@ -1,0 +1,59 @@
+---
+title: Quickstart
+description: Find open conversations that need a reply with your first Letterdesk API request.
+---
+
+## Create a read-only key
+
+In [Settings → Developer access](/settings/developer), choose **Create key**.
+Give it a name like “Reply monitor” and keep only `threads:read` selected.
+A workspace owner must create the key. Copy it once and store it in your server’s secret manager.
+
+## Find unanswered threads
+
+Set `LETTERDESK_API_KEY` in your shell. Run this request from your server or terminal to retrieve the five most recently active conversations awaiting a reply.
+
+```bash
+curl --fail-with-body --get 'https://letterdesk-eight.vercel.app/api/v1/threads' \
+  -H "Authorization: Bearer $LETTERDESK_API_KEY" \
+  --data-urlencode 'state=open' \
+  --data-urlencode 'needsReply=true' \
+  --data-urlencode 'limit=5'
+```
+
+A successful response contains an `items` array. An empty array means no conversations match.
+
+```json
+{
+  "items": [
+    {
+      "id": "4fe8dfb4-7a29-45f1-b632-bef85b542cdb",
+      "subject": "Are there two places left?",
+      "lastActivityAt": "2026-12-21T10:12:00.000000Z",
+      "latestStatus": "received",
+      "state": "open",
+      "needsReply": true
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+A pending or sent reply clears `needsReply`. A draft or failed send leaves the conversation in the queue. Settling a thread removes it until a new message arrives.
+
+## Continue your integration
+
+<Cards>
+  <Card title="Prepare a reply" href="/docs/replies">
+    Read messages and save a draft for review.
+  </Card>
+  <Card title="Connect an assistant" href="/docs/mcp">
+    Give an MCP client read-only access.
+  </Card>
+  <Card title="Browse the API" href="/docs/api/list_threads">
+    Inspect parameters and response schemas.
+  </Card>
+  <Card title="Download OpenAPI" href="/api/v1/openapi.json">
+    Generate a client from the OpenAPI 3.1 specification.
+  </Card>
+</Cards>

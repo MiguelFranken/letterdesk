@@ -1,0 +1,50 @@
+---
+title: Prepare a reply
+description: Follow a conversation from its latest inbound email to a draft your team can review.
+---
+
+## Read the conversation
+
+Use a key with `threads:read`, `messages:read` and `drafts:write`. Set `THREAD_ID` to an ID from [List threads](/docs/api/list_threads).
+[Message history](/docs/api/list_messages) returns email newest first, excluding internal notes.
+
+```bash
+API=https://letterdesk-eight.vercel.app/api/v1
+curl --fail-with-body "$API/threads/$THREAD_ID/messages" \
+  -H "Authorization: Bearer $LETTERDESK_API_KEY"
+```
+
+If `truncated` is true, use `nextCursor` to fetch the next chunk. Append each chunk to the message with the same ID at its character `offset`.
+
+## Save a draft
+
+Set `SOURCE_ID` to the latest unanswered received message ID. Generate one request UUID for this draft. Keep it with the payload until you know the outcome.
+
+```bash
+REQUEST_ID=$(uuidgen)
+curl --fail-with-body "$API/threads/$THREAD_ID/drafts" \
+  -H "Authorization: Bearer $LETTERDESK_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data "{\"sourceId\":\"$SOURCE_ID\",\"requestId\":\"$REQUEST_ID\",\"text\":\"We have two places left. Would you like us to hold them?\"}"
+```
+
+[Create a draft](/docs/api/create_draft) returns HTTP 201 with an ID and version. A teammate can edit and send it in Letterdesk.
+
+If the team already has a draft or the source is stale, review the thread before making another request.
+
+## Send directly
+
+<Callout type="warn">
+  [Send a reply](/docs/api/reply) queues real customer email and clears drafts
+  on the thread. Grant `messages:send` only to a trusted integration.
+</Callout>
+
+Use the same body shape at `POST /threads/{threadId}/replies` with a fresh request ID for the send. HTTP 202 acknowledges the queue.
+
+Look up the returned message ID in history to check delivery. If a request times out, retry with the **same key, request ID and payload**.
+
+## Close or reopen a conversation
+
+Read the current `receivedDigest` with [Get a thread](/docs/api/get_thread). Pass it with `settled` set to true or false to [update the thread](/docs/api/setSettled).
+
+If the digest has changed, fetch the new email before deciding whether to close the conversation.

@@ -1,14 +1,14 @@
 import { apiOrigin } from "@/lib/api/origin";
 import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { OpenAPIGenerator } from "@orpc/openapi";
+import { generateSpec } from "@/lib/openapi";
 import { OpenAPIReferenceHandlerPlugin } from "@orpc/openapi/plugins";
 import { SmartCoercionHandlerPlugin } from "@orpc/json-schema";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
 import { router } from "@/lib/api/router";
 import { authenticate } from "@/lib/api/access";
 const converters = [new ZodToJsonSchemaConverter()];
-const generator = new OpenAPIGenerator({ converters });
+
 const prefix = "/api/v1";
 const handler = new OpenAPIHandler(router, {
   plugins: [
@@ -17,23 +17,7 @@ const handler = new OpenAPIHandler(router, {
     new OpenAPIReferenceHandlerPlugin({
       docsPath: "/docs",
       specPath: "/openapi.json",
-      spec: () =>
-        generator.generate(router, {
-          version: "3.1.0",
-          base: {
-            info: {
-              title: "Letterdesk",
-              version: "1.0.0",
-              description:
-                "Create a scoped key in Settings → Developer access. Supply a UUID requestId for drafts and replies. Retry only with identical input. Follow nextCursor with the same filters. 120 calls per minute per key.",
-            },
-            servers: [{ url: new URL(prefix, apiOrigin()).href }],
-            components: {
-              securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
-            },
-            security: [{ bearer: [] }],
-          },
-        }),
+      spec: () => generateSpec(new URL(prefix, apiOrigin()).href, "3.1.0"),
     }),
   ],
 });
