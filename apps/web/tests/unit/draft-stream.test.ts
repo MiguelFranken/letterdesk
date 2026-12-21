@@ -1,10 +1,6 @@
+import { AgentUiStream } from "@/lib/agent-ui-stream";
 import { test, expect } from "vitest";
-import {
-  draftPreview,
-  draftResult,
-  draftStream,
-  readDraft,
-} from "@/lib/draft-stream";
+import { type AgentBlock, draftStream, readDraft } from "@/lib/draft-stream";
 function response(input: string) {
   return new Response(
     new ReadableStream({
@@ -21,7 +17,7 @@ test("reads fragmented UTF-8 previews and keeps the final answer authoritative",
   const parts: string[] = [];
   expect(
     await readDraft(response('{"delta":"Über 🌙"}\n{"reply":"Done"}\n'), (s) =>
-      parts.push(s),
+      parts.push(s.text),
     ),
   ).toEqual({ reply: "Done" });
   expect(parts).toEqual(["Über 🌙"]);
@@ -32,20 +28,69 @@ test("rejects incomplete or failed drafts", async () => {
       /Incomplete draft|Agent failed/,
     );
 });
-test("only complete customer replies become editable and sendable", () => {
-  for (const text of [
-    "Summary",
-    "Example: [[reply]]\nHi",
-    "[[reply]]",
-    "[[reply]]\n" + "x".repeat(30001),
-  ]) {
-    expect(draftResult(text)).not.toHaveProperty("ready");
+test("stream only registered UI arguments and validate them before use", async () => {
+  const ui = new AgentUiStream();
+  expect(
+    await ui.append({ callId: "other", name: "lookup", delta: "private" }),
+  ).toBeUndefined();
+  const patches = [];
+  const input = { type: "Reply", props: { text: 'Hello "World"\n🌙' } };
+  for (const [index, delta] of Array.from(JSON.stringify(input)).entries()) {
+    const patch = await ui.append({
+      callId: "a",
+      name: index === 0 ? "render_ui" : undefined,
+      delta,
+    });
+    if (patch) patches.push(patch);
   }
-  expect(draftResult(" [[reply]]\r\nHello,\n\nSee you soon! ")).toEqual({
-    ready: true,
-    reply: "Hello,\n\nSee you soon!",
-  });
-  expect(draftPreview("[[rep")).toBe("");
-  expect(draftPreview("[[reply]]\nHello")).toBe("Hello");
-  expect(draftPreview("Summary")).toBe("Summary");
+  expect(patches[0]).toMatchObject({ kind: "reply", delta: "" });
+  const events = [
+    { partId: "intro", delta: "Looking up…" },
+    ...patches,
+    { reply: "Canonical", ready: true },
+  ];
+  const parts: AgentBlock[] = [];
+  const final = await readDraft(
+    response(events.map((e) => JSON.stringify(e) + "\n").join("")),
+    (part) => parts.push(part),
+  );
+  expect(parts[0]).toEqual({ kind: "text", text: "Looking up…" });
+  expect(parts.slice(1).every((p) => p.kind === "reply")).toBe(true);
+  expect(parts.at(-1)?.text).toBe(input.props.text);
+  expect(final.reply).toBe("Canonical");
+  ui.requested("a", input);
+  expect(ui.result).toBeUndefined();
+  ui.settle("a", true);
+  expect(ui.result).toEqual(input);
+});
+test("reject unknown components, invalid props and unsuccessful calls", () => {
+  const ui = new AgentUiStream();
+  for (const input of [
+    { type: "Other", props: { text: "Hello" } },
+    ...["", "x".repeat(30001), 42].map((text) => ({
+      type: "Reply",
+      props: { text },
+    })),
+    { type: "Reply", props: { text: "Hi", recipient: "other" } },
+  ]) {
+    expect(ui.requested("bad", input)).toBeUndefined();
+    ui.settle("bad", true);
+    expect(ui.result).toBeUndefined();
+  }
+  ui.requested("failed", { type: "Reply", props: { text: "Hi" } });
+  ui.settle("failed", false);
+  expect(ui.result).toBeUndefined();
+});
+test("a partial card cannot finalize on error or approval", async () => {
+  const start = '{"kind":"reply","delta":"Partial"}\n';
+  await expect(readDraft(response(start), () => {})).rejects.toThrow(
+    "Incomplete draft",
+  );
+  const approval = { ticket: "test", prompts: ["Allow?"] };
+  expect(
+    await readDraft(
+      response(start + JSON.stringify({ approval }) + "\n"),
+      () => {},
+    ),
+  ).toEqual({ approval });
 });

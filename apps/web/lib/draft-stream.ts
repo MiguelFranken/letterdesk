@@ -1,16 +1,17 @@
 export const draftStream = "application/x-ndjson";
 type Result =
-  | { reply: string; ready?: boolean; approval?: never }
+  | { reply: string; kind?: ComponentKind; ready?: boolean; approval?: never }
   | { approval: { ticket: string; prompts: string[] }; reply?: never };
 export async function readDraft(
   response: Response,
-  append: (text: string) => void,
+  preview: (block: AgentBlock) => void,
 ): Promise<Result> {
   if (!response.headers.get("content-type")?.includes(draftStream))
     return response.json();
   if (!response.body) throw Error("No response stream");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
+  const parts = new Map<string, string>();
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -20,8 +21,15 @@ export async function readDraft(
       while ((boundary = buffer.indexOf("\n")) !== -1) {
         const event = JSON.parse(buffer.slice(0, boundary));
         buffer = buffer.slice(boundary + 1);
-        if (typeof event.delta === "string") append(event.delta);
-        else if (event.approval || typeof event.reply === "string")
+        if (typeof event.delta === "string") {
+          // Narration before tool calls and the actual response are separate Eve parts.
+          const kind = event.kind === "reply" ? "reply" : "text";
+          const id = kind + ":" + (event.partId ?? "default");
+          const content =
+            (event.reset ? "" : (parts.get(id) ?? "")) + event.delta;
+          parts.set(id, content);
+          preview({ kind, text: content });
+        } else if (event.approval || typeof event.reply === "string")
           return event;
         else throw Error("Agent failed");
       }
@@ -31,20 +39,8 @@ export async function readDraft(
   }
 }
 
-const marker = "[[reply]]";
-
-export function draftResult(text: string) {
-  const value = text.trim();
-  const match = /^\[\[reply\]\][ \t]*\r?\n([\s\S]+)$/.exec(value);
-  const body = match?.[1].trim();
-  if (body && body.length <= 30000) return { reply: body, ready: true };
-  return { reply: body || value };
-}
-
-export function draftPreview(text: string) {
-  const value = text.trimStart();
-  if (marker.startsWith(value)) return "";
-  return value.startsWith(marker)
-    ? value.slice(marker.length).trimStart()
-    : text;
-}
+type ComponentKind = "reply";
+export type AgentBlock = {
+  kind: "pending" | "text" | ComponentKind;
+  text: string;
+};

@@ -22,6 +22,22 @@ vi.mock("eve/client", () => ({
     sessions = { create, attach };
   },
 }));
+function render(text: string) {
+  return [
+    {
+      type: "call.requested",
+      data: {
+        callId: "ui",
+        capability: { name: "render_ui", kind: "tool" },
+        input: { type: "Reply", props: { text } },
+      },
+    },
+    {
+      type: "call.settled",
+      data: { callId: "ui", outcome: "completed", output: { rendered: true } },
+    },
+  ];
+}
 const origin = "https://example.org";
 function ask(
   thread: string,
@@ -86,6 +102,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   create.mockResolvedValue({
     session: { end },
     delivery: {
+      stream: () => [],
       result: async () => ({ status: "completed", reply: "Draft text" }),
     },
   });
@@ -99,13 +116,14 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   create.mockResolvedValueOnce({
     session: { end },
     delivery: {
+      stream: () => render("Hello there!"),
       result: async () => ({
         status: "completed",
-        reply: "[[reply]]\nHello there!",
       }),
     },
   });
   expect(await (await ask(thread, { currentDraft })).json()).toEqual({
+    kind: "reply",
     ready: true,
     reply: "Hello there!",
   });
@@ -132,30 +150,52 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
         };
         yield {
           type: "content.delta",
-          data: { kind: "text", partId: "a", delta: "Hello" },
+          data: { kind: "text", partId: "intro", delta: "Checking..." },
+        };
+        yield {
+          type: "call.input",
+          data: { name: "lookup", callId: "private", delta: "secret" },
+        };
+        yield {
+          type: "call.input",
+          data: { name: "render_ui", callId: "ui", delta: '{"type":"Reply",' },
+        };
+        yield {
+          type: "call.input",
+          data: { callId: "ui", delta: '"props":{"text":"Hello' },
         };
         await gate.promise;
-        yield { type: "content.delta", data: { partId: "a", delta: " world" } };
+        yield {
+          type: "call.input",
+          data: { callId: "ui", delta: ' world"}}' },
+        };
+        yield* render("Hello world");
         yield {
           type: "content.delta",
           data: { partId: "r", delta: "private" },
         };
       },
-      result: async () => ({ status: "completed", reply: "Hello world" }),
+      result: async () => ({
+        status: "completed",
+      }),
     },
   });
   const chunks: string[] = [];
   const streamed = readDraft(
     await ask(thread, {}, origin, draftStream),
     (chunk) => {
-      chunks.push(chunk);
-      first.resolve(chunk);
+      chunks.push(chunk.text);
+      if (chunk.text === "Hello") first.resolve(chunk.kind);
     },
   );
-  expect(await first.promise).toBe("Hello");
+  expect(await first.promise).toBe("reply");
   gate.resolve();
-  expect(await streamed).toEqual({ reply: "Hello world" });
-  expect(chunks).toEqual(["Hello", " world"]);
+  expect(await streamed).toEqual({
+    reply: "Hello world",
+    kind: "reply",
+    ready: true,
+  });
+  expect(chunks).toEqual(["Checking...", "", "Hello", "Hello world"]);
   const load = async (key = process.env.LETTERDESK_EVE_SECRET) =>
     context(
       new Request(origin + "/api/agent-context", {
@@ -261,6 +301,7 @@ test("approval continues only the original member's scoped session", async () =>
   expect(attach).not.toHaveBeenCalled();
   identity.mockResolvedValue(first);
   const respond = vi.fn<() => Promise<unknown>>(async () => ({
+    stream: () => [],
     result: async () => ({ status: "completed", reply: "Approved" }),
   }));
   attach.mockReturnValue({ respond, end });
