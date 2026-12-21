@@ -13,7 +13,9 @@ export function KeyForm() {
       <div className="space-y-3">
         <p>Save this secret now. You will only see it once.</p>
         <code className="block break-all select-all">{key}</code>
-        <Button onClick={() => setKey("")}>Done</Button>
+        <Button type="button" onClick={() => setKey("")}>
+          Done
+        </Button>
       </div>
     );
   return (
@@ -52,7 +54,9 @@ export function KeyForm() {
         to send customer email.
       </p>
       {error && <p role="alert">Choose a name and at least one permission.</p>}
-      <Button disabled={busy}>Create key</Button>
+      <Button type="submit" disabled={busy}>
+        Create key
+      </Button>
     </form>
   );
 }

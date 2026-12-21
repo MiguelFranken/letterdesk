@@ -3,6 +3,12 @@ import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+const permissions: Record<string, string> = {
+  "threads:read": "Read conversation subjects and status",
+  "messages:read": "Read email content and addresses",
+  "drafts:write": "Create unsent drafts for your team",
+  offline_access: "Keep access when you are away",
+};
 export function Approval({
   login,
   workspace,
@@ -51,7 +57,9 @@ export function Approval({
             placeholder="Password"
             type="password"
           />
-          <Button disabled={busy}>Sign in</Button>
+          <Button type="submit" disabled={busy}>
+            Sign in
+          </Button>
         </>
       ) : (
         <>
@@ -66,7 +74,7 @@ export function Approval({
               .get("scope")
               ?.split(" ")
               .map((s) => (
-                <li key={s}>{s}</li>
+                <li key={s}>{permissions[s] ?? s}</li>
               ))}
           </ul>
           <p>
@@ -74,10 +82,16 @@ export function Approval({
             information.
           </p>
           <div className="flex gap-2">
-            <Button disabled={busy || !workspace} name="decision" value="allow">
+            <Button
+              type="submit"
+              disabled={busy || !workspace}
+              name="decision"
+              value="allow"
+            >
               Allow
             </Button>
             <Button
+              type="submit"
               disabled={busy}
               variant="outline"
               name="decision"

@@ -40,7 +40,9 @@ export async function Developer() {
           <p>
             {app.name} · {app.scopes.join(", ")}
           </p>
-          <Button variant="outline">Disconnect</Button>
+          <Button type="submit" variant="outline">
+            Disconnect
+          </Button>
         </form>
       ))}
       {who.owner && (
@@ -66,7 +68,9 @@ export async function Developer() {
                 Expires {k.expires.toISOString().slice(0, 10)} · Last used{" "}
                 {k.lastUsed?.toISOString() ?? "never"}
               </p>
-              <Button variant="outline">Revoke</Button>
+              <Button type="submit" variant="outline">
+                Revoke
+              </Button>
             </form>
           ))}
           <KeyForm />
