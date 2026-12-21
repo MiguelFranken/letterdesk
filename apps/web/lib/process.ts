@@ -1,3 +1,4 @@
+import { executeRun } from "./automation-runner";
 import { renderReply } from "./system-mail";
 import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
@@ -9,7 +10,16 @@ import { address, parentId, replyHeaders } from "./mail";
 
 export async function receive(tenant: string, version: string, id: string) {
   "use workflow";
-  await importEmail(tenant, version, id);
+  const jobs = await importEmail(tenant, version, id);
+  await Promise.all((jobs ?? []).map((job) => runStep(tenant, job.id)));
+}
+export async function runAutomation(tenant: string, id: string) {
+  "use workflow";
+  await runStep(tenant, id);
+}
+async function runStep(tenant: string, id: string) {
+  "use step";
+  await executeRun(tenant, id);
 }
 
 async function importEmail(tenant: string, version: string, id: string) {
@@ -46,7 +56,7 @@ async function importEmail(tenant: string, version: string, id: string) {
       .replace(/\s+/g, " ")
       .trim() ||
     "(No text content)";
-  await saveIncoming(
+  return saveIncoming(
     tenant,
     inbound.parse({
       id,

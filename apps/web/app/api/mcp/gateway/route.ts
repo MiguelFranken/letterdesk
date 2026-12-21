@@ -45,7 +45,13 @@ export async function POST(req: Request) {
             approved: req.headers.get("x-letterdesk-approved") === "yes",
           }
         : undefined;
-    const result = await invoke(who, server, version, call);
+    const result = await invoke(
+      who,
+      server,
+      version,
+      call,
+      who.run ? { ...who, run: who.run } : undefined,
+    );
     if (!result) throw Error();
     return reply(
       call

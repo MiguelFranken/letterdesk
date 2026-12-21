@@ -1,3 +1,4 @@
+import { checkedRule } from "@/lib/automation-scope";
 import { z } from "zod";
 import { snapshot } from "@/lib/thread-context";
 import { internal, scopeSchema } from "@/lib/mcp/internal";
@@ -21,23 +22,28 @@ export async function POST(req: Request) {
   }
   try {
     const who = scopeSchema.parse(raw);
-    const m = await scoped(who.tenant, (tx) => member(tx, who));
-    if (m.teamId !== who.team) throw Error();
+    const rule = await scoped(who.tenant, async (tx) => {
+      if (who.run) return checkedRule(tx, { ...who, run: who.run });
+      if ((await member(tx, who)).teamId !== who.team) throw Error();
+    });
     if (body.operation?.catalog) {
       const rows = await list(who);
       return Response.json(
         rows
+          .filter((s) => !rule || rule.servers.includes(s.id))
           .filter((s) => who.server === "all" || s.id === who.server)
           .map(({ id, version, name, tools }) => ({
             id,
             version,
             name,
-            tools,
+            tools: rule
+              ? tools.filter((t) => t.mode === "allow" && t.readOnly)
+              : tools,
           })),
         { headers },
       );
     }
-    const data = await snapshot(who.tenant, who.team, who.thread);
+    const data = await snapshot(who.tenant, who.team, who.thread, !!rule);
     return Response.json(data, { headers, status: data ? 200 : 404 });
   } catch {
     return new Response(null, { status: 403 });

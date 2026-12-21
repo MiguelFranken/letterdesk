@@ -3,6 +3,7 @@ import { z } from "zod";
 export const scopeSchema = z.object({
   tenant: z.uuid(),
   team: z.uuid(),
+  run: z.uuid().optional(),
   thread: z.uuid(),
   userId: z.string().min(1),
   server: z.union([z.uuid(), z.literal("all")]).optional(),

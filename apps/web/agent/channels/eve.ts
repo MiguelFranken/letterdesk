@@ -20,7 +20,10 @@ const internal: AuthFn<Request> = async (request) => {
       zone: request.headers.get("x-letterdesk-zone") ?? "UTC",
     },
     authenticator: "letterdesk",
-    principalId: scope.tenant + "." + scope.userId,
+    principalId:
+      scope.tenant +
+      "." +
+      (scope.run ? "automation." + scope.run : scope.userId),
     principalType: "user",
   };
 };
