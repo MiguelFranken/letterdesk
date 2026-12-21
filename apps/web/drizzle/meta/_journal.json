@@ -57,6 +57,13 @@
       "when": 1797846243066,
       "tag": "0007_overjoyed_siren",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797849414267,
+      "tag": "0008_tenant_integrations",
+      "breakpoints": true
     }
   ]
 }

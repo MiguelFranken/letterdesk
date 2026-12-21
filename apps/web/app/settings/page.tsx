@@ -1,5 +1,7 @@
+import { Integrations } from "./integrations";
+import { list } from "@/lib/mcp/store";
 import { AgentSettings } from "./agent";
-import { agentServers, agentProfiles } from "@/db/schema";
+import { agentProfiles } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import Link from "next/link";
 import { TeamSettings } from "./team";
@@ -24,15 +26,6 @@ export default async function Settings({
   const agent = who.owner
     ? await scoped(who.tenant, async (tx) => ({
         profiles: await tx.select().from(agentProfiles),
-        servers: await tx
-          .select({
-            id: agentServers.id,
-            name: agentServers.name,
-            url: agentServers.url,
-            teamId: agentServers.teamId,
-            connected: agentServers.connected,
-          })
-          .from(agentServers),
       }))
     : null;
   return (
@@ -54,10 +47,11 @@ export default async function Settings({
       </p>
       <TeamSettings {...people} />
       {agent && (
-        <AgentSettings
-          {...agent}
-          groups={people.groups}
-          initial={who.team}
+        <AgentSettings {...agent} groups={people.groups} initial={who.team} />
+      )}
+      {who.owner && (
+        <Integrations
+          servers={await list(who, true)}
           callback={process.env.BETTER_AUTH_URL + "/api/mcp/callback"}
           status={(await searchParams).mcp}
         />

@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { seal, unseal } from "@/lib/connectors/vault";
+import { list } from "@/lib/mcp/store";
 import { Client } from "eve/client";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -11,7 +14,10 @@ export const maxDuration = 90;
 const input = z.strictObject({
   thread: z.string().max(64),
   demo: z.boolean(),
-  server: z.uuid().optional(),
+  server: z.union([z.uuid(), z.literal("all")]).optional(),
+  decision: z
+    .object({ ticket: z.string().max(12000), allow: z.boolean() })
+    .optional(),
   zone: z
     .string()
     .max(80)
@@ -88,6 +94,25 @@ export async function POST(req: Request) {
     : samples.filter((m) => m.thread === thread);
   if (!rows.some((m) => m.status === "received")) return fail(404);
   if (!(await allowed(who?.tenant ?? "local-demo"))) return fail(429);
+  const selected = parsed.data.server;
+  const versions =
+    who && selected
+      ? (await list(who))
+          .filter((s) => selected === "all" || s.id === selected)
+          .map((s) => s.id + ":" + s.version)
+          .sort()
+      : [];
+  if (selected && selected !== "all" && !versions.length) return fail(409);
+  const catalogKey = createHash("sha256")
+    .update(versions.join(","))
+    .digest("hex");
+  const scope = {
+    tenant: who?.tenant ?? "demo",
+    team: who?.team ?? "demo",
+    thread,
+    userId: who?.userId ?? "demo",
+    server: parsed.data.server,
+  };
   const message = JSON.stringify({
     history,
     request,
@@ -99,17 +124,69 @@ export async function POST(req: Request) {
       headers: {
         "x-letterdesk-zone": parsed.data.zone,
         "x-letterdesk-scope": JSON.stringify({
-          tenant: who?.tenant ?? "demo",
-          team: who?.team ?? "demo",
-          server: who ? parsed.data.server : undefined,
-          thread,
+          ...scope,
+          expires: Date.now() + 360000,
         }),
       },
       redirect: "manual",
     });
-    const { session, delivery } = await client.sessions.create({ message });
+    const decision = parsed.data.decision;
+    const key = "approval:" + JSON.stringify(scope) + ":" + catalogKey;
+    const resume =
+      decision && who
+        ? z
+            .object({
+              sessionId: z.string(),
+              ids: z.array(z.string()),
+              expires: z.number().min(Date.now()),
+            })
+            .parse(unseal(who.tenant, key, decision.ticket))
+        : null;
+    if (decision && !resume) return fail(403);
+    const { session, delivery } = resume
+      ? await (async () => {
+          const session = client.sessions.attach(resume.sessionId);
+          if (!decision?.allow) {
+            await session.end();
+            return { session, delivery: null };
+          }
+          return {
+            session,
+            delivery: await session.respond(
+              resume.ids.map((interactionId) => ({
+                interactionId,
+                optionId: "approve",
+              })),
+            ),
+          };
+        })()
+      : await client.sessions.create({ message });
+    if (!delivery) return Response.json({ reply: "Tool request cancelled." });
+    let waiting = false;
     try {
       const result = await delivery.result();
+      if (
+        who &&
+        result.status === "awaiting-input" &&
+        result.interactions.length &&
+        result.interactions.every((i) => i.request.kind === "approval")
+      ) {
+        const ticket = seal(who.tenant, key, {
+          sessionId: result.sessionId,
+          ids: result.interactions.map((i) => i.interactionId),
+          expires: Date.now() + 300000,
+        });
+        waiting = true;
+        return Response.json(
+          {
+            approval: {
+              ticket,
+              prompts: result.interactions.map((i) => i.request.prompt),
+            },
+          },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
       if (result.status !== "completed" || !result.reply?.trim())
         return fail(502);
       return Response.json(
@@ -117,7 +194,7 @@ export async function POST(req: Request) {
         { headers: { "Cache-Control": "no-store" } },
       );
     } finally {
-      await session.end().catch(() => undefined);
+      if (!waiting) await session.end().catch(() => undefined);
     }
   } catch {
     return fail(502);

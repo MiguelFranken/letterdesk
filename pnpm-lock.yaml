@@ -41,15 +41,18 @@ importers:
       '@neondatabase/serverless':
         specifier: ^1.2.2
         version: 1.2.2
+      '@vercel/connect':
+        specifier: ^3.0.6
+        version: 3.0.6(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(better-auth@1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(eve@1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))
       better-auth:
         specifier: ^1.7.31
-        version: 1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
+        version: 1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
       eve:
         specifier: ^1.21.0
-        version: 1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+        version: 1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       ipaddr.js:
         specifier: ^2.5.0
         version: 2.5.0
@@ -58,7 +61,7 @@ importers:
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
       next:
         specifier: ^16.5.3
-        version: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -82,7 +85,7 @@ importers:
         version: 8.14.1
       workflow:
         specifier: ^5.13.0
-        version: 5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3)
+        version: 5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -126,6 +129,24 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@lexical/list':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@7.1.2)
+      '@lexical/markdown':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@7.1.2)
+      '@lexical/react':
+        specifier: ^0.54.0
+        version: 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
+      '@lexical/rich-text':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@7.1.2)
+      '@lexical/selection':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@7.1.2)
+      '@lexical/utils':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@7.1.2)
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.4)(react@19.3.1)
@@ -135,6 +156,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      lexical:
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@7.1.2)
       lucide-react:
         specifier: ^1.94.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -151,9 +175,15 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(vitest@5.1.2)
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
 packages:
 
@@ -932,6 +962,12 @@ packages:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
 
+  '@floating-ui/react@0.27.20':
+    resolution: {integrity: sha512-CMqMy7OaXl9W0eq1Uy7L7i2Y/anPvHmFmESd2CEw0t5YvZhcVCeo4MBevAmswRllX7Y2dEidA4ozGPunLSTQpw==}
+    peerDependencies:
+      react: '>=17.0.0'
+      react-dom: '>=17.0.0'
+
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
@@ -1127,6 +1163,200 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@lexical/a11y@0.54.0':
+    resolution: {integrity: sha512-8EwNRqtJH4mjO3N80d8v9Dvjq9E5k2LyGW50qRSIS8rSJ43SES3yJXU6SoQ+DttBa3oPqaNXgZioev1nhHc7fw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/clipboard@0.54.0':
+    resolution: {integrity: sha512-VupGunOxipYTzjBDS4xPveFtQn1ooOuVpDuIoP8V6S44BZ68aHZssX92PuBFwZQUR4IPsGo3Fl3k4xnfpL3Pjw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/code-core@0.54.0':
+    resolution: {integrity: sha512-qJDJ/NkNY3VaENyTSH5Q6kjSfXYpwKRFk0xYC9zwjudRU5x73hYTeN+jJR+06OdX9bD81LmkZuMIMNTTEzMpNA==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/devtools-core@0.54.0':
+    resolution: {integrity: sha512-XhUpMVTcHGEI1OXbRFlbaOq2yIUqiTWFE/K7XY+5hnHyN/cnUAkYJBMe/R4fGWtYLVv+rapZKDSXq42klIjkAQ==}
+    peerDependencies:
+      react: '>=18.x'
+      react-dom: '>=18.x'
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/dragon@0.54.0':
+    resolution: {integrity: sha512-zjmA0BnqznyGh2ZXsiF8DDoICOAbPxIMNAJybagv5lJNEC0/6AQ8raQd21ne9nR4A7yYW0WuRwpFp6evEJfJQg==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/extension@0.54.0':
+    resolution: {integrity: sha512-nlRfsVIHPPrabriuXB+mTE873UezYYc8ApPgXna4PKXh5KfB3VpAv5C/7CeCVdWGs6Cz+Xw7LaBCXeF8TLC9RA==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/hashtag@0.54.0':
+    resolution: {integrity: sha512-hylOXRxDWptmzjjchJwMvrCu0UY6pVDODJafGusZK2TtnsAjNaYt5G8OAC2PwwS+xmaAK3Zu34MObxvoDCYY5Q==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/history@0.54.0':
+    resolution: {integrity: sha512-g8s8bL/5UOP9icrfzGkHJy3Dqwg4Nr8LS2mGAog1He1rkY0XOztv9YCkigky0bEl9YJ2rHocn+JPeRBem6rtiw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/html@0.54.0':
+    resolution: {integrity: sha512-cRtVu/QIlGJBJV26UaBjSXoW5wr1W3hoBgOYlMUfHgi0cihLzcMpo2FvJ6dmtkYcW3ASrf9QzSTIIeavk0pGKw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/internal@0.54.0':
+    resolution: {integrity: sha512-Ff8khGK84sTcuFaRLB4A08sXFg26abucxHYK8ZBX4Biu3KqsqZrQ3K5LvAtRu1gTyeBTmXMcw9CwZ9bMoRRSNQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/link@0.54.0':
+    resolution: {integrity: sha512-bw+y+LGUeRcAfNj5oO6DSSucGggYJbXlLwMXMbWK67xrPWV2cypLbFH4ASw5g4VYaWa5RrakET60HyVzA4UXkQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/list@0.54.0':
+    resolution: {integrity: sha512-DFcqf0w89mqzTCbHh/i/Hy06d76GslJaV8Y2+viOQvaL/HdGIM6HYDFqGwtN1dG/jQ+LUpheNOjh7fVfAM3mMg==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/mark@0.54.0':
+    resolution: {integrity: sha512-K699fuBDbbsxB7MZakKbKhiseqplFZgXsdgsJNggjoVd4vkW1/FKch5sAHvxpSw6heTqDNEWshO6qy3AnsvJEA==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/markdown@0.54.0':
+    resolution: {integrity: sha512-gEBocPEOkTKXt2oXORhQ23N8Z0okoOnqV59fDvhX7+vavIXx/MvZZKaDjfXrbHCCljpBNbHMLaTK8UnA3Iugtw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/overflow@0.54.0':
+    resolution: {integrity: sha512-ogZjCuarl8ZHVu4HDo6rzLeHtohv5FpIt0T8jGf84qYvb6pAfkixG1NzSVKpLKyqvL6nUENS3ljge48rr6jU1Q==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/plain-text@0.54.0':
+    resolution: {integrity: sha512-GgyeIPz0+cK2ayYlLkrf6gJUipVQnUIasbskcKK9/UeaWMeTkmYYUjCxed6DefsPDAlGQr+oxnhGrj32lWMrrA==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/react@0.54.0':
+    resolution: {integrity: sha512-EyF4xQTo8ZW721t+1NXnjRAnwmfTXGPhesvJPdWhSObz5CpraWDxDWcDNgbAQHdBjo3kI/irJPMzsztVJJ69jg==}
+    peerDependencies:
+      react: '>=18.x'
+      react-dom: '>=18.x'
+      typescript: '>=5.2'
+      yjs: '>=13.5.37'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+      yjs:
+        optional: true
+
+  '@lexical/rich-text@0.54.0':
+    resolution: {integrity: sha512-A18YnTvhQ+KXsYM7O8/9bGFaqP+IOSL75PWy0+Fr81ukGaLysum7jXd17ECSxDg4SOy19v/SjFI4HvVGOtLyPg==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/selection@0.54.0':
+    resolution: {integrity: sha512-u7wWMI3qtc+mlgRItzJQ5w+wIb4782HUkq9XCLxzBj3ptIg/re6hzSAtHjAitjSV1a2g1NE8WBgQjTtk7VfpEw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/table@0.54.0':
+    resolution: {integrity: sha512-5LKpT8fXDjkVlqDVig7nHXf5TUWfof0bmB8ixFuQIjOKTCZmdFLbz4uV7/mtk6Xz3dUpCe7bXhvreIBhHPd1bA==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/text@0.54.0':
+    resolution: {integrity: sha512-pkKo3YkosEFHvD5gJVrzlU2mM34nCXyrihZlAQKfgpQ7i7ikWHpTAHmXppolRtMLwNV8a+0wrewPC8sUPmHmuQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/utils@0.54.0':
+    resolution: {integrity: sha512-VxW2iyWFaeEv2f9gRXR5QkDmvFwGhS55so06FHPHnVTaIDsN8YRkYVrTkl+HMN4jZcThXl7MPrkCbGl5xt2niA==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/yjs@0.54.0':
+    resolution: {integrity: sha512-ilzhkRJHu8FiZA0DOmxXu+W0+6/2nTHhQ1sEpTB1g5eZqLQBgByT2TexHO0o9kVpH0gTrRpV/7/e5SYlv1jDhQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+      yjs: '>=13.5.37'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+      yjs:
+        optional: true
 
   '@modelcontextprotocol/core@2.6.0':
     resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
@@ -1636,6 +1866,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@preact/signals-core@1.15.0':
+    resolution: {integrity: sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg==}
+
   '@react-email/render@2.3.2':
     resolution: {integrity: sha512-HL2/Ghh3CnCmJrwHldHAikHJpLKEKBcyaTLDxiDgGgawFuPjnvmgSZBnM0kB1BhOgSuVlTsnB5NLYoEC9jw6dA==}
     engines: {node: '>=20.19.0'}
@@ -2036,6 +2269,9 @@ packages:
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
 
+  '@types/trusted-types@2.0.7':
+    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
+
   '@types/validate-npm-package-name@4.0.2':
     resolution: {integrity: sha512-lrpDziQipxCEeK5kWxvljWYhUvOiB2A9izZd9B2AFarYAkqZshb4lPbRs7zKEic6eGtH8V/2qJW+dPp9OtF6bw==}
 
@@ -2185,6 +2421,9 @@ packages:
   '@vercel/cli-config@0.6.1':
     resolution: {integrity: sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww==}
 
+  '@vercel/cli-config@0.6.2':
+    resolution: {integrity: sha512-sP+ufZMu6n6b+ygKRqx7FVmx1LUOV6nJa/fLOwsSALLZrPOQNHMwKGcXEOQzmtQmc0YloNGKCwI2Ak8Ipl5uWA==}
+
   '@vercel/cli-exec@1.0.1':
     resolution: {integrity: sha512-g9XerViJ/paZujufXYcu5XYI2vU2rtB4sgdpjUHde5RnOkdmpu0ngH46LCFGHoPXO/C+qDPSczIHIRN+8Q2YKQ==}
     engines: {node: '>= 18'}
@@ -2197,6 +2436,37 @@ packages:
     resolution: {integrity: sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA==}
     engines: {node: '>= 22'}
 
+  '@vercel/cli-exec@2.0.3':
+    resolution: {integrity: sha512-f/+6FjpGtKIOig5KMHDFnTQvXiSbH0xoTBPURBOmfGIzCzlmvZ4TOR8XRIXqSRobEvvEkKSU4qg/lx8ILauv8g==}
+    engines: {node: '>= 22'}
+
+  '@vercel/connect@3.0.6':
+    resolution: {integrity: sha512-YbiaImv/mepAvkfwXkNy6huHz0HtxwpQPfcswp62rsRMmyPS8hBI+xe9ga5wkhGYy8mDUV9+o7N5L4Y4JyKVgQ==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      '@ai-sdk/mcp': ^1 || ^2
+      '@auth/core': '>=0.41.3'
+      '@chat-adapter/slack': ^4.0.0
+      '@modelcontextprotocol/sdk': ^1.29.0
+      ai: ^6 || ^7.0.0-beta.0
+      better-auth: '>=1.5.0'
+      eve: '>=0.39.1 || >=1.0.0-0'
+    peerDependenciesMeta:
+      '@ai-sdk/mcp':
+        optional: true
+      '@auth/core':
+        optional: true
+      '@chat-adapter/slack':
+        optional: true
+      '@modelcontextprotocol/sdk':
+        optional: true
+      ai:
+        optional: true
+      better-auth:
+        optional: true
+      eve:
+        optional: true
+
   '@vercel/functions@3.13.0':
     resolution: {integrity: sha512-Hp0vWFhFGyOPQxtbXFeFIaE1YfY3VBgUD8M5rANGlNF6+E1JuED3nzir56mSWccyTbI8xXOSkp78WTHd3Ds3gg==}
     engines: {node: '>= 20'}
@@ -2208,6 +2478,10 @@ packages:
         optional: true
       ws:
         optional: true
+
+  '@vercel/oidc-verify@1.0.2':
+    resolution: {integrity: sha512-Rwws1yZjVQvDpVJzHQPcAJdAVlhLOZIF4+nbhczKa+DXv013UD+mf8IYkKYyxaCjMgd/mhAD1w27fsyv7QwsTA==}
+    engines: {node: '>= 22'}
 
   '@vercel/oidc@3.8.10':
     resolution: {integrity: sha512-sPw1kIfQEA6/2dB+zlAJHnhhNBRJ8t/t4HfFvKO+g0EPBA7NbCKyGovuhgAV6Mnl865ka7HqCEguIy596czdAw==}
@@ -2223,6 +2497,10 @@ packages:
 
   '@vercel/oidc@6.0.4':
     resolution: {integrity: sha512-hB5/ECra9GkJ4hVlw4aAglLe5B6HTMBcRAJqGUmWD3SoEuSksrKwjajAmnWguNPxMMioMuXN2H6rFlahV4AcaQ==}
+    engines: {node: '>= 22'}
+
+  '@vercel/oidc@6.0.6':
+    resolution: {integrity: sha512-Uxn9FveR+beFGxi0jVTrmSOLlQOrIzFjMs54Wyu+2ip5W/ZDZ8z2/2kwND8qajDelonwLn6fR3NURKOocl4RvA==}
     engines: {node: '>= 22'}
 
   '@vercel/queue@0.11.1':
@@ -3516,6 +3794,14 @@ packages:
   leac@0.7.0:
     resolution: {integrity: sha512-qMrZeyEekgdRQ9o6a4NAB2EQZrv827GJdn1vnapwSJ90hWRB4TzUSunvacPkxQ2TnNqHNI1/zSt0hlo0crG8Jw==}
 
+  lexical@0.54.0:
+    resolution: {integrity: sha512-yXOpv6g/XXxM1OPZHm0mdY3HQTmbDnrCZqvpGIaoACkVTt+jOK1dCMUxIHZFnHLDX1x2oUxzOHdT/wv4mzz5LQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -4347,6 +4633,9 @@ packages:
     engines: {node: '>=10.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
+
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
@@ -5293,6 +5582,14 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
+  '@floating-ui/react@0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@floating-ui/react-dom': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/utils': 0.2.13
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      tabbable: 6.5.3
+
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/inter@5.3.2': {}
@@ -5430,6 +5727,239 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@lexical/a11y@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/clipboard@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      '@types/trusted-types': 2.0.7
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/code-core@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/devtools-core@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
+    dependencies:
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/mark': 0.54.0(typescript@7.1.2)
+      '@lexical/table': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/dragon@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/extension@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      '@preact/signals-core': 1.15.0
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/hashtag@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/history@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/html@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/internal@0.54.0(typescript@7.1.2)':
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/link@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/list@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/mark@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/markdown@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/code-core': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/overflow@0.54.0(typescript@7.1.2)':
+    dependencies:
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/plain-text@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
+    dependencies:
+      '@floating-ui/react': 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/devtools-core': 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/hashtag': 0.54.0(typescript@7.1.2)
+      '@lexical/history': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/mark': 0.54.0(typescript@7.1.2)
+      '@lexical/markdown': 0.54.0(typescript@7.1.2)
+      '@lexical/overflow': 0.54.0(typescript@7.1.2)
+      '@lexical/plain-text': 0.54.0(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/table': 0.54.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      '@lexical/yjs': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/rich-text@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/selection@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/table@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/text@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/utils@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@lexical/yjs@0.54.0(typescript@7.1.2)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
 
   '@modelcontextprotocol/core@2.6.0':
     dependencies:
@@ -5751,6 +6281,8 @@ snapshots:
   '@oxlint/binding-win32-x64-msvc@1.98.0':
     optional: true
 
+  '@preact/signals-core@1.15.0': {}
+
   '@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       entities: 4.5.0
@@ -6052,6 +6584,8 @@ snapshots:
     dependencies:
       csstype: 3.2.4
 
+  '@types/trusted-types@2.0.7': {}
+
   '@types/validate-npm-package-name@4.0.2': {}
 
   '@types/ws@8.18.2':
@@ -6144,6 +6678,11 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
+  '@vercel/cli-config@0.6.2':
+    dependencies:
+      xdg-app-paths: 5.1.0
+      zod: 4.6.7
+
   '@vercel/cli-exec@1.0.1':
     dependencies:
       execa: 5.1.1
@@ -6156,11 +6695,29 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
+  '@vercel/cli-exec@2.0.3':
+    dependencies:
+      execa: 5.1.1
+
+  '@vercel/connect@3.0.6(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(better-auth@1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(eve@1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))':
+    dependencies:
+      '@vercel/oidc': 6.0.6
+      '@vercel/oidc-verify': 1.0.2
+    optionalDependencies:
+      '@modelcontextprotocol/sdk': 1.32.3(zod@4.6.7)
+      ai: 7.1.16(zod@4.6.7)
+      better-auth: 1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
+      eve: 1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
   '@vercel/functions@3.13.0(ws@8.23.3)':
     dependencies:
       '@vercel/oidc': 5.1.0
     optionalDependencies:
       ws: 8.23.3
+
+  '@vercel/oidc-verify@1.0.2':
+    dependencies:
+      jose: 5.10.0
 
   '@vercel/oidc@3.8.10':
     dependencies:
@@ -6182,6 +6739,11 @@ snapshots:
     dependencies:
       '@vercel/cli-config': 0.6.1
       '@vercel/cli-exec': 2.0.2
+
+  '@vercel/oidc@6.0.6':
+    dependencies:
+      '@vercel/cli-config': 0.6.2
+      '@vercel/cli-exec': 2.0.3
 
   '@vercel/queue@0.11.1(@opentelemetry/api@1.10.0)':
     dependencies:
@@ -6221,11 +6783,11 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@workflow/astro@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/astro@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/vite': 5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/vite': 5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -6235,7 +6797,7 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/builders@5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/builders@5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.24)
       '@workflow/core': 5.13.0(@opentelemetry/api@1.10.0)(ws@8.23.3)
@@ -6250,7 +6812,7 @@ snapshots:
       find-up: 7.0.0
       json5: 2.2.3
       tinyglobby: 0.2.17
-      workflow: 5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3)
+      workflow: 5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -6259,13 +6821,13 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/cli@5.4.7(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(typescript@7.1.2)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/cli@5.4.7(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(typescript@7.1.2)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
       '@oclif/core': 4.11.4
       '@oclif/plugin-help': 6.2.37
       '@vercel/cli-auth': 0.4.4
       '@vercel/cli-config': 0.5.0
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/core': 5.13.0(@opentelemetry/api@1.10.0)(ws@8.23.3)
       '@workflow/errors': 5.3.1
       '@workflow/utils': 5.2.1
@@ -6328,9 +6890,9 @@ snapshots:
       '@workflow/world': 5.5.1
       ms: 2.1.3
 
-  '@workflow/nest@5.2.8(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/nest@5.2.8(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/swc-plugin': 5.1.2(@swc/core@1.16.30(@swc/helpers@0.5.24))
       '@workflow/utils': 5.2.1
       esbuild: 0.28.2
@@ -6346,18 +6908,18 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/next@5.1.17(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/next@5.1.17(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.24)
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/core': 5.13.0(@opentelemetry/api@1.10.0)(ws@8.23.3)
       '@workflow/swc-plugin': 5.1.2(@swc/core@1.16.30(@swc/helpers@0.5.24))
       ignore: 7.0.17
       semver: 7.8.6
       watchpack: 2.6.4
-      workflow: 5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3)
+      workflow: 5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3)
     optionalDependencies:
-      next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -6366,12 +6928,12 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/nitro@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/nitro@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/core': 5.13.0(@opentelemetry/api@1.10.0)(ws@8.23.3)
-      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/vite': 5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/vite': 5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/web': 5.6.8(@opentelemetry/api@1.10.0)
       pathe: 2.0.3
     transitivePeerDependencies:
@@ -6383,9 +6945,9 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/nuxt@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/nuxt@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
-      '@workflow/nitro': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/nitro': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -6395,10 +6957,10 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/rollup@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/rollup@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.24)
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/swc-plugin': 5.1.2(@swc/core@1.16.30(@swc/helpers@0.5.24))
       exsolve: 1.2.0
     transitivePeerDependencies:
@@ -6414,12 +6976,12 @@ snapshots:
 
   '@workflow/serde@5.0.1': {}
 
-  '@workflow/sveltekit@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/sveltekit@5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
       '@sveltejs/load-config': 0.2.4
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/vite': 5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/vite': 5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       fs-extra: 11.4.1
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
@@ -6442,9 +7004,9 @@ snapshots:
     dependencies:
       ms: 2.1.3
 
-  '@workflow/vite@5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
+  '@workflow/vite@5.1.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)':
     dependencies:
-      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/builders': 5.3.1(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -6591,7 +7153,7 @@ snapshots:
 
   baseline-browser-mapping@2.11.45: {}
 
-  better-auth@1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2):
+  better-auth@1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2):
     dependencies:
       '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))
@@ -6613,7 +7175,7 @@ snapshots:
     optionalDependencies:
       drizzle-kit: 0.31.11
       drizzle-orm: 0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
-      next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       pg: 8.23.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -7090,14 +7652,14 @@ snapshots:
 
   etag@1.8.1: {}
 
-  eve@1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)):
+  eve@1.21.0(@opentelemetry/api@1.10.0)(ai@7.1.16(zod@4.6.7))(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)):
     dependencies:
       ai: 7.1.16(zod@4.6.7)
       nitro: 3.0.261103-rc
       rolldown: 1.5.1
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
-      next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
 
@@ -7459,6 +8021,12 @@ snapshots:
 
   leac@0.7.0: {}
 
+  lexical@0.54.0(typescript@7.1.2):
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+    optionalDependencies:
+      typescript: 7.1.2
+
   lightningcss-android-arm64@1.33.0:
     optional: true
 
@@ -7623,7 +8191,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.3
       '@next/safe-image-optimization': 0.0.5
@@ -7633,7 +8201,7 @@ snapshots:
       postcss: 8.5.23
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      styled-jsx: 5.1.6(react@19.3.1)
+      styled-jsx: 5.1.6(@babel/core@7.29.20)(react@19.3.1)
     optionalDependencies:
       '@next/swc-darwin-arm64': 16.5.3
       '@next/swc-darwin-x64': 16.5.3
@@ -8316,10 +8884,12 @@ snapshots:
 
   stubborn-utils@1.0.2: {}
 
-  styled-jsx@5.1.6(react@19.3.1):
+  styled-jsx@5.1.6(@babel/core@7.29.20)(react@19.3.1):
     dependencies:
       client-only: 0.0.1
       react: 19.3.1
+    optionalDependencies:
+      '@babel/core': 7.29.20
 
   supports-color@10.2.2: {}
 
@@ -8333,6 +8903,8 @@ snapshots:
       supports-color: 10.2.2
 
   systeminformation@5.33.35: {}
+
+  tabbable@6.5.3: {}
 
   tagged-tag@1.0.0: {}
 
@@ -8535,18 +9107,18 @@ snapshots:
 
   wordwrap@1.0.0: {}
 
-  workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3):
+  workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3):
     dependencies:
-      '@workflow/astro': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/cli': 5.4.7(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(typescript@7.1.2)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/astro': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/cli': 5.4.7(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(typescript@7.1.2)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/core': 5.13.0(@opentelemetry/api@1.10.0)(ws@8.23.3)
       '@workflow/errors': 5.3.1
-      '@workflow/nest': 5.2.8(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/next': 5.1.17(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/nitro': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/nuxt': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
-      '@workflow/sveltekit': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/nest': 5.2.8(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/next': 5.1.17(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/nitro': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/nuxt': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/rollup': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
+      '@workflow/sveltekit': 5.0.26(@opentelemetry/api@1.10.0)(@swc/helpers@0.5.24)(workflow@5.13.0(@opentelemetry/api@1.10.0)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/helpers@0.5.24)(next@16.5.3(@babel/core@7.29.20)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.1.2)(ws@8.23.3))(ws@8.23.3)
       '@workflow/typescript-plugin': 5.0.1(typescript@7.1.2)
       '@workflow/utils': 5.2.1
       ms: 2.1.3

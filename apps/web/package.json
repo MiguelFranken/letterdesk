@@ -24,6 +24,7 @@
     "@letterdesk/ui": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@neondatabase/serverless": "^1.2.2",
+    "@vercel/connect": "^3.0.6",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "eve": "^1.21.0",

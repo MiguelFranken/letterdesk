@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   pgTable,
+  jsonb,
   uuid,
   text,
   timestamp,
@@ -175,24 +176,59 @@ export const agentProfiles = pgTable(
   ],
 );
 
+export type ToolPolicy = {
+  name: string;
+  readOnly: boolean;
+  mode: "off" | "ask" | "allow";
+};
 export const agentServers = pgTable(
   "agent_servers",
   {
     id: uuid().defaultRandom().primaryKey(),
     tenantId: tenantId(),
-    teamId: uuid("team_id").notNull(),
+    legacyConnected: boolean("connected").default(false).notNull(),
+    teamId: uuid("team_id"),
     name: text().notNull(),
     url: text().notNull(),
     config: text().notNull(),
-    connected: boolean().default(false).notNull(),
+    environment: text().notNull().default("legacy"),
+    provider: text({ enum: ["connect", "direct"] })
+      .notNull()
+      .default("direct"),
+    authType: text("auth_type").notNull().default("oauth2"),
+    connector: text(),
+    author: text(),
+    status: text({
+      enum: [
+        "pending",
+        "connected",
+        "disabled",
+        "failed",
+        "reauthorization-required",
+      ],
+    })
+      .notNull()
+      .default("disabled"),
+    scopes: text().array().notNull().default([]),
+    tools: jsonb().$type<ToolPolicy[]>().notNull().default([]),
     version: uuid().defaultRandom().notNull(),
+    created: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updated: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    unique().on(t.tenantId, t.teamId, t.name),
-    foreignKey({
-      columns: [t.tenantId, t.teamId],
-      foreignColumns: [teams.tenantId, teams.id],
-    }).onDelete("cascade"),
+    index("tenant_servers").on(t.tenantId, t.environment),
     tenantPolicy(),
   ],
+);
+export const integrationAudit = pgTable(
+  "integration_audit",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    tenantId: tenantId(),
+    server: uuid().notNull(),
+    actor: text().notNull(),
+    event: text().notNull(),
+    created: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  () => [tenantPolicy()],
 );

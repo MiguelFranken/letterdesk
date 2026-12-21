@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, vi, test } from "vitest";
-import { createTenant } from "./fixtures";
+import { addMember, createTenant } from "./fixtures";
 import { scoped } from "@/lib/db";
 import { POST as context } from "@/app/api/agent-context/route";
 import { messages, notes, teams, agentProfiles } from "@/db/schema";
 import { POST } from "@/app/api/draft/route";
-const { identity, create, end } = vi.hoisted(() => ({
+const { identity, create, end, attach } = vi.hoisted(() => ({
+  attach: vi.fn<(id: string) => unknown>(),
   identity: vi.fn<() => Promise<{ tenant: string; team: string } | null>>(),
   create: vi.fn<(input: { message: string }) => Promise<unknown>>(),
   end: vi.fn<() => Promise<void>>(async () => {}),
@@ -13,7 +14,7 @@ const { identity, create, end } = vi.hoisted(() => ({
 vi.mock("@/lib/session", () => ({ identity }));
 vi.mock("eve/client", () => ({
   Client: class {
-    sessions = { create };
+    sessions = { create, attach };
   },
 }));
 const origin = "https://example.org";
@@ -70,7 +71,8 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   identity.mockResolvedValue({ tenant: other, team });
   expect((await ask(thread)).status).toBe(404);
   expect(create).not.toHaveBeenCalled();
-  identity.mockResolvedValue({ tenant, team });
+  const owner = await addMember(tenant, team, randomUUID(), true);
+  identity.mockResolvedValue(owner);
   create.mockResolvedValue({
     session: { end },
     delivery: {
@@ -86,7 +88,13 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
         method: "POST",
         headers: { authorization: "Bearer " + key },
         body: JSON.stringify({
-          scope: JSON.stringify({ tenant, team, thread }),
+          scope: JSON.stringify({
+            tenant,
+            team,
+            thread,
+            userId: owner.userId,
+            expires: Date.now() + 10000,
+          }),
         }),
       }),
     );
@@ -108,4 +116,89 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   expect((await (await load()).json()).exchange.at(-1).body).toBe("Latest");
   create.mockRejectedValueOnce(Error("private failure"));
   expect((await ask(thread)).status).toBe(502);
+});
+test("approval continues only the original member's scoped session", async () => {
+  vi.stubEnv("BETTER_AUTH_URL", origin);
+  vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
+  const tenant = await createTenant(),
+    team = randomUUID(),
+    thread = randomUUID();
+  await scoped(tenant, async (tx) => {
+    await tx
+      .insert(teams)
+      .values({ tenantId: tenant, id: team, name: "Sales" });
+    await tx.insert(messages).values({
+      tenantId: tenant,
+      thread,
+      subject: "Demo",
+      body: "Hello",
+      sender: "a@example.org",
+      recipient: "b@example.org",
+      status: "received",
+    });
+  });
+  const first = await addMember(tenant, team, randomUUID()),
+    second = await addMember(tenant, team, randomUUID());
+  identity.mockResolvedValue(first);
+  expect((await ask(thread, { server: randomUUID() })).status).toBe(409);
+  const catalog = await context(
+    new Request(origin + "/api/agent-context", {
+      method: "POST",
+      headers: { authorization: "Bearer " + process.env.LETTERDESK_EVE_SECRET },
+      body: JSON.stringify({
+        scope: JSON.stringify({
+          ...first,
+          thread,
+          server: "all",
+          expires: Date.now() + 60000,
+        }),
+        operation: { catalog: true },
+      }),
+    }),
+  );
+  expect(await catalog.json()).toEqual([]);
+  create.mockResolvedValue({
+    session: { end },
+    delivery: {
+      result: async () => ({
+        status: "awaiting-input",
+        sessionId: "session",
+        interactions: [
+          {
+            interactionId: "action",
+            request: { kind: "approval", prompt: "Allow lookup?" },
+          },
+        ],
+      }),
+    },
+  });
+  const { approval } = await (await ask(thread, { server: "all" })).json();
+  expect(approval.prompts).toEqual(["Allow lookup?"]);
+  expect(end).not.toHaveBeenCalled();
+  const decision = { ticket: approval.ticket, allow: true };
+  identity.mockResolvedValue(second);
+  expect((await ask(thread, { server: "all", decision })).ok).toBe(false);
+  expect(attach).not.toHaveBeenCalled();
+  identity.mockResolvedValue(first);
+  const respond = vi.fn<() => Promise<unknown>>(async () => ({
+    result: async () => ({ status: "completed", reply: "Approved" }),
+  }));
+  attach.mockReturnValue({ respond, end });
+  expect(await (await ask(thread, { server: "all", decision })).json()).toEqual(
+    { reply: "Approved" },
+  );
+  expect(respond).toHaveBeenCalledWith([
+    { interactionId: "action", optionId: "approve" },
+  ]);
+  expect(attach).toHaveBeenCalledWith("session");
+  const next = await (await ask(thread, { server: "all" })).json();
+  expect(
+    await (
+      await ask(thread, {
+        server: "all",
+        decision: { ticket: next.approval.ticket, allow: false },
+      })
+    ).json(),
+  ).toEqual({ reply: "Tool request cancelled." });
+  expect(respond).toHaveBeenCalledOnce();
 });

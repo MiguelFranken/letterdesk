@@ -6,21 +6,26 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   let status = "failed";
   try {
-    await finish(
-      who.tenant,
-      who.userId,
-      params.get("state") ?? "",
-      params.get("code") ?? "",
-      params.get("iss"),
-    );
-    status = "connected";
+    if (
+      params.getAll("state").length === 1 &&
+      params.getAll("code").length <= 1 &&
+      params.getAll("iss").length <= 1 &&
+      (await finish(
+        who,
+        params.get("state")!,
+        params.get("code") ?? "",
+        params.get("iss"),
+        params.has("error"),
+      ))
+    )
+      status = "connected";
   } catch {
-    /* Never return OAuth payloads in errors. */
+    /* No OAuth error details in redirects. */
   }
   return new Response(null, {
     status: 303,
     headers: {
-      location: "/settings?mcp=" + status + "#agent",
+      location: "/settings?mcp=" + status + "#integrations",
       "referrer-policy": "no-referrer",
       "cache-control": "no-store",
     },

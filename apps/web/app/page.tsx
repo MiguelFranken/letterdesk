@@ -1,8 +1,9 @@
+import { environment } from "@/lib/mcp/credentials";
 import { readConnector } from "@/lib/connectors/resend";
 import { inboxRevision, settledThreads } from "@/lib/revision";
 import { identity, currentSession } from "@/lib/session";
 import { scoped } from "@/lib/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { agentServers, messages, notes, settlements } from "@/db/schema";
 import { Desk, Gate } from "./ui";
 export const dynamic = "force-dynamic";
@@ -41,12 +42,19 @@ export default async function Page() {
         privateNotes,
         await readConnector(who.tenant, database),
         await database
-          .select({ id: agentServers.id, name: agentServers.name })
+          .select({
+            id: agentServers.id,
+            name: agentServers.name,
+            status: agentServers.status,
+          })
           .from(agentServers)
           .where(
             and(
-              eq(agentServers.teamId, who.team),
-              eq(agentServers.connected, true),
+              eq(agentServers.environment, environment()),
+              inArray(agentServers.status, [
+                "connected",
+                "reauthorization-required",
+              ]),
             ),
           ),
       ] as const;

@@ -12,14 +12,16 @@ const internal: AuthFn<Request> = async (request) => {
     !timingSafeEqual(supplied, expected)
   )
     return null;
+  const scope = JSON.parse(request.headers.get("x-letterdesk-scope") ?? "null");
+  if (!scope?.userId || !scope.tenant) return null;
   return {
     attributes: {
       scope: request.headers.get("x-letterdesk-scope") ?? "",
       zone: request.headers.get("x-letterdesk-zone") ?? "UTC",
     },
     authenticator: "letterdesk",
-    principalId: "drafts",
-    principalType: "service",
+    principalId: scope.tenant + "." + scope.userId,
+    principalType: "user",
   };
 };
 export default eveChannel({ auth: internal });

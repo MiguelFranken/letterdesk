@@ -66,7 +66,7 @@ export function DraftPanel({
   demo,
   close,
 }: {
-  servers: { id: string; name: string }[];
+  servers: { id: string; name: string; status?: string }[];
   thread: string;
   subject: string;
   open: boolean;
@@ -74,7 +74,15 @@ export function DraftPanel({
   demo: boolean;
   close: () => void;
 }) {
-  const [server, setServer] = useState("");
+  const activeServers = servers.filter(
+    (s) => s.status !== "reauthorization-required",
+  );
+  const [server, setServer] = useState(activeServers.length ? "all" : "");
+  const [approval, setApproval] = useState<{
+    ticket: string;
+    prompts: string[];
+    request: string;
+  } | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState("");
@@ -88,18 +96,18 @@ export function DraftPanel({
   }, [open]);
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [open, turns, pending, error]);
+  }, [open, turns, pending, error, approval]);
   function dismiss() {
     close();
     document.getElementById("agent-trigger")?.focus();
   }
-  async function ask(value: string) {
+  async function ask(value: string, allow?: boolean) {
     const request = value.trim();
     if (!request || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setPending(request);
-    setServer("");
+    setApproval(null);
     setText("");
     setError("");
     try {
@@ -108,6 +116,7 @@ export function DraftPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           server: server || undefined,
+          decision: approval ? { ticket: approval.ticket, allow } : undefined,
           zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           demo,
           thread,
@@ -129,14 +138,21 @@ export function DraftPanel({
               ? "Sign in to use the agent outside local development."
               : response.status === 401
                 ? "Sign in again to continue."
-                : response.status === 503
-                  ? "The agent is not configured."
-                  : "Couldn’t draft a reply. Try again.",
+                : response.status === 409
+                  ? "Integration unavailable. Ask a workspace owner to reconnect it."
+                  : response.status === 503
+                    ? "The agent is not configured."
+                    : "Couldn’t draft a reply. Try again.",
         );
         setText(request);
         return;
       }
-      const { reply } = await response.json();
+      const data = await response.json();
+      if (data.approval) {
+        setApproval({ ...data.approval, request });
+        return;
+      }
+      const reply = data.reply;
       setTurns((prev) => [...prev, { request, reply }]);
     } catch {
       setError("Couldn’t reach the agent. Try again.");
@@ -180,7 +196,7 @@ export function DraftPanel({
         aria-label="Drafting conversation"
         className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 leading-6"
       >
-        {!turns.length && !pending && !error && (
+        {!approval && !turns.length && !pending && !error && (
           <div className="flex flex-col items-start gap-2">
             <p className="mb-1 text-body">
               How can I help with this conversation?
@@ -209,6 +225,26 @@ export function DraftPanel({
             <Answer reply={reply} />
           </div>
         ))}
+        {approval && (
+          <div className="space-y-3 rounded-lg border p-3">
+            <p className={bubble}>{approval.request}</p>
+            <strong>Allow these tool calls?</strong>
+            <pre className="whitespace-pre-wrap wrap-anywhere text-xs">
+              {approval.prompts.join("\n\n")}
+            </pre>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => ask(approval.request, false)}
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button onClick={() => ask(approval.request, true)}>
+                Allow once
+              </Button>
+            </div>
+          </div>
+        )}
         {pending && (
           <>
             <p className={bubble}>{pending}</p>
@@ -234,11 +270,21 @@ export function DraftPanel({
         }}
         className="m-3 mt-0 rounded-xl border border-input bg-elevated p-3 focus-within:border-ring md:mb-6"
       >
+        {servers.length > activeServers.length && (
+          <p className="mb-2 text-xs text-warning">
+            Ask a workspace owner to reconnect{" "}
+            {servers
+              .filter((s) => s.status === "reauthorization-required")
+              .map((s) => s.name)
+              .join(", ")}
+            .
+          </p>
+        )}
         <Textarea
           ref={field}
           aria-label="Ask the agent"
           maxLength={2000}
-          readOnly={!!pending}
+          readOnly={!!pending || !!approval}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -257,16 +303,17 @@ export function DraftPanel({
           className="min-h-10 max-h-32 focus-visible:outline-none"
         />
         <div className="flex items-center justify-between">
-          {servers.length ? (
+          {activeServers.length ? (
             <select
-              aria-label="MCP server for next request"
+              aria-label="MCP integration"
               className="max-w-48 truncate bg-elevated text-xs text-body"
               value={server}
-              disabled={!!pending}
+              disabled={!!pending || !!approval}
               onChange={(e) => setServer(e.target.value)}
             >
+              <option value="all">All integrations</option>
               <option value="">Thread only</option>
-              {servers.map((s) => (
+              {activeServers.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -280,7 +327,7 @@ export function DraftPanel({
             size="icon"
             className="rounded-full"
             aria-label="Send to agent"
-            disabled={!text.trim() || !!pending}
+            disabled={!text.trim() || !!pending || !!approval}
           >
             <ArrowUp />
           </Button>

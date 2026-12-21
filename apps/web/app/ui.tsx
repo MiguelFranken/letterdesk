@@ -83,7 +83,7 @@ export function Desk({
   revision?: string;
   bridge?: boolean;
   webhook: boolean;
-  servers?: { id: string; name: string }[];
+  servers?: { id: string; name: string; status?: string }[];
   demo?: boolean;
   exit?: () => void;
 }) {

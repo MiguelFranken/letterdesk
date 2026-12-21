@@ -57,3 +57,13 @@ export async function remoteFetch(input: string | URL, init?: RequestInit) {
     options as RemoteInit,
   ) as unknown as Promise<Response>;
 }
+
+// Validate externally navigated URLs too. Server requests additionally pin the socket above.
+export async function checkDestination(value: string) {
+  const url = publicUrl(value);
+  const { lookup } = await import("node:dns/promises");
+  const addresses = await lookup(url.hostname, { all: true });
+  if (!addresses.length || addresses.some((a) => !isPublic(a.address)))
+    throw Error("Non-public destination");
+  return url;
+}

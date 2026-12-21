@@ -84,46 +84,82 @@ export async function authorize(url: string, data: Credentials, code?: string) {
     throw Error("OAuth unavailable");
   return location;
 }
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+export type Call = {
+  name: string;
+  args: Record<string, unknown>;
+  approved: boolean;
+};
 export async function readServer(
   url: string,
   data: Credentials,
-  call?: { name: string; args: Record<string, unknown> },
+  bearer?: string,
+  call?: Call,
 ) {
   const client = new Client({ name: "Letterdesk", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(publicUrl(url), {
     fetch: remoteFetch,
-    authProvider: provider(data, () => {
-      throw Error("Reconnect required");
-    }),
+    ...(bearer
+      ? { requestInit: { headers: { Authorization: "Bearer " + bearer } } }
+      : {
+          authProvider: provider(data, () => {
+            throw Error("Reconnect required");
+          }),
+        }),
   });
   try {
     await client.connect(transport, { timeout: 10000 });
-    const { tools } = await client.listTools({}, { timeout: 10000 });
-    const safe = tools
-      .filter(
-        (t) =>
-          t.annotations?.readOnlyHint === true &&
-          !t.annotations.destructiveHint,
-      )
-      .slice(0, 30);
-    if (!call)
-      return safe.map((t) => ({
-        name: t.name,
-        description: t.description?.slice(0, 400),
-        inputSchema: t.inputSchema,
-      }));
-    if (!safe.some((t) => t.name === call.name))
-      throw Error("Tool unavailable");
+    const tools: Tool[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const result = await client.listTools({ cursor }, { timeout: 10000 });
+      for (const tool of result.tools) {
+        if (
+          tools.length >= 500 ||
+          !/^[a-zA-Z0-9._-]{1,128}$/.test(tool.name) ||
+          tools.some((t) => t.name === tool.name) ||
+          JSON.stringify(tool.inputSchema).length > 32000
+        )
+          continue;
+        tools.push({
+          name: tool.name,
+          description: tool.description?.slice(0, 600),
+          inputSchema: tool.inputSchema,
+          annotations: {
+            readOnlyHint:
+              tool.annotations?.readOnlyHint === true &&
+              !tool.annotations.destructiveHint,
+          },
+        });
+      }
+      cursor = result.nextCursor;
+      if (!cursor) break;
+    }
+    const secrets = [
+      bearer,
+      data.tokens?.access_token,
+      data.tokens?.refresh_token,
+      data.client?.client_secret,
+    ];
+    function check(value: unknown) {
+      const text = JSON.stringify(value);
+      if (text.length > 1000000 || secrets.some((s) => s && text.includes(s)))
+        throw Error("Unsafe response");
+    }
+    check(tools);
+    if (!call) return { tools };
+    const tool = tools.find((t) => t.name === call.name);
+    if (!tool || (!call.approved && !tool.annotations?.readOnlyHint))
+      throw Error("Approval required");
     const result = await client.callTool(
       { name: call.name, arguments: call.args },
       undefined,
-      { timeout: 10000 },
+      { timeout: 15000 },
     );
     if (result.isError) throw Error("Tool failed");
-    return JSON.stringify(result.structuredContent ?? result.content).slice(
-      0,
-      12000,
-    );
+    const output = result.structuredContent ?? result.content;
+    check(output);
+    return { tools, output: JSON.stringify(output).slice(0, 24000) };
   } finally {
     await client.close().catch(() => undefined);
   }
