@@ -24,7 +24,7 @@ export const pages = [
     id: "integrations",
     title: "Integrations",
     description:
-      "Connect shared tools and choose when the agent needs approval.",
+      "Connect shared MCP tools and choose when the agent needs approval.",
     private: true,
   },
   {

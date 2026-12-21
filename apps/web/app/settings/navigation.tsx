@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@letterdesk/ui/components/input";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -42,7 +43,7 @@ export function SettingsNav({
           aria-label="Settings page"
           value={active}
           onChange={(e) => location.assign("/settings/" + e.target.value)}
-          className="w-full rounded-lg border bg-background p-2 md:hidden"
+          className="w-full rounded-md border bg-background p-2 md:hidden"
         >
           {allowed.map((p) => (
             <option key={p.id} value={p.id}>
@@ -51,13 +52,17 @@ export function SettingsNav({
           ))}
         </select>
         <div className="hidden md:block">
-          <label className="flex items-center gap-2 rounded-full border border-input bg-elevated px-3 py-2 text-muted-foreground focus-within:border-ring">
-            <Search size={16} />
-            <input
+          <label className="relative block">
+            <Search
+              aria-hidden
+              size={16}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
               aria-label="Search settings"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="min-w-0 flex-1 text-ui text-foreground outline-none"
+              className="pl-9"
               placeholder="Search settings…"
             />
           </label>
