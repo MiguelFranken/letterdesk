@@ -118,7 +118,7 @@ export function ConnectionPicker({
             </div>
             {!demo && (
               <div className="mt-2 border-t pt-2">
-                <Link prefetch={false} href="/settings" className={item}>
+                <Link prefetch={false} href="/settings/connectors" className={item}>
                   <Settings size={16} className="text-muted-foreground" />
                   Manage connections
                 </Link>

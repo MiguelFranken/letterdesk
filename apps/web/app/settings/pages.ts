@@ -1,0 +1,42 @@
+export const pages = [
+  {
+    group: "Workspace",
+    id: "teams",
+    title: "Teams",
+    description: "Manage teams, members and invitations for your workspace.",
+  },
+  {
+    group: "Workspace",
+    id: "connectors",
+    title: "Connectors",
+    description: "Choose where you receive messages and send replies.",
+  },
+  {
+    group: "Reply agent",
+    id: "agent",
+    title: "Instructions",
+    description:
+      "Give the agent team-specific facts and examples of your writing style.",
+    private: true,
+  },
+  {
+    group: "Reply agent",
+    id: "integrations",
+    title: "Integrations",
+    description:
+      "Connect shared tools and choose when the agent needs approval.",
+    private: true,
+  },
+  {
+    group: "Personal",
+    id: "account",
+    title: "Account",
+    description: "Manage your appearance and sign-in details.",
+  },
+] as const satisfies readonly {
+  group: string;
+  id: string;
+  title: string;
+  description: string;
+  private?: boolean;
+}[];

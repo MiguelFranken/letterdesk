@@ -30,7 +30,7 @@ export async function changeTeam(data: Command) {
       throw Error("Invitation delivery failed");
     }
   }
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return Boolean(code);
 }
 

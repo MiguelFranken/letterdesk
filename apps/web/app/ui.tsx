@@ -321,7 +321,7 @@ export function Desk({
                     <Tool
                       label="Settings"
                       icon={Settings}
-                      onClick={() => window.location.assign("/settings")}
+                      onClick={() => window.location.assign("/settings/teams")}
                     />
                   )}
                   <ThemeToggle />

@@ -196,7 +196,7 @@ export function Welcome({
               <div className="grid gap-3">
                 <Button
                   size="lg"
-                  onClick={() => location.replace("/settings#connectors")}
+                  onClick={() => location.replace("/settings/connectors")}
                 >
                   <Mail />
                   Connect Resend

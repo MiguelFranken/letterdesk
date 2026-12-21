@@ -35,7 +35,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
     <section className="mt-8">
       <h2 className="flex items-center gap-2 font-heading">
         <Users size={16} />
-        Teams
+        Members
       </h2>
       <p className="mt-1 mb-3 text-ui text-muted-foreground">
         All teams in this workspace share the same inbox and private notes.

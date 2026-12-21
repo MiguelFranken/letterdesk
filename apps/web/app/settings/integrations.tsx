@@ -69,7 +69,7 @@ export function Integrations({
   return (
     <section id="integrations" className="mt-8 scroll-mt-6">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-base font-heading">Integrations</h2>
+        <h2 className="text-base font-heading">MCP servers</h2>
         <Button
           disabled={pending}
           variant="outline"

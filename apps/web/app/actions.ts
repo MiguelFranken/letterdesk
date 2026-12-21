@@ -16,7 +16,7 @@ export async function configure(form: FormData) {
   if (!who.owner) throw Error("Forbidden");
   const ok = await saveConnector(who.tenant, form);
   if (ok) {
-    revalidatePath("/settings");
+    revalidatePath("/settings", "layout");
     revalidatePath("/");
   }
   return ok;

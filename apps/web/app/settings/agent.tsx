@@ -38,7 +38,7 @@ export function AgentSettings({
   return (
     <section id="agent" className="mt-8">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-base font-heading">Reply agent</h2>
+        <h2 className="text-base font-heading">Team</h2>
         <select
           aria-label="Agent team"
           className="max-w-56 truncate rounded-md border bg-panel px-2 py-1 text-ui"

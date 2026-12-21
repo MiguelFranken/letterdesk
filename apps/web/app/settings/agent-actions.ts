@@ -26,6 +26,6 @@ export async function updateAgent(input: z.infer<typeof schema>) {
         set: { voice, facts },
       }),
   );
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return null;
 }
