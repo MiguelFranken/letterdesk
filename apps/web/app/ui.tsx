@@ -125,6 +125,7 @@ export function Desk({
     () => groupThreads(demo ? [...local, ...messages] : visibleMail),
     [demo, local, messages, visibleMail],
   );
+  const agentRef = useRef<import("@/components/reply-draft").AttachDraft>(null);
   const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
   const [channel, filter] = useState("");
@@ -159,6 +160,7 @@ export function Desk({
   const thread =
     threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
   const current = thread.find((m) => m.status === "received");
+  const suggestion = suggestions.find((d) => d.source === current?.id);
   const threadNotes = useMemo(
     () => visibleNotes.filter((n) => n.thread === current?.thread),
     [visibleNotes, current?.thread],
@@ -458,7 +460,14 @@ export function Desk({
             />
             <History
               editor={account?.name}
-              suggestion={suggestions.find((d) => d.source === current.id)}
+              suggestion={suggestion}
+              attachDraft={(draft, show) => {
+                if (show) {
+                  setAgent(true);
+                  select(current.thread);
+                }
+                agentRef.current?.(draft, show);
+              }}
               canSend={connected && current.recipient === mailbox}
               thread={thread}
               current={current}
@@ -518,7 +527,27 @@ export function Desk({
       {current && (
         <DraftPanel
           servers={servers}
-          key={current.thread}
+          ref={agentRef}
+          suggestion={suggestion}
+          recipient={current.sender}
+          enabled={demo || (connected && current.recipient === mailbox)}
+          sendReply={async (body, id) => {
+            if (demo)
+              setLocal((prev) => [
+                {
+                  ...current,
+                  id,
+                  body,
+                  sender: current.recipient,
+                  recipient: current.sender,
+                  created_at: new Date().toISOString(),
+                  status: "sent",
+                },
+                ...prev,
+              ]);
+            else await reply(current.thread, body, id, current.id);
+          }}
+          key={current.id}
           thread={current.thread}
           subject={current.subject}
           demo={demo}

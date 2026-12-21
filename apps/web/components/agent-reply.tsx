@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { Mail, LoaderCircle } from "lucide-react";
+import { Button } from "@letterdesk/ui/components/button";
+import { Textarea } from "@letterdesk/ui/components/textarea";
+
+export function AgentReply({
+  text,
+  recipient,
+  disabled,
+  locked,
+  copy,
+  edit,
+  dismiss,
+  send,
+}: {
+  text: string;
+  recipient: string;
+  disabled: boolean;
+  locked: boolean;
+  copy: React.ReactNode;
+  edit: (value: string) => void;
+  dismiss: () => void;
+  send: () => Promise<void>;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  return (
+    <section
+      aria-label="Agent reply"
+      className="overflow-hidden rounded-xl border bg-elevated"
+    >
+      <header className="flex items-center gap-2 border-b px-3 py-1 text-ui font-medium">
+        <Mail size={15} aria-hidden /> Reply
+        <span className="flex-1" />
+        {copy}
+      </header>
+      <Textarea
+        className="block min-h-24 max-h-[42dvh] px-3 py-3"
+        aria-label="Edit agent reply"
+        rows={4}
+        maxLength={30000}
+        value={text}
+        readOnly={busy || locked || confirm}
+        onChange={(e) => edit(e.target.value)}
+      />
+      {error && (
+        <p role="alert" className="px-3 pb-2 text-xs text-warning">
+          Check delivery and the latest draft before trying again.
+        </p>
+      )}
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2">
+        {confirm && (
+          <span className="mr-auto text-xs text-muted-foreground wrap-anywhere">
+            Send to {recipient}?
+          </span>
+        )}
+        <Button
+          variant="outline"
+          disabled={busy || locked}
+          onClick={() => (confirm ? setConfirm(false) : dismiss())}
+        >
+          {confirm ? "Cancel" : "Dismiss"}
+        </Button>
+        <Button
+          disabled={busy || locked || disabled || !text.trim()}
+          onClick={async () => {
+            if (!confirm) {
+              setConfirm(true);
+              return;
+            }
+            setBusy(true);
+            setError(false);
+            try {
+              await send();
+            } catch {
+              setError(true);
+              setConfirm(false);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy && <LoaderCircle className="motion-safe:animate-spin" />}
+          {confirm ? "Confirm send" : "Send"}
+        </Button>
+      </footer>
+    </section>
+  );
+}

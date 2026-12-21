@@ -77,6 +77,7 @@ export async function queueReply(
   thread: string,
   id: string,
   content: string | { team: string; version: string },
+  source?: string,
 ) {
   const { config, version } = await active(tenant);
   const inserted = await scoped(tenant, async (tx) => {
@@ -100,7 +101,7 @@ export async function queueReply(
         throw Error("Draft changed");
       text = saved.body;
     }
-    return insertReply(tx, tenant, thread, id, text, config);
+    return insertReply(tx, tenant, thread, id, text, config, source);
   });
   if (inserted.length) await dispatch(tenant, version, id);
 }

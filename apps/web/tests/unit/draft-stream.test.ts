@@ -1,5 +1,10 @@
 import { test, expect } from "vitest";
-import { draftStream, readDraft } from "@/lib/draft-stream";
+import {
+  draftPreview,
+  draftResult,
+  draftStream,
+  readDraft,
+} from "@/lib/draft-stream";
 function response(input: string) {
   return new Response(
     new ReadableStream({
@@ -26,4 +31,21 @@ test("rejects incomplete or failed drafts", async () => {
     await expect(readDraft(response(data), () => {})).rejects.toThrow(
       /Incomplete draft|Agent failed/,
     );
+});
+test("only complete customer replies become editable and sendable", () => {
+  for (const text of [
+    "Summary",
+    "Example: [[reply]]\nHi",
+    "[[reply]]",
+    "[[reply]]\n" + "x".repeat(30001),
+  ]) {
+    expect(draftResult(text)).not.toHaveProperty("ready");
+  }
+  expect(draftResult(" [[reply]]\r\nHello,\n\nSee you soon! ")).toEqual({
+    ready: true,
+    reply: "Hello,\n\nSee you soon!",
+  });
+  expect(draftPreview("[[rep")).toBe("");
+  expect(draftPreview("[[reply]]\nHello")).toBe("Hello");
+  expect(draftPreview("Summary")).toBe("Summary");
 });

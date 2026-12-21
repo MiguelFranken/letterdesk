@@ -130,9 +130,14 @@ export async function confirmDraft(ticket: string) {
   });
   revalidatePath("/");
 }
-export async function reply(thread: string, text: string, id: string) {
+export async function reply(
+  thread: string,
+  text: string,
+  id: string,
+  source?: string,
+) {
   const { tenant } = await requireIdentity();
-  await queueReply(tenant, thread, id, text);
+  await queueReply(tenant, thread, id, text, z.uuid().optional().parse(source));
   revalidatePath("/");
 }
 export async function setSettled(input: unknown) {
