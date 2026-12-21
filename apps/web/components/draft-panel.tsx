@@ -1,7 +1,11 @@
 "use client";
-import { draftStream, readDraft } from "@/lib/draft-stream";
+import { AgentReply } from "./agent-reply";
+import type { AttachDraft } from "./reply-draft";
+import type { ReplyDraft } from "@/lib/reply-drafts";
+import { reviewDraft, confirmDraft } from "@/app/actions";
+import { draftStream, readDraft, draftPreview } from "@/lib/draft-stream";
 import { ResizeHandle } from "@/components/resize-handle";
-import { useEffect, useRef, useState } from "react";
+import { useImperativeHandle, useEffect, useRef, useState } from "react";
 import {
   Terminal,
   ArrowUp,
@@ -24,8 +28,15 @@ import { Textarea } from "@letterdesk/ui/components/textarea";
 import { cn } from "@letterdesk/ui/lib/utils";
 import { Tool } from "./workspace";
 
-type Turn = { request: string; reply: string };
-function Answer({ reply }: { reply: string }) {
+type Turn = {
+  request: string;
+  reply: string;
+  messageId?: string;
+  sent?: boolean;
+  attached?: boolean;
+};
+
+function CopyButton({ reply, always }: { reply: string; always?: boolean }) {
   const [status, setStatus] = useState("Copy");
   useEffect(() => {
     if (status === "Copy") return;
@@ -33,14 +44,17 @@ function Answer({ reply }: { reply: string }) {
     return () => clearTimeout(timer);
   }, [status]);
   return (
-    <div className="group/answer flex flex-col items-start gap-1">
-      <p className="whitespace-pre-wrap wrap-anywhere text-body">{reply}</p>
+    <>
       <Button
         variant="ghost"
         size="icon"
         aria-label="Copy response"
         title={status}
-        className="-ml-2 pointer-fine:opacity-0 pointer-fine:group-hover/answer:opacity-100 pointer-fine:focus-visible:opacity-100"
+        className={
+          always
+            ? undefined
+            : "-ml-2 pointer-fine:opacity-0 pointer-fine:group-hover/answer:opacity-100 pointer-fine:focus-visible:opacity-100"
+        }
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(reply);
@@ -62,11 +76,16 @@ function Answer({ reply }: { reply: string }) {
       >
         {status}
       </span>
-    </div>
+    </>
   );
 }
 
 export function DraftPanel({
+  ref,
+  suggestion,
+  recipient,
+  enabled,
+  sendReply,
   servers,
   thread,
   subject,
@@ -75,6 +94,11 @@ export function DraftPanel({
   demo,
   close,
 }: {
+  ref: React.Ref<AttachDraft>;
+  suggestion?: ReplyDraft;
+  recipient: string;
+  enabled: boolean;
+  sendReply: (text: string, id: string) => Promise<void>;
   servers: { id: string; name: string; status?: string }[];
   thread: string;
   subject: string;
@@ -93,6 +117,9 @@ export function DraftPanel({
     request: string;
   } | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [attached, setAttached] = useState<Parameters<AttachDraft>[0]>();
+  const [card, setCard] = useState<number>();
+  const [sending, setSending] = useState(false);
   const [text, setText] = useState("");
   const [preview, setPreview] = useState("");
   const [pending, setPending] = useState("");
@@ -100,20 +127,40 @@ export function DraftPanel({
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
+  const revision = useRef(0);
+  const locked = sending || !!pending || !!approval;
+  const stale =
+    !!attached &&
+    (attached.id !== suggestion?.id || attached.version !== suggestion.version);
+  useImperativeHandle(ref, () => (draft, show) => {
+    if (show) field.current?.focus();
+    if (sending || (!show && draft.id !== attached?.id)) return;
+    if (!show && attached?.body === draft.body) {
+      setAttached(draft);
+      return;
+    }
+    // A newer bubble edit wins even if Eve is still streaming a previous revision.
+    revision.current++;
+    setApproval(null);
+    setAttached(draft);
+    setCard(undefined);
+  });
+  const working = card === undefined ? attached?.body : turns[card].reply;
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
     if (open) field.current?.focus({ preventScroll: true });
   }, [open]);
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [open, turns, pending, preview, error, approval]);
+  }, [open, turns.length, pending, preview, error, approval]);
   function dismiss() {
     close();
     document.getElementById("agent-trigger")?.focus();
   }
   async function ask(value: string, allow?: boolean) {
     const request = value.trim();
-    if (!request || active.current) return;
+    if (!request || active.current || sending || (stale && !approval)) return;
+    const started = revision.current;
     const controller = new AbortController();
     active.current = controller;
     setPending(request);
@@ -131,9 +178,11 @@ export function DraftPanel({
           demo,
           thread,
           request,
-          history: turns
-            .slice(-4)
-            .map((t) => ({ ...t, reply: t.reply.slice(0, 6000) })),
+          currentDraft: working,
+          history: turns.slice(-4).map((t) => ({
+            request: t.request,
+            reply: t.reply.slice(0, 6000),
+          })),
         }),
         signal: AbortSignal.any([
           controller.signal,
@@ -160,12 +209,22 @@ export function DraftPanel({
       const data = await readDraft(response, (delta) =>
         setPreview((previous) => previous + delta),
       );
+      if (started !== revision.current) {
+        setError("Draft changed. Ask again using the latest text.");
+        setText(request);
+        return;
+      }
       if (data.approval) {
         setApproval({ ...data.approval, request });
         return;
       }
       const reply = data.reply;
-      setTurns((prev) => [...prev, { request, reply }]);
+      const messageId = data.ready ? crypto.randomUUID() : undefined;
+      if (messageId) setCard(turns.length);
+      setTurns((prev) => [
+        ...prev,
+        { request, reply, messageId, attached: !!attached },
+      ]);
     } catch {
       setError("Couldn’t reach the agent. Try again.");
       setText(request);
@@ -176,6 +235,7 @@ export function DraftPanel({
       field.current?.focus({ preventScroll: true });
     }
   }
+  const visiblePreview = draftPreview(preview);
   const bubble =
     "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-selected px-3.5 py-2 whitespace-pre-wrap wrap-anywhere";
   return (
@@ -218,10 +278,16 @@ export function DraftPanel({
             <Button
               variant="outline"
               className="rounded-full"
-              onClick={() => ask("Please prepare a response.")}
+              onClick={() =>
+                ask(
+                  attached
+                    ? "Please refine this draft."
+                    : "Please prepare a response.",
+                )
+              }
             >
               <PenLine />
-              Draft a reply
+              {attached ? "Refine draft" : "Draft a reply"}
             </Button>
             <Button
               variant="outline"
@@ -233,12 +299,74 @@ export function DraftPanel({
             </Button>
           </div>
         )}
-        {turns.map(({ request, reply }, i) => (
-          <div key={i} className="space-y-4">
-            <p className={bubble}>{request}</p>
-            <Answer reply={reply} />
-          </div>
-        ))}
+        {turns.map(
+          ({ request, reply, messageId, sent, attached: usedDraft }, i) => (
+            <div key={i} className="space-y-4">
+              <p className={bubble}>
+                {usedDraft && (
+                  <span className="mr-2 text-xs font-medium text-identity">
+                    @Draft
+                  </span>
+                )}
+                {request}
+              </p>
+              {i === card && messageId ? (
+                <AgentReply
+                  text={reply}
+                  recipient={recipient}
+                  disabled={!enabled || stale}
+                  locked={locked}
+                  copy={<CopyButton reply={reply} always />}
+                  edit={(value) =>
+                    setTurns((prev) =>
+                      prev.map((turn, index) =>
+                        index === i ? { ...turn, reply: value } : turn,
+                      ),
+                    )
+                  }
+                  dismiss={() => {
+                    setTurns((prev) => prev.filter((_, index) => index !== i));
+                    setCard(undefined);
+                  }}
+                  send={async () => {
+                    setSending(true);
+                    try {
+                      if (attached) {
+                        const { ticket } = await reviewDraft({
+                          id: attached.id,
+                          version: attached.version,
+                          text: reply,
+                        });
+                        await confirmDraft(ticket);
+                      } else await sendReply(reply.trim(), messageId);
+                      setTurns((prev) =>
+                        prev.map((turn, index) =>
+                          index === i ? { ...turn, sent: true } : turn,
+                        ),
+                      );
+                      setCard(undefined);
+                      setAttached(undefined);
+                    } finally {
+                      setSending(false);
+                    }
+                  }}
+                />
+              ) : (
+                <div className="group/answer flex flex-col items-start gap-1">
+                  <p className="whitespace-pre-wrap wrap-anywhere text-body">
+                    {reply}
+                  </p>
+                  {sent && (
+                    <span className="text-xs text-muted-foreground">
+                      Submitted for delivery
+                    </span>
+                  )}
+                  <CopyButton reply={reply} />
+                </div>
+              )}
+            </div>
+          ),
+        )}
         {approval && (
           <div className="space-y-4">
             <p className={bubble}>{approval.request}</p>
@@ -286,9 +414,9 @@ export function DraftPanel({
         {pending && (
           <>
             <p className={bubble}>{pending}</p>
-            {preview ? (
+            {visiblePreview ? (
               <p className="whitespace-pre-wrap wrap-anywhere text-body">
-                {preview}
+                {visiblePreview}
               </p>
             ) : (
               <p
@@ -324,11 +452,33 @@ export function DraftPanel({
             .
           </p>
         )}
+        {attached && (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-full border bg-selected px-2 py-1 text-xs font-medium hover:border-ring"
+              disabled={locked}
+              aria-label="Remove draft context"
+              onClick={() => {
+                setAttached(undefined);
+                setCard(undefined);
+                field.current?.focus();
+              }}
+            >
+              <PenLine size={12} /> Draft <X size={12} />
+            </button>
+            {stale && (
+              <span role="alert" className="text-xs text-warning">
+                Draft changed. Reattach it or remove the context.
+              </span>
+            )}
+          </div>
+        )}
         <Textarea
           ref={field}
           aria-label="Ask the agent"
           maxLength={2000}
-          readOnly={!!pending || !!approval}
+          readOnly={locked}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -342,7 +492,9 @@ export function DraftPanel({
             }
           }}
           placeholder={
-            turns.length ? "Ask for a revision…" : "Ask about this thread…"
+            attached || turns.length
+              ? "Ask for a revision…"
+              : "Ask about this thread…"
           }
           className="min-h-10 max-h-32 focus-visible:outline-none"
         />
@@ -371,7 +523,7 @@ export function DraftPanel({
             size="icon"
             className="rounded-full"
             aria-label="Send to agent"
-            disabled={!text.trim() || !!pending || !!approval}
+            disabled={!text.trim() || locked || stale}
           >
             <ArrowUp />
           </Button>

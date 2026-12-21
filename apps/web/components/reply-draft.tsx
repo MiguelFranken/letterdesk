@@ -12,12 +12,19 @@ import { reviewDraft, confirmDraft, discardDraft } from "@/app/actions";
 import { initials } from "./workspace";
 import type { ReplyDraft } from "@/lib/reply-drafts";
 
+export type AttachDraft = (
+  draft: Pick<ReplyDraft, "id" | "version" | "body">,
+  open: boolean,
+) => void;
+
 export function ReplySuggestion({
+  attachDraft,
   draft,
   editor,
   recipient,
   enabled,
 }: {
+  attachDraft: AttachDraft;
   draft: ReplyDraft;
   editor?: string;
   recipient: string;
@@ -49,6 +56,10 @@ export function ReplySuggestion({
         else {
           const result = await reviewDraft({ id: draft.id, version, text });
           setVersion(result.version);
+          attachDraft(
+            { id: draft.id, version: result.version, body: text.trim() },
+            false,
+          );
           setText(text.trim());
           setBase(text.trim());
           if (operation === "review") setTicket(result.ticket);
@@ -97,7 +108,13 @@ export function ReplySuggestion({
             maxLength={30000}
             readOnly={busy}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              attachDraft(
+                { id: draft.id, version, body: e.target.value },
+                false,
+              );
+            }}
           />
         )}
       </div>
@@ -149,6 +166,18 @@ export function ReplySuggestion({
               onClick={() => act("discard")}
             >
               <Trash2 />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Refine with agent"
+              title="Refine with agent"
+              disabled={busy || !text.trim()}
+              onClick={() =>
+                attachDraft({ id: draft.id, version, body: text }, true)
+              }
+            >
+              <MousePointer2 />
             </Button>
             {changed && (
               <Button

@@ -218,6 +218,7 @@ function ChatEntry({ message: m }: { message: Message }) {
 }
 
 export const History = memo(function History({
+  attachDraft,
   suggestion,
   editor,
   canSend,
@@ -226,6 +227,7 @@ export const History = memo(function History({
   thread,
 }: {
   editor?: string;
+  attachDraft: import("./reply-draft").AttachDraft;
   suggestion?: import("@/lib/reply-drafts").ReplyDraft;
   canSend: boolean;
   current: Message;
@@ -293,6 +295,7 @@ export const History = memo(function History({
                   messageId={suggestion.id}
                 >
                   <ReplySuggestion
+                    attachDraft={attachDraft}
                     draft={suggestion}
                     editor={editor}
                     enabled={canSend}

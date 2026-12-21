@@ -1,6 +1,6 @@
 export const draftStream = "application/x-ndjson";
 type Result =
-  | { reply: string; approval?: never }
+  | { reply: string; ready?: boolean; approval?: never }
   | { approval: { ticket: string; prompts: string[] }; reply?: never };
 export async function readDraft(
   response: Response,
@@ -29,4 +29,22 @@ export async function readDraft(
   } finally {
     await reader.cancel().catch(() => undefined);
   }
+}
+
+const marker = "[[reply]]";
+
+export function draftResult(text: string) {
+  const value = text.trim();
+  const match = /^\[\[reply\]\][ \t]*\r?\n([\s\S]+)$/.exec(value);
+  const body = match?.[1].trim();
+  if (body && body.length <= 30000) return { reply: body, ready: true };
+  return { reply: body || value };
+}
+
+export function draftPreview(text: string) {
+  const value = text.trimStart();
+  if (marker.startsWith(value)) return "";
+  return value.startsWith(marker)
+    ? value.slice(marker.length).trimStart()
+    : text;
 }
