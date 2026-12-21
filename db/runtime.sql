@@ -7,3 +7,8 @@ GRANT UPDATE(password,updated_at) ON auth_account TO letterdesk_runtime;
 GRANT SELECT,INSERT ON workspace_notes TO letterdesk_runtime;
 GRANT SELECT,INSERT,UPDATE ON workspace_messages,connectors TO letterdesk_runtime;
 GRANT SELECT,INSERT,UPDATE,DELETE ON workspace_settlements TO letterdesk_runtime;
+GRANT INSERT ON auth_user,auth_account,tenants TO letterdesk_runtime;
+GRANT INSERT,DELETE,UPDATE(team_id) ON membership TO letterdesk_runtime;
+GRANT SELECT,INSERT,DELETE,UPDATE(name) ON teams TO letterdesk_runtime;
+GRANT SELECT,INSERT,DELETE ON team_invites TO letterdesk_runtime;
+GRANT UPDATE(email_verified,updated_at) ON auth_user TO letterdesk_runtime;

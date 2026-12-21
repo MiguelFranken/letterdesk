@@ -9,6 +9,7 @@ import {
   boolean,
   unique,
   primaryKey,
+  foreignKey,
   pgPolicy,
 } from "drizzle-orm/pg-core";
 
@@ -17,15 +18,6 @@ export * from "./auth";
 export const tenants = pgTable("tenants", {
   id: uuid().defaultRandom().primaryKey(),
   name: text().notNull(),
-});
-export const membership = pgTable("membership", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id),
-  tenantId: uuid("tenant_id")
-    .notNull()
-    .references(() => tenants.id),
-  owner: boolean().notNull().default(false),
 });
 const tenantId = () =>
   uuid("tenant_id")
@@ -36,6 +28,61 @@ const tenantPolicy = () =>
     using: sql`tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid`,
     withCheck: sql`tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid`,
   });
+export const teams = pgTable(
+  "teams",
+  {
+    tenantId: tenantId(),
+    id: uuid().defaultRandom().notNull(),
+    name: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.id] }),
+    unique().on(t.tenantId, t.name),
+    tenantPolicy(),
+  ],
+);
+export const invitations = pgTable(
+  "team_invites",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    tenantId: tenantId(),
+    teamId: uuid("team_id").notNull(),
+    digest: text().unique().notNull(),
+    email: text().notNull(),
+    expires: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }).onDelete("cascade"),
+    tenantPolicy(),
+  ],
+);
+export const membership = pgTable(
+  "membership",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
+    teamId: uuid("team_id").notNull(),
+    owner: boolean().notNull().default(false),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }),
+    tenantPolicy(),
+    pgPolicy("personal_membership", {
+      for: "select",
+      using: sql`user_id=current_setting('app.user_id',true)`,
+    }),
+  ],
+);
 export const connectors = pgTable(
   "connectors",
   {

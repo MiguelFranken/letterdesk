@@ -21,20 +21,18 @@ test(
       version = randomUUID();
     const apiKey = "re_" + randomUUID();
     await scoped(tenant, async (tx) => {
-      await tx
-        .insert(connectors)
-        .values({
-          tenantId: tenant,
-          kind: "resend",
-          version,
-          enabled: true,
-          config: seal(tenant, "resend", {
-            mode: "bridge",
-            address: sender,
-            apiKey,
-            secret: randomUUID(),
-          }),
-        });
+      await tx.insert(connectors).values({
+        tenantId: tenant,
+        kind: "resend",
+        version,
+        enabled: true,
+        config: seal(tenant, "resend", {
+          mode: "bridge",
+          address: sender,
+          apiKey,
+          secret: randomUUID(),
+        }),
+      });
       const base = {
         tenantId: tenant,
         thread,
@@ -65,6 +63,7 @@ test(
       assert.equal(body.from, sender);
       assert.equal([body.to].flat()[0], recipient);
       assert.equal(body.text, "Reply text");
+      assert.match(body.html, /Reply text/);
       assert.equal(body.headers["In-Reply-To"], "<parent@example.org>");
       calls++;
       return Response.json({ id: randomUUID() });

@@ -1,3 +1,4 @@
+import { renderReply } from "./system-mail";
 import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
 import { inbound } from "./validation";
@@ -138,6 +139,7 @@ async function sendReply(tenant: string, version: string, id: string) {
       from: m.sender,
       to: m.recipient,
       text: m.body,
+      html: await renderReply(m.body),
       subject: m.subject,
       headers: replyHeaders(parent.internetId),
     },

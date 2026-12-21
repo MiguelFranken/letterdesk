@@ -21,10 +21,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  ArrowRight,
   LogOut,
   RefreshCw,
-  LockKeyhole,
 } from "lucide-react";
 import { Brand, ThemeToggle, Tool } from "@/components/workspace";
 import { MailList } from "@/components/mail-list";
@@ -35,9 +33,8 @@ import {
   EmptyConversation,
 } from "@/components/conversation";
 import { cn } from "@/lib/utils";
-import { Field } from "@base-ui/react/field";
+import { Welcome } from "./welcome";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 import { Badge } from "@/components/ui/badge";
 import type { InternalNote } from "@/db/schema";
@@ -71,10 +68,8 @@ const samples: Message[] = [
   created_at: "2026-04-0" + (9 - i) + "T10:00:00Z",
 }));
 
-export function Gate() {
-  const [error, setError] = useState(false),
-    [demo, setDemo] = useState(false);
-  const [busy, run] = useTransition();
+export function Gate({ person }: { person?: { name: string; email: string } }) {
+  const [demo, setDemo] = useState(false);
   if (demo)
     return (
       <Desk
@@ -85,85 +80,7 @@ export function Gate() {
         exit={() => setDemo(false)}
       />
     );
-  return (
-    <main className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between p-4 sm:px-6">
-        <Brand />
-        <ThemeToggle />
-      </header>
-      <section className="m-auto flex w-full max-w-sm flex-col gap-6 px-6 pt-6 pb-20">
-        <div>
-          <div className="mb-5 grid size-10 place-items-center rounded-xl border border-input bg-elevated text-body">
-            <LockKeyhole size={19} aria-hidden />
-          </div>
-          <h1 className="text-2xl font-heading tracking-tight">
-            Open your inbox
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Sign in to your workspace.
-          </p>
-        </div>
-        <form
-          method="post"
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = new FormData(e.currentTarget);
-            run(async () => {
-              const response = await fetch("/api/auth/sign-in/email", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  email: form.get("email"),
-                  password: form.get("password"),
-                }),
-              }).catch(() => null);
-              if (response?.ok) window.location.replace("/");
-              else setError(true);
-            });
-          }}
-        >
-          <Field.Root className="flex flex-col gap-2">
-            <Field.Label className="text-ui font-medium text-body">
-              Email
-            </Field.Label>
-            <Input name="email" type="email" autoComplete="username" required />
-          </Field.Root>
-          <Field.Root invalid={error} className="flex flex-col gap-2">
-            <Field.Label className="text-ui font-medium text-body">
-              Password
-            </Field.Label>
-            <Input
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              aria-invalid={error}
-              aria-describedby={error ? "login-error" : undefined}
-            />
-            {error && (
-              <p
-                id="login-error"
-                role="alert"
-                className="text-ui text-destructive"
-              >
-                Check your email and password or try again later.
-              </p>
-            )}
-          </Field.Root>
-          <Button type="submit" size="lg" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
-            <ArrowRight />
-          </Button>
-        </form>
-        <div className="grid border-t pt-5">
-          <Button variant="outline" size="lg" onClick={() => setDemo(true)}>
-            Explore a sample inbox
-          </Button>
-        </div>
-      </section>
-    </main>
-  );
+  return <Welcome person={person} demo={() => setDemo(true)} />;
 }
 const emptyNotes: InternalNote[] = [];
 const emptyIds: string[] = [];

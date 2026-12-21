@@ -15,8 +15,18 @@ Use Node.js 24+, pnpm 10 and a disposable Postgres database. Install with `pnpm 
 1. Export a direct administrator `DATABASE_URL`. Run `pnpm db:migrate` to apply the checked-in Drizzle migrations. For Neon use a direct endpoint and verify-full TLS.
 2. Set `LETTERDESK_DATABASE_URL` to the same database using login `letterdesk_runtime` and a new 64-character hexadecimal password from `openssl rand -hex 32`. The app supports a pooled endpoint. Run `node db/setup-runtime.mjs` as administrator to create the role and grant limited access. Keep the role separate from the table owner.
 3. Generate independent `BETTER_AUTH_SECRET` and `CONNECTOR_KEY` values using the same random command once per secret. Back up the connector key securely. Changing it without re-encrypting existing settings makes them unreadable.
-4. Set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD` (12–128 characters) and `WORKSPACE_NAME` in the operator shell. Run `pnpm exec tsx db/provision.ts` to create a workspace and its first owner. Repeat with a different email for another workspace. Public sign-up is disabled.
-5. Put only the four runtime variables from .env.example in .env.local or Vercel. Set `BETTER_AUTH_URL` to the exact origin without a trailing slash. Start with `pnpm dev`. Keep production secrets out of previews. Set a new password under Settings → Account.
+4. Register in the app, confirm your email and create a team. For optional operator provisioning, set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD` (12–128 characters) and `WORKSPACE_NAME` in the operator shell. Run `pnpm exec tsx db/provision.ts` to create a workspace and its first owner. Repeat with a different email for another workspace.
+5. Put only the runtime variables from .env.example in .env.local or Vercel. Set `BETTER_AUTH_URL` to the exact origin without a trailing slash. Start with `pnpm dev`. Keep production secrets out of previews. Set a new password under Settings → Account.
+
+## Teams and email
+
+Set the app-level `RESEND_API_KEY` and `LETTERDESK_FROM` to a sending key and verified sender address. Invitations and confirmations use these settings. Customer replies keep using the encrypted workspace connector. React Email renders the HTML and Resend receives a plain-text alternative.
+
+For upgrades, coordinate the app release with `pnpm db:migrate` and `node db/setup-runtime.mjs`. The new membership policies require the updated session lookup. Existing members start in a team named after the workspace. Previously unverified accounts receive a verification link on their next sign-in. Confirm within one hour and sign in again.
+
+Each account belongs to one workspace and one team at a time. Teams are organizational groups sharing all conversations and notes in that workspace. Use separate workspaces for private inboxes. Owners invite from Settings → Teams, revoke pending invitations, rename teams, move a member into a new or existing team, or remove access. Removing the last member of a group removes that group and its pending invitations. The owner cannot be removed.
+
+Invites expire after 24 hours and require the invited address. Register or sign in from the invitation link, then choose Join team. If you confirm in another tab, reopen the invitation there or paste the included code. Each workspace allows ten pending invitations and up to twenty invitations per hour.
 
 ## Upgrade the original inbox
 

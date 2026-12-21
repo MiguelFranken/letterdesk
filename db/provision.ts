@@ -71,7 +71,11 @@ async function provision() {
       [randomUUID(), user, password],
     );
     await client.query(
-      "insert into membership(user_id,tenant_id,owner) values($1,$2,true)",
+      "insert into teams(tenant_id,id,name) values($1,$1,$2)",
+      [tenant, workspace],
+    );
+    await client.query(
+      "insert into membership(user_id,tenant_id,team_id,owner) values($1,$2,$2,true)",
       [user, tenant],
     );
     await client.query("commit");

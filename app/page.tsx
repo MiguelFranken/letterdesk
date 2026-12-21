@@ -1,6 +1,6 @@
 import { readConnector } from "@/lib/connectors/resend";
 import { inboxRevision, settledThreads } from "@/lib/revision";
-import { identity } from "@/lib/session";
+import { identity, currentSession } from "@/lib/session";
 import { scoped } from "@/lib/db";
 import { desc, eq } from "drizzle-orm";
 import { messages, notes, settlements } from "@/db/schema";
@@ -8,7 +8,14 @@ import { Desk, Gate } from "./ui";
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const who = await identity();
-  if (!who) return <Gate />;
+  if (!who) {
+    const user = (await currentSession())?.user;
+    return (
+      <Gate
+        person={user ? { name: user.name, email: user.email } : undefined}
+      />
+    );
+  }
 
   const [rows, privateNotes, connector] = await scoped(
     who.tenant,

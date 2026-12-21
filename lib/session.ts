@@ -1,8 +1,9 @@
+import { sendMail } from "./system-mail";
 import { cache } from "react";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { headers } from "next/headers";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import * as schema from "@/db/auth";
 import { membership, tenants } from "@/db/schema";
@@ -13,9 +14,18 @@ function createAuth() {
     baseURL,
     secret: z.string().min(32).parse(process.env.BETTER_AUTH_SECRET),
     database: drizzleAdapter(db(), { provider: "pg", schema }),
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      expiresIn: 3600,
+      async sendVerificationEmail({ user, token }) {
+        await sendMail(user.email, { kind: "verify", token });
+      },
+    },
     emailAndPassword: {
+      requireEmailVerification: true,
       enabled: true,
-      disableSignUp: true,
+
       minPasswordLength: 12,
       maxPasswordLength: 128,
     },
@@ -23,7 +33,10 @@ function createAuth() {
     rateLimit: {
       enabled: true,
       storage: "database",
-      customRules: { "/sign-in/email": { window: 60, max: 6 } },
+      customRules: {
+        "/sign-up/email": { window: 60, max: 5 },
+        "/sign-in/email": { window: 60, max: 6 },
+      },
     },
     advanced: {
       cookiePrefix: "letterdesk",
@@ -35,20 +48,34 @@ let instance: ReturnType<typeof createAuth> | undefined;
 export function auth() {
   return (instance ??= createAuth());
 }
+export const currentSession = cache(async () =>
+  auth().api.getSession({ headers: await headers() }),
+);
 export const identity = cache(async function identity() {
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await currentSession();
   if (!session) return null;
-  const [row] = await db()
-    .select({
-      tenant: membership.tenantId,
-      owner: membership.owner,
-      workspace: tenants.name,
-    })
-    .from(membership)
-    .innerJoin(tenants, eq(tenants.id, membership.tenantId))
-    .where(eq(membership.userId, session.user.id));
+  const [row] = await db().transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.user_id',${session.user.id},true)`,
+    );
+    return tx
+      .select({
+        tenant: membership.tenantId,
+        team: membership.teamId,
+        owner: membership.owner,
+        workspace: tenants.name,
+      })
+      .from(membership)
+      .innerJoin(tenants, eq(tenants.id, membership.tenantId))
+      .where(eq(membership.userId, session.user.id));
+  });
   return row
-    ? { ...row, name: session.user.name, email: session.user.email }
+    ? {
+        ...row,
+        userId: session.user.id,
+        name: session.user.name,
+        email: session.user.email,
+      }
     : null;
 });
 export async function requireIdentity() {

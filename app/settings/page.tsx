@@ -1,3 +1,5 @@
+import { TeamSettings } from "./team";
+import { roster } from "@/lib/teams";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { identity } from "@/lib/session";
@@ -26,7 +28,10 @@ export default async function Settings() {
       <p className="mt-1 text-ui text-muted-foreground wrap-anywhere">
         {who.workspace} · {who.email}
       </p>
-      <h2 className="mt-8 mb-3 text-base font-heading">Connectors</h2>
+      <TeamSettings {...await roster(who.tenant, who.owner)} />
+      <h2 id="connectors" className="mt-8 mb-3 text-base font-heading">
+        Connectors
+      </h2>
       <div className="divide-y overflow-hidden rounded-xl border bg-panel">
         {catalog.map((item) => (
           <section key={item.id} className="p-4 sm:p-5">

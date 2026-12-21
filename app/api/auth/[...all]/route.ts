@@ -1,10 +1,11 @@
 import { auth } from "@/lib/session";
-// Enable only the flows the workspace exposes. Provision accounts off-line.
+// Enable only the flows the workspace exposes.
 export async function POST(request: Request) {
   const url = new URL(request.url);
   if (
     ![
       "/api/auth/sign-in/email",
+      "/api/auth/sign-up/email",
       "/api/auth/sign-out",
       "/api/auth/change-password",
     ].includes(url.pathname)
@@ -15,5 +16,19 @@ export async function POST(request: Request) {
     new URL(process.env.BETTER_AUTH_URL!).origin
   )
     return new Response(null, { status: 403 });
+  if (url.pathname.endsWith("/sign-up/email")) {
+    const body = await request
+      .clone()
+      .json()
+      .catch(() => null);
+    if (
+      typeof body?.name !== "string" ||
+      !body.name.trim() ||
+      body.name.length > 100 ||
+      typeof body.email !== "string" ||
+      body.email.length > 254
+    )
+      return new Response(null, { status: 400 });
+  }
   return auth().handler(request);
 }
