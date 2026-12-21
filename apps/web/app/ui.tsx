@@ -17,7 +17,7 @@ import {
   useEffect,
   useRef,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -170,8 +170,9 @@ export function Desk({
   const pendingId = pendingMail?.id;
   const created = pendingMail?.created_at;
   const waiting = importing || (pendingId !== expired && !!pendingId);
+  const inboxVisible = usePathname() === "/";
   const offline = useInboxPolling(
-    !demo && (connected || waiting) ? revision : undefined,
+    inboxVisible && !demo && (connected || waiting) ? revision : undefined,
     importing || (waiting && pendingId !== slowed),
   );
   useEffect(() => {
@@ -323,7 +324,9 @@ export function Desk({
                     <Tool
                       label="Settings"
                       icon={Settings}
-                      onClick={() => window.location.assign("/settings/teams")}
+                      onClick={() =>
+                        router.push("/settings/teams", { scroll: false })
+                      }
                     />
                   )}
                   <ThemeToggle />

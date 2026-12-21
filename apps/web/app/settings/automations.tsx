@@ -237,6 +237,8 @@ function RuleForm({
         <div className="divide-y rounded-xl border bg-panel">
           {!servers.length && (
             <Link
+              replace
+              scroll={false}
               href="/settings/integrations"
               className="block p-4 text-identity"
             >

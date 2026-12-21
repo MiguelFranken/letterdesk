@@ -6,7 +6,13 @@ export const metadata = {
   title: "Letterdesk · Inbox",
   robots: { index: false, follow: false },
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default function Layout({
+  children,
+  settings,
+}: {
+  children: React.ReactNode;
+  settings: React.ReactNode;
+}) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="bg-background font-sans text-sm text-foreground antialiased">
@@ -17,6 +23,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           storageKey="letterdesk-theme"
         >
           {children}
+          {settings}
         </ThemeProvider>
       </body>
     </html>

@@ -216,6 +216,9 @@ export function Integrations({
       </p>
       <dialog
         ref={dialog}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") event.stopPropagation();
+        }}
         aria-labelledby="add-server"
         className="m-auto w-full max-w-md rounded-xl border bg-panel p-5 text-foreground backdrop:bg-black/60"
       >

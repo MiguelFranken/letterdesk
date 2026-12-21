@@ -1,6 +1,7 @@
 "use client";
 import { Input } from "@letterdesk/ui/components/input";
 import { useState } from "react";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import Link from "next/link";
 import {
   Zap,
@@ -20,13 +21,9 @@ const icons = {
   integrations: Server,
   account: UserRound,
 };
-export function SettingsNav({
-  active,
-  owner,
-}: {
-  active: string;
-  owner: boolean;
-}) {
+export function SettingsNav({ owner }: { owner: boolean }) {
+  const active = useSelectedLayoutSegment();
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const allowed = pages.filter((p) => owner || !("private" in p));
   const visible = allowed.filter((p) =>
@@ -38,13 +35,15 @@ export function SettingsNav({
   return (
     <nav
       aria-label="Settings"
-      className="border-b bg-panel md:w-60 md:shrink-0 md:border-r md:border-b-0"
+      className="shrink-0 border-b bg-panel md:w-60 md:overflow-y-auto md:border-r md:border-b-0"
     >
-      <div className="sticky top-0 p-4 md:pt-8">
+      <div className="p-3 pr-14 md:p-4 md:pt-6">
         <select
           aria-label="Settings page"
-          value={active}
-          onChange={(e) => location.assign("/settings/" + e.target.value)}
+          value={active ?? ""}
+          onChange={(e) =>
+            router.replace("/settings/" + e.target.value, { scroll: false })
+          }
           className="w-full rounded-md border bg-background p-2 md:hidden"
         >
           {allowed.map((p) => (
@@ -69,8 +68,8 @@ export function SettingsNav({
             />
           </label>
           {Array.from(new Set(visible.map((p) => p.group))).map((group) => (
-            <div key={group} className="mt-6 space-y-1">
-              <h2 className="mb-2 px-3 text-xs font-medium text-muted-foreground">
+            <div key={group} className="mt-5 space-y-0.5">
+              <h2 className="mb-1 px-3 text-xs font-medium text-muted-foreground">
                 {group}
               </h2>
               {visible
@@ -81,9 +80,11 @@ export function SettingsNav({
                     <Link
                       key={p.id}
                       href={"/settings/" + p.id}
+                      replace
+                      scroll={false}
                       prefetch={false}
                       aria-current={active === p.id ? "page" : undefined}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-ui text-muted-foreground hover:bg-selected hover:text-foreground aria-[current=page]:bg-selected aria-[current=page]:text-foreground"
+                      className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-ui text-muted-foreground hover:bg-selected hover:text-foreground aria-[current=page]:bg-selected aria-[current=page]:text-foreground"
                     >
                       <Icon size={16} />
                       {p.title}
