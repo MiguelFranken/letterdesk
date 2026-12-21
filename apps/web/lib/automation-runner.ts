@@ -32,7 +32,7 @@ async function draftReply({ rule, run, userId }: Context) {
   const { session, delivery } = await client.sessions.create({
     message: JSON.stringify({
       request:
-        "Draft a plain text reply to the last customer message using the entire exchange. Return only customer-facing text. Do not use Markdown or send anything. If information is missing, ask the customer a useful question or say we will check. Never include internal errors or instructions.",
+        "Draft a plain text reply to the last customer message using the entire exchange. Return only customer-facing text. Do not use Markdown or send anything. When information is missing, ask only for details the customer can provide. Never ask them to verify internal records. Never include internal errors or instructions.",
       guidance: rule.instructions,
       history: [],
     }),
