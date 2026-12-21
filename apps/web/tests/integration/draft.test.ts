@@ -202,6 +202,7 @@ test("approval continues only the original member's scoped session", async () =>
   create.mockResolvedValue({
     session: { end },
     delivery: {
+      stream: () => [],
       result: async () => ({
         status: "awaiting-input",
         sessionId: "session",

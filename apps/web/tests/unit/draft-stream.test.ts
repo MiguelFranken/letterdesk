@@ -23,5 +23,7 @@ test("reads fragmented UTF-8 previews and keeps the final answer authoritative",
 });
 test("rejects incomplete or failed drafts", async () => {
   for (const data of ['{"delta":"partial"}\n', '{"error":true}\n'])
-    await expect(readDraft(response(data), () => {})).rejects.toThrow();
+    await expect(readDraft(response(data), () => {})).rejects.toThrow(
+      /Incomplete draft|Agent failed/,
+    );
 });

@@ -3,6 +3,7 @@ import { draftStream, readDraft } from "@/lib/draft-stream";
 import { ResizeHandle } from "@/components/resize-handle";
 import { useEffect, useRef, useState } from "react";
 import {
+  Terminal,
   ArrowUp,
   Check,
   Copy,
@@ -12,6 +13,12 @@ import {
   AlignLeft,
   LoaderCircle,
 } from "lucide-react";
+import {
+  Confirmation,
+  ConfirmationActions,
+  ConfirmationAction,
+  ConfirmationRequest,
+} from "@letterdesk/ui/components/confirmation";
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 import { cn } from "@letterdesk/ui/lib/utils";
@@ -233,23 +240,47 @@ export function DraftPanel({
           </div>
         ))}
         {approval && (
-          <div className="space-y-3 rounded-lg border p-3">
+          <div className="space-y-4">
             <p className={bubble}>{approval.request}</p>
-            <strong>Allow these tool calls?</strong>
-            <pre className="whitespace-pre-wrap wrap-anywhere text-xs">
-              {approval.prompts.join("\n\n")}
-            </pre>
-            <div className="flex gap-2">
-              <Button
-                onClick={() => ask(approval.request, false)}
-                variant="outline"
-              >
-                Cancel
-              </Button>
-              <Button onClick={() => ask(approval.request, true)}>
-                Allow once
-              </Button>
-            </div>
+            <Confirmation>
+              <ConfirmationRequest>
+                {approval.prompts.map((prompt, index) => {
+                  const [name, ...args] = prompt.split("\n");
+                  return (
+                    <div key={index}>
+                      <div className="flex items-start gap-2 font-medium">
+                        <Terminal className="mt-0.5 size-4 shrink-0" />
+                        <span>Run {name}?</span>
+                      </div>
+                      {args.length > 0 && (
+                        <details className="mt-1 text-xs text-muted-foreground">
+                          <summary className="cursor-pointer hover:text-foreground">
+                            View arguments
+                          </summary>
+                          <pre className="mt-2 max-h-40 overflow-auto rounded-md bg-background p-2 whitespace-pre-wrap wrap-anywhere">
+                            {args.join("\n")}
+                          </pre>
+                        </details>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="text-xs text-muted-foreground">
+                  Only for this request.
+                </p>
+              </ConfirmationRequest>
+              <ConfirmationActions>
+                <ConfirmationAction
+                  variant="outline"
+                  onClick={() => ask(approval.request, false)}
+                >
+                  Deny
+                </ConfirmationAction>
+                <ConfirmationAction onClick={() => ask(approval.request, true)}>
+                  {approval.prompts.length > 1 ? "Approve all" : "Approve"}
+                </ConfirmationAction>
+              </ConfirmationActions>
+            </Confirmation>
           </div>
         )}
         {pending && (
