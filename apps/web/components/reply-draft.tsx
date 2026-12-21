@@ -19,6 +19,13 @@ export function ReplySuggestion({
   const [ticket, setTicket] = useState("");
   const [error, setError] = useState(false);
   const [busy, start] = useTransition();
+  const [base, setBase] = useState(draft.body);
+  const conflict = !busy && draft.version !== version;
+  if (conflict && base === text && !ticket) {
+    setBase(draft.body);
+    setText(draft.body);
+    setVersion(draft.version);
+  }
   function act(operation: "review" | "send" | "save" | "discard") {
     setError(false);
     start(async () => {
@@ -29,6 +36,7 @@ export function ReplySuggestion({
           const result = await reviewDraft({ id: draft.id, version, text });
           setVersion(result.version);
           setText(text.trim());
+          setBase(text.trim());
           if (operation === "review") setTicket(result.ticket);
         }
       } catch {
@@ -66,7 +74,24 @@ export function ReplySuggestion({
         {busy && (
           <LoaderCircle className="motion-safe:animate-spin" size={14} />
         )}
-        {ticket ? (
+        {conflict ? (
+          <>
+            <span className="text-xs text-warning">
+              A teammate changed this draft.
+            </span>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setTicket("");
+                setText(draft.body);
+                setBase(draft.body);
+                setVersion(draft.version);
+              }}
+            >
+              Load latest
+            </Button>
+          </>
+        ) : ticket ? (
           <>
             <span className="mr-2 text-ui text-muted-foreground wrap-anywhere">
               Send to {recipient}?

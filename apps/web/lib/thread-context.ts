@@ -3,8 +3,8 @@ import { messages, agentProfiles } from "@/db/schema";
 import { scoped } from "./db";
 import { samples } from "./samples";
 export async function exchange(tenant: string, thread: string, full = false) {
-  const rows = await scoped(tenant, (tx) =>
-    tx
+  const rows = await scoped(tenant, (tx) => {
+    const query = tx
       .select({
         subject: full
           ? messages.subject
@@ -20,9 +20,9 @@ export async function exchange(tenant: string, thread: string, full = false) {
           inArray(messages.status, ["received", "sent"]),
         ),
       )
-      .orderBy(desc(messages.created_at), desc(messages.id))
-      .limit(full ? 2147483647 : 16),
-  );
+      .orderBy(desc(messages.created_at), desc(messages.id));
+    return full ? query : query.limit(16);
+  });
   return rows.reverse();
 }
 

@@ -1,0 +1,262 @@
+import { randomUUID } from "node:crypto";
+import { expect, vi, test } from "vitest";
+import { createTenant, addMember } from "./fixtures";
+import { scoped } from "@/lib/db";
+import {
+  automations,
+  drafts,
+  runs,
+  teams,
+  messages,
+  agentServers,
+} from "@/db/schema";
+import { saveIncoming } from "@/lib/inbound";
+import { runAutomation, deliver } from "@/lib/process";
+import { saveConnector, active } from "@/lib/connectors/resend";
+import { saveAutomation } from "@/app/settings/automation-actions";
+import { reviewDraft, confirmDraft, discardDraft } from "@/app/actions";
+import { POST } from "@/app/api/agent-context/route";
+import { environment } from "@/lib/mcp/credentials";
+import { invoke } from "@/lib/mcp/store";
+
+const { session, start, create } = vi.hoisted(() => ({
+  session: vi.fn<() => Awaited<ReturnType<typeof addMember>>>(),
+  start: vi.fn<() => Promise<void>>(),
+  create: vi.fn<() => Promise<unknown>>(),
+}));
+vi.mock("@/lib/session", () => ({
+  requireIdentity: session,
+  identity: session,
+}));
+vi.mock("workflow/api", () => ({ start }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn<() => void>() }));
+vi.mock("eve/client", () => ({
+  Client: class {
+    sessions = { create };
+  },
+}));
+
+async function setup() {
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
+  vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
+  const tenant = await createTenant(),
+    team = randomUUID();
+  const [rule] = await scoped(tenant, async (tx) => {
+    await tx.insert(teams).values({ tenantId: tenant, id: team, name: "Desk" });
+    return tx.select().from(automations);
+  });
+  const owner = await addMember(tenant, team, randomUUID(), true);
+  session.mockReturnValue(owner);
+  const address = "support@example.org";
+  const form = new FormData();
+  for (const [k, v] of Object.entries({
+    address,
+    mode: "bridge",
+    apiKey: "re_" + randomUUID(),
+    enabled: "on",
+    secret: randomUUID(),
+  }))
+    form.set(k, v);
+  await saveConnector(tenant, form);
+  const mail = {
+    id: randomUUID(),
+    sender: "person@example.org",
+    recipient: address,
+    subject: "Pickup",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    messageId: "<parent@example.org>",
+    parent: null,
+    text: "When?",
+  };
+  create.mockResolvedValue({
+    session: { end: async () => {} },
+    delivery: {
+      result: async () => ({ status: "completed", reply: "Wednesday" }),
+    },
+  });
+  const config = {
+    id: rule.id,
+    version: rule.version,
+    enabled: true,
+    zone: "UTC",
+    connector: "resend" as const,
+    servers: [],
+    instructions: "",
+  };
+  return { owner, tenant, team, rule, mail, config };
+}
+test("a new team gets one draft, edits require a fresh member-bound confirmation and delivery is idempotent", async () => {
+  const { tenant, owner, rule, mail } = await setup();
+  expect(rule.enabled).toBe(true);
+  const [job] = await saveIncoming(tenant, mail);
+  expect(await saveIncoming(tenant, mail)).toEqual([job]);
+  await Promise.all([
+    runAutomation(tenant, job.id),
+    runAutomation(tenant, job.id),
+  ]);
+  expect(create).toHaveBeenCalledOnce();
+  const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
+  expect(d.body).toBe("Wednesday");
+  const first = await reviewDraft({ ...d, text: "First edit" });
+  const next = await reviewDraft({
+    id: d.id,
+    version: first.version,
+    text: "Wednesday at 2",
+  });
+  await expect(confirmDraft(first.ticket)).rejects.toThrow("Draft changed");
+  session.mockReturnValue({ ...owner, userId: randomUUID() });
+  await expect(confirmDraft(next.ticket)).rejects.toThrow(/authenticat/i);
+  session.mockReturnValue(owner);
+  expect(start).not.toHaveBeenCalled();
+  await confirmDraft(next.ticket);
+  await expect(confirmDraft(next.ticket)).rejects.toThrow("Draft changed");
+  expect(start).toHaveBeenCalledOnce();
+  const send = vi.fn<(url: unknown, init: RequestInit) => Promise<Response>>(
+    async (_url: unknown, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      expect(body.text).toBe("Wednesday at 2");
+      expect(body.headers["In-Reply-To"]).toBe(mail.messageId);
+      return Response.json({ id: randomUUID() });
+    },
+  );
+  vi.stubGlobal("fetch", send);
+  const { version } = await active(tenant);
+  await deliver(tenant, version, d.id);
+  await deliver(tenant, version, d.id);
+  expect(send).toHaveBeenCalledOnce();
+  expect(await scoped(tenant, (tx) => tx.select().from(drafts))).toEqual([]);
+});
+test("new mail supersedes older runs and drafts, opt-out and tenant boundaries are respected", async () => {
+  const { tenant, mail, config, owner } = await setup();
+  const [old] = await saveIncoming(tenant, mail);
+  const [job] = await saveIncoming(tenant, {
+    ...mail,
+    id: randomUUID(),
+    messageId: "<second@example.org>",
+    parent: mail.messageId,
+    createdAt: new Date().toISOString(),
+  });
+  await runAutomation(tenant, old.id);
+  expect(create).not.toHaveBeenCalled();
+  await runAutomation(tenant, job.id);
+  const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
+  const other = await setup();
+  await expect(discardDraft(d.id, d.version)).rejects.toThrow("Draft changed");
+  expect(await saveAutomation(config)).toBe(false);
+  session.mockReturnValue({ ...owner, owner: false });
+  await expect(saveAutomation(config)).rejects.toThrow("Forbidden");
+  session.mockReturnValue(owner);
+  await discardDraft(d.id, d.version);
+  expect(await saveAutomation({ ...config, enabled: false })).toBe(true);
+  expect(await saveIncoming(tenant, { ...mail, id: randomUUID() })).toEqual([]);
+  expect(other.rule.enabled).toBe(true);
+});
+test("full thread snapshot and selected read tools are bound to an active run", async () => {
+  const { tenant, owner, team, mail, config } = await setup();
+  const [a, b] = await scoped(tenant, (tx) =>
+    tx
+      .insert(agentServers)
+      .values(
+        ["a", "b"].map((name) => ({
+          tenantId: tenant,
+          name,
+          url: "https://example.org/mcp",
+          config: "",
+          environment: environment(),
+          provider: "connect" as const,
+          status: "connected" as const,
+          tools: [
+            { name: "search", mode: "allow" as const, readOnly: true },
+            { name: "approve", mode: "ask" as const, readOnly: true },
+          ],
+        })),
+      )
+      .returning(),
+  );
+  await expect(
+    saveAutomation({ ...config, servers: [randomUUID()] }),
+  ).rejects.toThrow("Unknown server");
+  expect(await saveAutomation({ ...config, servers: [a.id] })).toBe(true);
+  const [job] = await saveIncoming(tenant, mail);
+  const [run] = await scoped(tenant, (tx) =>
+    tx.update(runs).set({ status: "running" }).returning(),
+  );
+  await scoped(tenant, (tx) =>
+    tx.insert(messages).values(
+      Array.from({ length: 18 }, (_, i) => ({
+        tenantId: tenant,
+        thread: run.thread,
+        subject: "Old",
+        status: "sent" as const,
+        sender: mail.recipient,
+        recipient: mail.sender,
+        body: "x".repeat(6100),
+        created_at: new Date(i),
+      })),
+    ),
+  );
+  const scope = {
+    ...owner,
+    thread: run.thread,
+    run: job.id,
+    server: "all",
+    expires: Date.now() + 60000,
+  };
+  const read = (catalog: boolean, teamId = team) =>
+    POST(
+      new Request("https://example.org", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + process.env.LETTERDESK_EVE_SECRET,
+        },
+        body: JSON.stringify({
+          scope: JSON.stringify({ ...scope, team: teamId }),
+          operation: { catalog },
+        }),
+      }),
+    );
+  expect((await read(true, randomUUID())).status).toBe(403);
+  const rows = await (await read(true)).json();
+  expect(rows).toHaveLength(1);
+  expect(rows[0].tools.map((t: { name: string }) => t.name)).toEqual([
+    "search",
+  ]);
+  const data = await (await read(false)).json();
+  expect(data.exchange).toHaveLength(19);
+  expect(data.exchange[0].body).toHaveLength(6100);
+  await expect(
+    invoke(owner, b.id, b.version, undefined, scope),
+  ).rejects.toThrow("Forbidden");
+  await expect(
+    invoke(
+      owner,
+      a.id,
+      a.version,
+      { name: "approve", approved: true, args: {} },
+      scope,
+    ),
+  ).rejects.toThrow("Forbidden");
+  await expect(
+    invoke(
+      owner,
+      a.id,
+      a.version,
+      { name: "approve", approved: false, args: {} },
+      scope,
+    ),
+  ).rejects.toThrow("Approval required");
+  await scoped(tenant, (tx) => tx.update(runs).set({ status: "completed" }));
+  expect((await read(true)).status).toBe(403);
+});
+test("model failures leave mail intact and record a failed run", async () => {
+  const { tenant, mail } = await setup();
+  create.mockRejectedValueOnce(Error("offline"));
+  const [job] = await saveIncoming(tenant, mail);
+  await runAutomation(tenant, job.id);
+  expect(await scoped(tenant, (tx) => tx.select().from(runs))).toMatchObject([
+    { status: "failed" },
+  ]);
+  expect(
+    await scoped(tenant, (tx) => tx.select().from(messages)),
+  ).toMatchObject([{ status: "received" }]);
+});
