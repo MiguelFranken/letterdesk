@@ -3,6 +3,7 @@ import { Input } from "@letterdesk/ui/components/input";
 import { useState } from "react";
 import Link from "next/link";
 import {
+  Zap,
   Users,
   Plug,
   MousePointer2,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { pages } from "./pages";
 const icons = {
+  automations: Zap,
   teams: Users,
   connectors: Plug,
   agent: MousePointer2,

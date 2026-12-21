@@ -1,3 +1,6 @@
+import { desc } from "drizzle-orm";
+import { automations, runs } from "@/db/schema";
+import { AutomationSettings } from "../automations";
 import { Integrations } from "../integrations";
 import { list } from "@/lib/mcp/store";
 import { AgentSettings } from "../agent";
@@ -30,16 +33,30 @@ export default async function Settings({
   const page = pages.find((p) => p.id === section);
   if (!page || ("private" in page && !who.owner)) notFound();
   const connection =
-    section === "connectors" && who.owner
+    (section === "connectors" || section === "automations") && who.owner
       ? await readConnector(who.tenant)
       : null;
   const people =
-    section === "teams" || section === "agent"
+    section === "teams" || section === "agent" || section === "automations"
       ? await roster(who.tenant, who.owner)
       : null;
   const profiles =
     section === "agent" && who.owner
       ? await scoped(who.tenant, (tx) => tx.select().from(agentProfiles))
+      : null;
+  const automation =
+    section === "automations" && who.owner
+      ? await scoped(who.tenant, async (tx) => ({
+          rules: await tx.select().from(automations),
+          history: (
+            await tx.select().from(runs).orderBy(desc(runs.started)).limit(100)
+          ).map((r) => ({
+            rule: r.rule,
+            status: r.status,
+            started: r.started.toISOString(),
+            finished: r.finished?.toISOString() ?? null,
+          })),
+        }))
       : null;
   return (
     <main className="flex min-h-dvh max-md:flex-col">
@@ -58,6 +75,20 @@ export default async function Settings({
             {page.description}
           </p>
           {section === "teams" && people && <TeamSettings {...people} />}
+          {automation && people && (
+            <AutomationSettings
+              {...automation}
+              groups={people.groups}
+              initial={who.team}
+              address={connection?.summary.address}
+              servers={(await list(who)).map((s) => ({
+                id: s.id,
+                name: s.name,
+                reads: s.tools.filter((t) => t.mode === "allow" && t.readOnly)
+                  .length,
+              }))}
+            />
+          )}
           {profiles && people && (
             <AgentSettings
               profiles={profiles}

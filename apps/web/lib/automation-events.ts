@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { automations, runs, drafts } from "@/db/schema";
 import { lockThread, unanswered } from "./reply-drafts";
 import type { Transaction } from "./db";
@@ -24,7 +24,7 @@ export async function enqueue(
       and(
         eq(automations.enabled, true),
         eq(automations.trigger, trigger),
-        eq(automations.connector, connector),
+        inArray(automations.connector, ["all", connector]),
       ),
     );
   if (rules.length)

@@ -1,6 +1,13 @@
 export const pages = [
   {
     group: "Workspace",
+    id: "automations",
+    title: "Automations",
+    description: "Choose what happens when messages reach your inbox.",
+    private: true,
+  },
+  {
+    group: "Workspace",
     id: "teams",
     title: "Teams",
     description: "Manage teams, members and invitations for your workspace.",
