@@ -70,6 +70,7 @@ export function Desk({
   revision,
   bridge = false,
   webhook,
+  servers = [],
   demo = false,
   exit,
 }: {
@@ -82,6 +83,7 @@ export function Desk({
   revision?: string;
   bridge?: boolean;
   webhook: boolean;
+  servers?: { id: string; name: string }[];
   demo?: boolean;
   exit?: () => void;
 }) {
@@ -494,6 +496,7 @@ export function Desk({
       </section>
       {current && (
         <DraftPanel
+          servers={servers}
           key={current.thread}
           thread={current.thread}
           subject={current.subject}

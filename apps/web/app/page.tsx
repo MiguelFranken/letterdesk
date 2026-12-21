@@ -2,8 +2,8 @@ import { readConnector } from "@/lib/connectors/resend";
 import { inboxRevision, settledThreads } from "@/lib/revision";
 import { identity, currentSession } from "@/lib/session";
 import { scoped } from "@/lib/db";
-import { desc, eq } from "drizzle-orm";
-import { messages, notes, settlements } from "@/db/schema";
+import { and, desc, eq } from "drizzle-orm";
+import { agentServers, messages, notes, settlements } from "@/db/schema";
 import { Desk, Gate } from "./ui";
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -17,7 +17,7 @@ export default async function Page() {
     );
   }
 
-  const [rows, privateNotes, connector] = await scoped(
+  const [rows, privateNotes, connector, servers] = await scoped(
     who.tenant,
     async (database) => {
       const rows = await database
@@ -40,13 +40,23 @@ export default async function Page() {
         rows,
         privateNotes,
         await readConnector(who.tenant, database),
+        await database
+          .select({ id: agentServers.id, name: agentServers.name })
+          .from(agentServers)
+          .where(
+            and(
+              eq(agentServers.teamId, who.team),
+              eq(agentServers.connected, true),
+            ),
+          ),
       ] as const;
     },
   );
 
   return (
     <Desk
-      key={who.tenant}
+      servers={servers}
+      key={who.tenant + who.team}
       account={{ name: who.name, email: who.email }}
       mailbox={connector?.config.address}
       revision={inboxRevision(rows, privateNotes)}

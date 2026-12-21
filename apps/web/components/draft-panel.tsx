@@ -58,6 +58,7 @@ function Answer({ reply }: { reply: string }) {
 }
 
 export function DraftPanel({
+  servers,
   thread,
   subject,
   open,
@@ -65,6 +66,7 @@ export function DraftPanel({
   demo,
   close,
 }: {
+  servers: { id: string; name: string }[];
   thread: string;
   subject: string;
   open: boolean;
@@ -72,6 +74,7 @@ export function DraftPanel({
   demo: boolean;
   close: () => void;
 }) {
+  const [server, setServer] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState("");
@@ -96,6 +99,7 @@ export function DraftPanel({
     const controller = new AbortController();
     active.current = controller;
     setPending(request);
+    setServer("");
     setText("");
     setError("");
     try {
@@ -103,6 +107,7 @@ export function DraftPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          server: server || undefined,
           zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           demo,
           thread,
@@ -252,7 +257,24 @@ export function DraftPanel({
           className="min-h-10 max-h-32 focus-visible:outline-none"
         />
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">GPT-6 Luna</span>
+          {servers.length ? (
+            <select
+              aria-label="MCP server for next request"
+              className="max-w-48 truncate bg-elevated text-xs text-body"
+              value={server}
+              disabled={!!pending}
+              onChange={(e) => setServer(e.target.value)}
+            >
+              <option value="">Thread only</option>
+              {servers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-xs text-muted-foreground">GPT-6 Luna</span>
+          )}
           <Button
             type="submit"
             size="icon"

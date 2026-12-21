@@ -122,3 +122,9 @@ Run the app with `pnpm --filter @letterdesk/web dev --hostname 127.0.0.1 --port 
 - To try real Luna calls on the sample inbox, enable `LETTERDESK_DEMO_AGENT=1` only on a loopback development server. Open **Explore a sample inbox → Agent → Draft a reply**. Demo context comes from the original fixtures. Simulated replies stay in the browser.
 - Signed-in requests read the latest 16 received or sent messages (up to 6,000 characters each) under tenant scope and include up to four previous drafting turns. Each request starts a separate Eve session. The agent has no delivery tools. Copy, review and send replies manually.
 - Requests send thread text and drafting prompts through Vercel AI Gateway to OpenAI GPT-6 Luna and incur model usage. The limit is ten requests per minute per workspace. Review provider and workflow retention before enabling live customer data. Automated tests mock the agent.
+
+Workspace owners can edit facts and writing examples separately for each team in Settings → Reply agent. Eve loads these with the current thread and the operator’s browser timezone for each request. Internal notes are excluded.
+
+To share a trusted MCP server with a team, enter its public HTTPS Streamable HTTP endpoint and complete OAuth. Use dynamic client registration or supply a registered public client ID with the callback URL `BETTER_AUTH_URL/api/mcp/callback`. Credentials are encrypted with `CONNECTOR_KEY`. Select a server for an individual request to allow lookups. The provider declares which tools are read-only and receives tool arguments. Disconnect removes local access. Revoke the grant at the provider to invalidate tokens there.
+
+Use Vercel Agent Runs and traces to inspect execution. Eve tracing disables input and output recording. This is separate from model and workflow retention.

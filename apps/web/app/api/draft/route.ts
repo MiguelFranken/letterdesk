@@ -11,6 +11,7 @@ export const maxDuration = 90;
 const input = z.strictObject({
   thread: z.string().max(64),
   demo: z.boolean(),
+  server: z.uuid().optional(),
   zone: z
     .string()
     .max(80)
@@ -100,6 +101,7 @@ export async function POST(req: Request) {
         "x-letterdesk-scope": JSON.stringify({
           tenant: who?.tenant ?? "demo",
           team: who?.team ?? "demo",
+          server: who ? parsed.data.server : undefined,
           thread,
         }),
       },

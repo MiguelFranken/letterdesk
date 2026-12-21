@@ -1,9 +1,15 @@
+import { lookup, operation } from "@/lib/mcp/store";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { snapshot } from "@/lib/thread-context";
 
 const scopeSchema = z.union([
-  z.object({ tenant: z.uuid(), team: z.uuid(), thread: z.uuid() }),
+  z.object({
+    tenant: z.uuid(),
+    team: z.uuid(),
+    thread: z.uuid(),
+    server: z.uuid().optional(),
+  }),
   z.object({
     tenant: z.literal("demo"),
     team: z.literal("demo"),
@@ -22,7 +28,24 @@ export async function POST(req: Request) {
   )
     return new Response(null, { status: 401 });
   const body = await req.json();
-  const { tenant, team, thread } = scopeSchema.parse(JSON.parse(body.scope));
+  const scope = scopeSchema.parse(JSON.parse(body.scope));
+  const { tenant, team, thread } = scope;
+  if (body.operation) {
+    if (!("server" in scope) || !scope.server)
+      return new Response(null, { status: 403 });
+    try {
+      return Response.json(
+        await lookup(
+          tenant,
+          team,
+          operation.parse({ server: scope.server, call: body.operation.call }),
+        ),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  }
   const data = await snapshot(tenant, team, thread);
   return Response.json(data, {
     status: data ? 200 : 404,

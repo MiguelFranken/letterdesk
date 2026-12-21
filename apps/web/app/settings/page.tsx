@@ -1,3 +1,6 @@
+import { AgentSettings } from "./agent";
+import { agentServers, agentProfiles } from "@/db/schema";
+import { scoped } from "@/lib/db";
 import Link from "next/link";
 import { TeamSettings } from "./team";
 import { roster } from "@/lib/teams";
@@ -9,10 +12,29 @@ import { catalog } from "@/lib/connectors/catalog";
 import { ResendSettings, PasswordSettings } from "./forms";
 import { ThemeToggle } from "@/components/workspace";
 
-export default async function Settings() {
+export default async function Settings({
+  searchParams,
+}: {
+  searchParams: Promise<{ mcp?: string }>;
+}) {
   const who = await identity();
   if (!who) redirect("/");
   const connection = who.owner ? await readConnector(who.tenant) : null;
+  const people = await roster(who.tenant, who.owner);
+  const agent = who.owner
+    ? await scoped(who.tenant, async (tx) => ({
+        profiles: await tx.select().from(agentProfiles),
+        servers: await tx
+          .select({
+            id: agentServers.id,
+            name: agentServers.name,
+            url: agentServers.url,
+            teamId: agentServers.teamId,
+            connected: agentServers.connected,
+          })
+          .from(agentServers),
+      }))
+    : null;
   return (
     <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-8">
       <header className="flex h-16 items-center justify-between">
@@ -30,7 +52,16 @@ export default async function Settings() {
       <p className="mt-1 text-ui text-muted-foreground wrap-anywhere">
         {who.workspace} · {who.email}
       </p>
-      <TeamSettings {...await roster(who.tenant, who.owner)} />
+      <TeamSettings {...people} />
+      {agent && (
+        <AgentSettings
+          {...agent}
+          groups={people.groups}
+          initial={who.team}
+          callback={process.env.BETTER_AUTH_URL + "/api/mcp/callback"}
+          status={(await searchParams).mcp}
+        />
+      )}
       <h2 id="connectors" className="mt-8 mb-3 text-base font-heading">
         Connectors
       </h2>
