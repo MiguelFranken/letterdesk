@@ -1,3 +1,4 @@
+import { replyText } from "@letterdesk/api-contract";
 import { z } from "zod";
 const mailbox = z
   .email()
@@ -26,7 +27,7 @@ export const inbound = z.object({
 });
 export const replyInput = z.object({
   thread: z.uuid(),
-  text: z.string().trim().min(1).max(30000),
+  text: replyText,
   id: z.uuid(),
 });
 export const emailEvent = z.object({

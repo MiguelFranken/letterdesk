@@ -5,3 +5,7 @@ packages:
 # Make React types visible to third-party declarations in the virtual store.
 publicHoistPattern:
   - "@types/react*"
+
+# Connect's Eve adapter does not use its optional legacy MCP peer.
+overrides:
+  "@vercel/connect@3.0.6>@modelcontextprotocol/sdk": "-"

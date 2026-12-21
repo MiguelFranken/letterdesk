@@ -1,7 +1,9 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  type Tool,
+} from "@modelcontextprotocol/client";
 import { publicUrl, remoteFetch } from "./network";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 export type Call = {
   name: string;
   args: Record<string, unknown>;
@@ -62,7 +64,6 @@ export async function readServer(
       throw Error("Approval required");
     const result = await client.callTool(
       { name: call.name, arguments: call.args },
-      undefined,
       { timeout: 15000 },
     );
     if (result.isError) throw Error("Tool failed");

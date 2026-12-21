@@ -1,6 +1,12 @@
 export const pages = [
   {
     group: "Workspace",
+    id: "developer",
+    title: "Developer access",
+    description: "Manage API keys and connections to external assistants.",
+  },
+  {
+    group: "Workspace",
     id: "automations",
     title: "Automations",
     description: "Choose what happens when messages reach your inbox.",

@@ -1,7 +1,16 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { teams, tenants, membership, invitations, user } from "@/db/schema";
+import {
+  oauthConsent,
+  oauthRefreshToken,
+  oauthAccessToken,
+  teams,
+  tenants,
+  membership,
+  invitations,
+  user,
+} from "@/db/schema";
 import { scoped } from "./db";
 
 const name = z.string().trim().min(1).max(80);
@@ -162,6 +171,17 @@ export function manage(tenantId: string, userId: string, input: unknown) {
       );
       const [person] = await tx.select().from(membership).where(target);
       if (!person) throw Error("Unknown member");
+      // Delegated access must not resume when someone later rejoins their old team.
+      for (const grant of [oauthAccessToken, oauthRefreshToken, oauthConsent]) {
+        await tx
+          .delete(grant)
+          .where(
+            and(
+              eq(grant.userId, person.userId),
+              eq(grant.referenceId, tenantId + ":" + person.teamId),
+            ),
+          );
+      }
       if (data.kind === "remove") await tx.delete(membership).where(target);
       else {
         const teamId = data.kind === "create" ? randomUUID() : data.team;
