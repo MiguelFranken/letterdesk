@@ -1,3 +1,4 @@
+import { draftStream } from "@/lib/draft-stream";
 import { createHash } from "node:crypto";
 import { seal, unseal } from "@/lib/connectors/vault";
 import { list } from "@/lib/mcp/store";
@@ -162,40 +163,84 @@ export async function POST(req: Request) {
         })()
       : await client.sessions.create({ message });
     if (!delivery) return Response.json({ reply: "Tool request cancelled." });
-    let waiting = false;
-    try {
-      const result = await delivery.result();
-      if (
-        who &&
-        result.status === "awaiting-input" &&
-        result.interactions.length &&
-        result.interactions.every((i) => i.request.kind === "approval")
-      ) {
-        const ticket = seal(who.tenant, key, {
-          sessionId: result.sessionId,
-          ids: result.interactions.map((i) => i.interactionId),
-          expires: Date.now() + 300000,
-        });
-        waiting = true;
-        return Response.json(
-          {
-            approval: {
-              ticket,
-              prompts: result.interactions.map((i) => i.request.prompt),
+    const complete = async (emit?: (delta: string) => void) => {
+      let waiting = false;
+      try {
+        if (emit) {
+          // Eve may omit kind on subsequent deltas for the same part.
+          const textParts = new Set<string>();
+          for await (const event of delivery.stream({ signal: req.signal })) {
+            if (event.type !== "content.delta" || event.scope?.taskId) continue;
+            const { kind, partId, delta } = event.data;
+            if (kind === "text") textParts.add(partId);
+            else if (kind !== undefined) textParts.delete(partId);
+            if (textParts.has(partId)) emit(delta);
+          }
+        }
+        // Replay the same delivery through Eve's reducer for canonical text and approvals.
+        const result = await delivery.result({ signal: req.signal });
+        if (
+          who &&
+          result.status === "awaiting-input" &&
+          result.interactions.length &&
+          result.interactions.every((i) => i.request.kind === "approval")
+        ) {
+          const ticket = seal(who.tenant, key, {
+            sessionId: result.sessionId,
+            ids: result.interactions.map((i) => i.interactionId),
+            expires: Date.now() + 300000,
+          });
+          waiting = true;
+          return Response.json(
+            {
+              approval: {
+                ticket,
+                prompts: result.interactions.map((i) => i.request.prompt),
+              },
             },
-          },
+            { headers: { "Cache-Control": "no-store" } },
+          );
+        }
+        if (result.status !== "completed" || !result.reply?.trim())
+          return fail(502);
+        return Response.json(
+          { reply: result.reply.trim() },
           { headers: { "Cache-Control": "no-store" } },
         );
+      } finally {
+        if (!waiting) await session.end().catch(() => undefined);
       }
-      if (result.status !== "completed" || !result.reply?.trim())
-        return fail(502);
-      return Response.json(
-        { reply: result.reply.trim() },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    } finally {
-      if (!waiting) await session.end().catch(() => undefined);
-    }
+    };
+    if (!req.headers.get("accept")?.includes(draftStream))
+      return await complete();
+    const encoder = new TextEncoder();
+    let cancelled = false;
+    const body = new ReadableStream({
+      async start(controller) {
+        const send = (event: unknown) => {
+          if (!cancelled)
+            controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        };
+        try {
+          const final = await complete((delta) => send({ delta }));
+          send(final.ok ? await final.json() : { error: true });
+        } catch {
+          send({ error: true });
+        } finally {
+          if (!cancelled) controller.close();
+        }
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    return new Response(body, {
+      headers: {
+        "Content-Type": draftStream + "; charset=utf-8",
+        "Cache-Control": "no-store, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
   } catch {
     return fail(502);
   }

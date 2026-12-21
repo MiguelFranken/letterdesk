@@ -1,3 +1,4 @@
+import { draftStream, readDraft } from "@/lib/draft-stream";
 import { randomUUID } from "node:crypto";
 import { expect, vi, test } from "vitest";
 import { addMember, createTenant } from "./fixtures";
@@ -18,11 +19,16 @@ vi.mock("eve/client", () => ({
   },
 }));
 const origin = "https://example.org";
-function ask(thread: string, extra = {}, source = origin) {
+function ask(
+  thread: string,
+  extra = {},
+  source = origin,
+  accept = "application/json",
+) {
   return POST(
     new Request(origin + "/api/draft", {
       method: "POST",
-      headers: { origin: source, "content-type": "application/json" },
+      headers: { accept, origin: source, "content-type": "application/json" },
       body: JSON.stringify({
         thread,
         demo: false,
@@ -82,6 +88,42 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   expect(await (await ask(thread)).json()).toEqual({ reply: "Draft text" });
   expect(end).toHaveBeenCalledOnce();
   expect(create.mock.calls[0][0].message).not.toContain("First");
+  const first = Promise.withResolvers<string>();
+  const gate = Promise.withResolvers<void>();
+  create.mockResolvedValueOnce({
+    session: { end },
+    delivery: {
+      async *stream() {
+        yield {
+          type: "content.delta",
+          data: { kind: "reasoning", partId: "r", delta: "private" },
+        };
+        yield {
+          type: "content.delta",
+          data: { kind: "text", partId: "a", delta: "Hello" },
+        };
+        await gate.promise;
+        yield { type: "content.delta", data: { partId: "a", delta: " world" } };
+        yield {
+          type: "content.delta",
+          data: { partId: "r", delta: "private" },
+        };
+      },
+      result: async () => ({ status: "completed", reply: "Hello world" }),
+    },
+  });
+  const chunks: string[] = [];
+  const streamed = readDraft(
+    await ask(thread, {}, origin, draftStream),
+    (chunk) => {
+      chunks.push(chunk);
+      first.resolve(chunk);
+    },
+  );
+  expect(await first.promise).toBe("Hello");
+  gate.resolve();
+  expect(await streamed).toEqual({ reply: "Hello world" });
+  expect(chunks).toEqual(["Hello", " world"]);
   const load = async (key = process.env.LETTERDESK_EVE_SECRET) =>
     context(
       new Request(origin + "/api/agent-context", {
@@ -172,7 +214,11 @@ test("approval continues only the original member's scoped session", async () =>
       }),
     },
   });
-  const { approval } = await (await ask(thread, { server: "all" })).json();
+  const { approval } = await readDraft(
+    await ask(thread, { server: "all" }, origin, draftStream),
+    () => {},
+  );
+  if (!approval) throw Error("Expected approval");
   expect(approval.prompts).toEqual(["Allow lookup?"]);
   expect(end).not.toHaveBeenCalled();
   const decision = { ticket: approval.ticket, allow: true };

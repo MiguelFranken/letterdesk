@@ -1,4 +1,5 @@
 "use client";
+import { draftStream, readDraft } from "@/lib/draft-stream";
 import { ResizeHandle } from "@/components/resize-handle";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -86,6 +87,7 @@ export function DraftPanel({
   } | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
+  const [preview, setPreview] = useState("");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +99,7 @@ export function DraftPanel({
   }, [open]);
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [open, turns, pending, error, approval]);
+  }, [open, turns, pending, preview, error, approval]);
   function dismiss() {
     close();
     document.getElementById("agent-trigger")?.focus();
@@ -114,7 +116,7 @@ export function DraftPanel({
     try {
       const response = await fetch("/api/draft", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Accept: draftStream, "Content-Type": "application/json" },
         body: JSON.stringify({
           server: server || undefined,
           decision: approval ? { ticket: approval.ticket, allow } : undefined,
@@ -148,7 +150,9 @@ export function DraftPanel({
         setText(request);
         return;
       }
-      const data = await response.json();
+      const data = await readDraft(response, (delta) =>
+        setPreview((previous) => previous + delta),
+      );
       if (data.approval) {
         setApproval({ ...data.approval, request });
         return;
@@ -160,6 +164,7 @@ export function DraftPanel({
       setText(request);
     } finally {
       active.current = null;
+      setPreview("");
       setPending("");
       field.current?.focus({ preventScroll: true });
     }
@@ -250,13 +255,19 @@ export function DraftPanel({
         {pending && (
           <>
             <p className={bubble}>{pending}</p>
-            <p
-              role="status"
-              className="flex items-center gap-2 text-ui text-muted-foreground"
-            >
-              <LoaderCircle size={14} className="motion-safe:animate-spin" />
-              Reading the conversation…
-            </p>
+            {preview ? (
+              <p className="whitespace-pre-wrap wrap-anywhere text-body">
+                {preview}
+              </p>
+            ) : (
+              <p
+                role="status"
+                className="flex items-center gap-2 text-ui text-muted-foreground"
+              >
+                <LoaderCircle size={14} className="motion-safe:animate-spin" />
+                Working…
+              </p>
+            )}
           </>
         )}
         {error && (
