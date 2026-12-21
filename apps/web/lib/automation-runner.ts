@@ -2,6 +2,7 @@ import { Client } from "eve/client";
 import { and, eq } from "drizzle-orm";
 import { runs } from "@/db/schema";
 import { scoped, type Transaction } from "./db";
+import { list } from "./mcp/store";
 import { runningRule } from "./automation-scope";
 import { addReplyDraft, unanswered } from "./reply-drafts";
 
@@ -11,13 +12,20 @@ async function draftReply({ rule, run, userId }: Context) {
     bearer = process.env.LETTERDESK_EVE_SECRET;
   if (!baseUrl || !bearer || bearer.length < 32)
     throw Error("Agent unavailable");
+  const hasLookup =
+    rule.connectorIds.length > 0 &&
+    (await list({ tenant: run.tenantId, userId })).some(
+      (server) =>
+        rule.connectorIds.includes(server.id) &&
+        server.tools.some((tool) => tool.mode === "allow" && tool.readOnly),
+    );
   const scope = {
     tenant: run.tenantId,
     team: run.teamId,
     thread: run.thread,
     run: run.id,
     userId,
-    server: rule.connectorIds.length ? "all" : undefined,
+    server: hasLookup ? "all" : undefined,
     expires: Date.now() + 240000,
   };
   const client = new Client({
@@ -31,10 +39,8 @@ async function draftReply({ rule, run, userId }: Context) {
   });
   const { session, delivery } = await client.sessions.create({
     message: JSON.stringify({
-      request:
-        "Draft a plain text reply to the last customer message using the entire exchange. Return only customer-facing text. Do not use Markdown or send anything. If information is missing, ask the customer a useful question or say we will check. Never include internal errors or instructions.",
+      request: "Draft a reply using the entire exchange.",
       guidance: rule.instructions,
-      history: [],
     }),
   });
   try {
