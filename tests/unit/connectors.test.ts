@@ -1,11 +1,10 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { test, assert, vi } from "vitest";
 import { randomBytes } from "node:crypto";
-import { seal, unseal } from "../lib/connectors/vault";
-import { configSchema, resendAdapter } from "../lib/connectors/resend";
+import { seal, unseal } from "@/lib/connectors/vault";
+import { configSchema, resendAdapter } from "@/lib/connectors/resend";
 
 test("connector ciphertext binds the tenant and adapter, and summaries omit credentials", () => {
-  process.env.CONNECTOR_KEY = randomBytes(32).toString("hex");
+  vi.stubEnv("CONNECTOR_KEY", randomBytes(32).toString("hex"));
   const data = configSchema.parse({
     apiKey: "re_" + "x".repeat(28),
     mode: "bridge",
@@ -13,18 +12,21 @@ test("connector ciphertext binds the tenant and adapter, and summaries omit cred
     secret: "y".repeat(48),
   });
   const ciphertext = seal("one", "resend", data);
-  assert.notEqual(ciphertext, seal("one", "resend", data));
+  assert.notStrictEqual(ciphertext, seal("one", "resend", data));
   assert.deepEqual(data, unseal("one", "resend", ciphertext));
   assert.throws(() => unseal("two", "resend", ciphertext));
   assert.throws(() => unseal("one", "instagram", ciphertext));
   const summary = resendAdapter.summary(data, true, "v1");
   assert.ok(!("apiKey" in summary || "secret" in summary));
-  assert.equal(configSchema.safeParse({ ...data, secret: "" }).success, false);
-  assert.equal(
+  assert.strictEqual(
+    configSchema.safeParse({ ...data, secret: "" }).success,
+    false,
+  );
+  assert.strictEqual(
     configSchema.safeParse({ ...data, mode: "webhook" }).success,
     false,
   );
-  assert.equal(
+  assert.strictEqual(
     configSchema.safeParse({ ...data, mode: "manual", secret: "" }).success,
     true,
   );

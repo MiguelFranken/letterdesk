@@ -1,50 +1,53 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: local_ci_only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm db:check
-      - name: Check for missing migration files
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - name: Install dependencies and prepare PostgreSQL
         run: |
+          docker pull postgres:17-alpine &
+          pull=$!
+          pnpm install --frozen-lockfile
+          wait "$pull"
+      - name: Check migration history and schema drift
+        run: |
+          pnpm db:check
           pnpm db:generate
           test -z "$(git status --porcelain -- drizzle)"
-      - name: Verify migrations on disposable Postgres
-        env:
-          DATABASE_URL: postgres://postgres:local_ci_only@localhost:5432/postgres
+      - name: Typecheck and run all Vitest projects
         run: |
-          pnpm db:migrate
-          pnpm db:migrate
-      - name: Verify tenant boundaries with a restricted role
-        env:
-          DATABASE_URL: postgres://postgres:local_ci_only@localhost:5432/postgres
-          LETTERDESK_DATABASE_URL: postgres://letterdesk_runtime:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef@localhost:5432/postgres
-          CONNECTOR_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-          DELIVERY_TEST_TENANT: 00000000-0000-4000-8000-000000000001
-          ISOLATION_TEST_TENANT: 00000000-0000-4000-8000-000000000001
-        run: |
-          node db/setup-runtime.mjs
-          pnpm test
-      - run: pnpm typecheck
+          pnpm typecheck &
+          types=$!
+          pnpm test:coverage
+          wait "$types"
+      - uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'db/**', '*.config.*', 'tsconfig.json') }}
+          restore-keys: |
+            next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build

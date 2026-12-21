@@ -1,7 +1,6 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { test, assert, expect } from "vitest";
 import { createHmac } from "node:crypto";
-import { verifyEvent } from "../lib/connectors/ingress";
+import { verifyEvent } from "@/lib/connectors/ingress";
 
 test("webhook fails closed and verifies raw event signatures without sending mail", async () => {
   const body = JSON.stringify({ type: "email.sent", data: {} });
@@ -22,11 +21,11 @@ test("webhook fails closed and verifies raw event signatures without sending mai
     address: "inbox@example.org",
     secret: "whsec_" + Buffer.from("test").toString("base64"),
   };
-  await assert.rejects(verifyEvent(request("bad"), config));
+  await expect(verifyEvent(request("bad"), config)).rejects.toThrow();
   const signature = createHmac("sha256", "test")
     .update("evt_test." + time + "." + body)
     .digest("base64");
-  assert.equal(
+  assert.strictEqual(
     (await verifyEvent(request(signature), config)).type,
     "email.sent",
   );

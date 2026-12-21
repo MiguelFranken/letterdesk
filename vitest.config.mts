@@ -1,0 +1,38 @@
+import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+
+export default defineConfig({
+  envDir: false,
+  resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
+  test: {
+    unstubEnvs: true,
+    unstubGlobals: true,
+    restoreMocks: true,
+    coverage: {
+      provider: "v8",
+      thresholds: { lines: 85, statements: 80, branches: 70, functions: 80 },
+      include: [
+        "lib/**/*.{ts,tsx}",
+        "app/**/*actions.ts",
+        "app/api/**/route.ts",
+      ],
+      reporter: ["text", "html", "json-summary"],
+    },
+    projects: [
+      {
+        extends: true,
+        test: { name: "unit", include: ["tests/unit/**/*.test.ts"] },
+      },
+      {
+        extends: true,
+        test: {
+          name: "integration",
+          include: ["tests/integration/**/*.test.ts"],
+          globalSetup: ["./tests/integration/postgres.ts"],
+          setupFiles: ["./tests/integration/setup.ts"],
+          testTimeout: 15000,
+        },
+      },
+    ],
+  },
+});

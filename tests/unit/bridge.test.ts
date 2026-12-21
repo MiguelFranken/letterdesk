@@ -1,7 +1,6 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { test, assert } from "vitest";
 import { createHmac } from "node:crypto";
-import { verifyBridge } from "../lib/connectors/ingress";
+import { verifyBridge } from "@/lib/connectors/ingress";
 
 test("bridge rejects unsigned, altered, stale and malformed payloads before database access", async () => {
   const secret = "fixture".repeat(8);
@@ -26,9 +25,9 @@ test("bridge rejects unsigned, altered, stale and malformed payloads before data
       },
     );
   }
-  assert.equal(await post("{}", Date.now(), "tampered"), 401);
-  assert.equal(await post("{}", Date.now() - 400000), 401);
-  assert.equal(await post("{}"), 422);
+  assert.strictEqual(await post("{}", Date.now(), "tampered"), 401);
+  assert.strictEqual(await post("{}", Date.now() - 400000), 401);
+  assert.strictEqual(await post("{}"), 422);
   const event = {
     id: "test",
     recipient: "inbox@example.org",
@@ -39,7 +38,7 @@ test("bridge rejects unsigned, altered, stale and malformed payloads before data
     parent: null,
     createdAt: new Date().toISOString(),
   };
-  assert.equal(
+  assert.strictEqual(
     await post(JSON.stringify({ ...event, recipient: "other@example.org" })),
     403,
   );

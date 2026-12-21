@@ -28,6 +28,22 @@ Each account belongs to one workspace and one team at a time. Teams are organiza
 
 Invites expire after 24 hours and require the invited address. Register or sign in from the invitation link, then choose Join team. If you confirm in another tab, reopen the invitation there or paste the included code. Each workspace allows ten pending invitations and up to twenty invitations per hour.
 
+## Testing
+
+Install dependencies with `pnpm install --frozen-lockfile`. No application credentials or running app are required.
+
+| Command | Scope |
+| --- | --- |
+| `pnpm test:unit` | Pure logic, validation, signatures and email rendering. No Docker required. |
+| `pnpm test:watch` | Rerun affected unit tests during development. |
+| `pnpm test:integration` | Real PostgreSQL, Better Auth, server actions, webhook handlers and simulated provider calls. |
+| `pnpm test` | Both Vitest projects. |
+| `pnpm test:coverage` | Both projects with V8 coverage and thresholds for libraries, API routes and actions. Open `coverage/index.html`. |
+
+For integration tests, start Docker locally. Vitest creates one disposable PostgreSQL 17 container per run, publishes a random loopback port, applies the migrations twice, and provisions the restricted runtime role. The first run may download the image. Tests use generated credentials and independent workspaces. The container is removed at teardown. A missing Docker daemon fails the run. Never supply production database URLs for tests.
+
+Put new `*.test.ts` files in `tests/unit` or `tests/integration`. Use the tenant fixture for database tests and mock outbound requests. GitHub Actions also checks schema drift, TypeScript and the production build.
+
 ## Upgrade the original inbox
 
 Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm exec tsx db/provision.ts --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the connector settings.
@@ -48,7 +64,7 @@ Add future adapters to lib/connectors/catalog.ts. Provide a server-side schema, 
 
 ## Access and testing
 
-Better Auth email/password accounts have one workspace membership per user. Only owners can change connectors. Runtime mail, notes, settlements and connectors use Postgres row-level security with transaction-local workspace scope. Derive this scope from the signed-in user for every server action. Test with `pnpm typecheck`, `pnpm db:check`, `pnpm test` and `pnpm build`. CI runs the restricted-role and simulated delivery tests on disposable Postgres. Never set DELIVERY_TEST_TENANT on a live mailbox.
+Better Auth email/password accounts have one workspace membership per user. Only owners can change connectors. Runtime mail, notes, settlements and connectors use Postgres row-level security with transaction-local workspace scope. Derive this scope from the signed-in user for every server action. Test with `pnpm typecheck`, `pnpm db:check`, `pnpm test` and `pnpm build`. CI runs the restricted-role and simulated delivery tests on disposable Postgres.
 
 The handler acknowledges after Workflow accepts the event. Steps retrieve mail, deduplicate on provider ID and link replies via In-Reply-To. Outgoing mail uses the stored reply UUID as a Resend idempotency key. Sent means provider acceptance. Inspect failed or stuck jobs in Vercel Workflows and verify Resend delivery before resending. A crash between saving a pending reply and starting the workflow can require manual recovery.
 

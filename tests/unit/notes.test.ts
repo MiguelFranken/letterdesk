@@ -1,8 +1,7 @@
-import { test } from "node:test";
-import assert from "node:assert/strict";
+import { test, assert } from "vitest";
 import { randomUUID } from "node:crypto";
-import { noteInput, replyInput } from "../lib/validation";
-import { inboxRevision, receivedDigest, settledThreads } from "../lib/revision";
+import { noteInput, replyInput } from "@/lib/validation";
+import { inboxRevision, receivedDigest, settledThreads } from "@/lib/revision";
 
 test("private notes have no customer delivery fields and cannot be parsed as replies", () => {
   const note = { thread: randomUUID(), body: " Handoff " };
@@ -10,7 +9,7 @@ test("private notes have no customer delivery fields and cannot be parsed as rep
     ...note,
     body: "Handoff",
   });
-  assert.equal(replyInput.safeParse(note).success, false);
+  assert.strictEqual(replyInput.safeParse(note).success, false);
   for (const invalid of [
     { author: "Fake" },
     { body: " " },
@@ -18,7 +17,10 @@ test("private notes have no customer delivery fields and cannot be parsed as rep
     { body: "x".repeat(10001) },
     { recipient: "someone@example.org" },
   ])
-    assert.equal(noteInput.safeParse({ ...note, ...invalid }).success, false);
+    assert.strictEqual(
+      noteInput.safeParse({ ...note, ...invalid }).success,
+      false,
+    );
 });
 
 test("notes refresh the timeline independently of mail and settlement", () => {
@@ -26,8 +28,11 @@ test("notes refresh the timeline independently of mail and settlement", () => {
   const thread = randomUUID();
   const incoming = [{ id, thread, status: "received" as const }];
   const notes = [{ id: randomUUID() }, { id: randomUUID() }];
-  assert.notEqual(inboxRevision(incoming), inboxRevision(incoming, notes));
-  assert.equal(
+  assert.notStrictEqual(
+    inboxRevision(incoming),
+    inboxRevision(incoming, notes),
+  );
+  assert.strictEqual(
     inboxRevision(incoming, notes),
     inboxRevision(incoming, [...notes].reverse()),
   );

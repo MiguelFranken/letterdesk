@@ -1,0 +1,143 @@
+import { randomUUID, createHmac } from "node:crypto";
+import { expect, vi, test } from "vitest";
+import { createTenant } from "./fixtures";
+import { scoped } from "@/lib/db";
+import { messages, notes, settlements } from "@/db/schema";
+import { active, saveConnector } from "@/lib/connectors/resend";
+import { POST } from "@/app/api/webhooks/bridge/route";
+import { GET } from "@/app/api/inbox/revision/route";
+import { addNote, setSettled, reply } from "@/app/actions";
+import { inboxRevision, settledThreads } from "@/lib/revision";
+
+const { session, start } = vi.hoisted(() => ({
+  session: vi.fn(),
+  start: vi.fn(),
+}));
+vi.mock("@/lib/session", () => ({
+  identity: session,
+  requireIdentity: session,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("workflow/api", () => ({ start }));
+
+async function mailbox() {
+  const tenant = await createTenant();
+  const form = new FormData();
+  const secret = randomUUID();
+  const address = "support@example.org";
+  for (const [key, value] of Object.entries({
+    address,
+    secret,
+    apiKey: "re_" + randomUUID(),
+    mode: "bridge",
+    enabled: "on",
+  }))
+    form.set(key, value);
+  expect(await saveConnector(tenant, form)).toBe(true);
+  const event = {
+    id: randomUUID(),
+    sender: "person@example.org",
+    recipient: address,
+    subject: "Question",
+    text: "Hello",
+    messageId: "<first@example.org>",
+    parent: null,
+    createdAt: new Date().toISOString(),
+  };
+  async function post(extra: Record<string, string> = {}, target = tenant) {
+    const body = JSON.stringify({ ...event, ...extra });
+    const time = Date.now().toString();
+    const signature = createHmac("sha256", secret)
+      .update(time + "." + body)
+      .digest("hex");
+    const res = await POST(
+      new Request(
+        "https://example.org/api/webhooks/bridge?workspace=" + target,
+        {
+          method: "POST",
+          body,
+          headers: { "x-bridge-time": time, "x-bridge-signature": signature },
+        },
+      ),
+    );
+    return res.status;
+  }
+  const rows = () => scoped(tenant, (tx) => tx.select().from(messages));
+  return { tenant, post, rows, form };
+}
+
+test("concurrent retries deduplicate per tenant and signatures cannot cross workspaces", async () => {
+  const a = await mailbox(),
+    b = await mailbox();
+  const id = randomUUID();
+  expect(
+    await Promise.all([a.post({ id }), a.post({ id }), b.post({ id })]),
+  ).toEqual([204, 204, 204]);
+  expect(await a.post({}, b.tenant)).toBe(401);
+  expect(await a.rows()).toHaveLength(1);
+  expect(await b.rows()).toHaveLength(1);
+});
+
+test("notes and settlement match the polling digest, late replies reopen only the right thread", async () => {
+  const { tenant, post, rows } = await mailbox();
+  session.mockReturnValue({ tenant, name: "Alex" });
+  expect(await post()).toBe(204);
+  const [first] = await rows();
+  const snapshot = {
+    thread: first.thread,
+    received: [first.id],
+    settled: true,
+  };
+  expect(await setSettled(snapshot)).toBe(true);
+  await addNote({ thread: first.thread, body: "Private handoff" });
+  const [note] = await scoped(tenant, (tx) => tx.select().from(notes));
+  const [state] = await scoped(tenant, (tx) => tx.select().from(settlements));
+  expect(note.author).toBe("Alex");
+  const settled = { ...first, settlement: state.receivedDigest };
+  expect(await (await GET()).text()).toBe(inboxRevision([settled], [note]));
+  expect(settledThreads([settled])).toEqual([first.thread]);
+  const followUp = {
+    parent: "<first@example.org>",
+    id: randomUUID(),
+    messageId: "<next@example.org>",
+  };
+  await post(followUp);
+  expect(await setSettled(snapshot)).toBe(false);
+  expect(
+    settledThreads(
+      (await rows()).map((m) => ({ ...m, settlement: state.receivedDigest })),
+    ),
+  ).toEqual([]);
+  await post({ ...followUp, id: randomUUID(), sender: "other@example.org" });
+  expect((await rows()).filter((m) => m.thread === first.thread)).toHaveLength(
+    2,
+  );
+  expect(new Set((await rows()).map((m) => m.thread)).size).toBe(2);
+});
+
+test("stale connector edits fail and disabled connectors cannot receive", async () => {
+  const { tenant, post, form } = await mailbox();
+  const saved = await active(tenant);
+  expect(await saveConnector(tenant, form)).toBe(false);
+  form.set("version", saved.version);
+  form.delete("enabled");
+  form.delete("apiKey");
+  expect(await saveConnector(tenant, form)).toBe(true);
+  await expect(active(tenant)).rejects.toThrow("unavailable");
+  expect(await post()).toBe(404);
+});
+
+test("a failed workflow enqueue records one failed reply, even after a duplicate submit", async () => {
+  const { tenant, post, rows } = await mailbox();
+  await post();
+  const [parent] = await rows();
+  session.mockReturnValue({ tenant });
+  start.mockRejectedValueOnce(Error("offline"));
+  const id = randomUUID();
+  await reply(parent.thread, "Confirmed", id);
+  await reply(parent.thread, "Confirmed", id);
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(await rows()).toContainEqual(
+    expect.objectContaining({ id, status: "failed", recipient: parent.sender }),
+  );
+});

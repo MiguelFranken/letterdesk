@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import { test, vi, expect } from "vitest";
+import { POST } from "@/app/api/auth/[...all]/route";
+import { confirmAddress, onboard, changeTeam } from "@/app/team-actions";
+import { identity } from "@/lib/session";
+
+const headers = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({ headers }));
+const origin = "http://localhost:3000";
+function request(path: string, body: object, source = origin) {
+  return POST(
+    new Request(origin + "/api/auth/" + path, {
+      method: "POST",
+      headers: {
+        origin: source,
+        "content-type": "application/json",
+        "x-real-ip": "127.0.0.1",
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+test("registration requires a confirmed address before onboarding and sign-out revokes access", async () => {
+  vi.stubEnv("BETTER_AUTH_URL", origin);
+  vi.stubEnv("BETTER_AUTH_SECRET", randomUUID());
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("LETTERDESK_FROM", "app@example.org");
+  const credentials = {
+    email: randomUUID() + "@example.org",
+    password: randomUUID(),
+    name: "Owner",
+  };
+  const fetchMail = vi.fn(async (_url: unknown, _options: RequestInit) =>
+    Response.json({ id: randomUUID() }),
+  );
+  vi.stubGlobal("fetch", fetchMail);
+  expect(
+    (await request("sign-up/email", credentials, "https://other.example.org"))
+      .status,
+  ).toBe(403);
+  expect((await request("sign-up/email", credentials)).status).toBe(200);
+  expect(fetchMail).toHaveBeenCalledTimes(1);
+  const mail = JSON.parse(String(fetchMail.mock.calls[0][1].body));
+  expect(mail.to).toContain(credentials.email);
+  const token = mail.html.match(/#verify=([^"]+)/)?.[1];
+  expect(token).toBeTruthy();
+  expect((await request("sign-in/email", credentials)).status).toBe(403);
+  expect(await confirmAddress(token)).toBe(true);
+  const response = await request("sign-in/email", credentials);
+  expect(response.status).toBe(200);
+  const cookie = response.headers
+    .getSetCookie()
+    .map((v) => v.split(";")[0])
+    .join("; ");
+  headers.mockReturnValue(new Headers({ cookie }));
+  expect(await identity()).toBeNull();
+  expect(await onboard({ mode: "create", name: "Support" })).toBe(true);
+  expect(await identity()).toMatchObject({ owner: true, workspace: "Support" });
+  const who = await identity();
+  const { roster } = await import("@/lib/teams");
+  const invite = {
+    kind: "invite" as const,
+    team: who!.team,
+    email: "member@example.org",
+  };
+  fetchMail.mockRejectedValueOnce(Error("offline"));
+  await expect(changeTeam(invite)).rejects.toThrow(
+    "Invitation delivery failed",
+  );
+  expect((await roster(who!.tenant, true)).invites).toHaveLength(0);
+  expect(await changeTeam(invite)).toBe(true);
+  expect((await roster(who!.tenant, true)).invites).toHaveLength(1);
+  const logout = await POST(
+    new Request(origin + "/api/auth/sign-out", {
+      method: "POST",
+      headers: { cookie, origin, "content-type": "application/json" },
+      body: "{}",
+    }),
+  );
+  expect(logout.ok).toBe(true);
+  expect(await identity()).toBeNull();
+});
+
+test("auth endpoints reject unlisted flows and invalid signup names before sending mail", async () => {
+  vi.stubEnv("BETTER_AUTH_URL", origin);
+  expect((await request("delete-user", {})).status).toBe(404);
+  expect(
+    (await request("sign-up/email", { name: " ", email: "test@example.org" }))
+      .status,
+  ).toBe(400);
+  expect(await confirmAddress("")).toBe(false);
+});

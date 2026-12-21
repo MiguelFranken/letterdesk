@@ -1,13 +1,12 @@
-import { test } from "node:test";
-import assert from "node:assert/strict";
+import { test, assert } from "vitest";
 import {
   groupThreads,
   mailboxOf,
   searchThreads,
   optimisticSettlement,
   prependOnce,
-} from "../lib/inbox";
-import type { Message } from "../lib/mail";
+} from "@/lib/inbox";
+import type { Message } from "@/lib/mail";
 
 const incoming: Message = {
   id: "1",
@@ -42,7 +41,7 @@ test("group once in inbox order and match older mail across reply directions", (
     ["support@example.org", "sales@example.org"],
   );
   assert.deepEqual(searchThreads(groups, "BOOKING"), [groups[0]]);
-  assert.equal(searchThreads(groups, ""), groups);
+  assert.strictEqual(searchThreads(groups, ""), groups);
 });
 test("independent optimistic changes preserve the server snapshot for rollback", () => {
   const base = { settled: new Set(["b"]), pending: new Set<string>() };
@@ -51,7 +50,7 @@ test("independent optimistic changes preserve the server snapshot for rollback",
   assert.deepEqual([...base.settled], ["b"]);
   assert.deepEqual([...b.settled], ["a"]);
   assert.deepEqual([...b.pending], ["a", "b"]);
-  assert.equal(base.pending.size, 0);
+  assert.strictEqual(base.pending.size, 0);
 });
 test("confirmed messages replace pending previews without duplicates", () => {
   const sent = { ...outgoing, status: "sent" as const };
