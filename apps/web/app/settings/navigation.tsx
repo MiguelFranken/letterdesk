@@ -5,6 +5,7 @@ import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import Link from "next/link";
 import {
   Zap,
+  BookOpen,
   KeyRound,
   Users,
   Plug,
@@ -20,6 +21,7 @@ const icons = {
   teams: Users,
   channels: Plug,
   agent: MousePointer2,
+  memory: BookOpen,
   connectors: Server,
   account: UserRound,
 };

@@ -35,6 +35,7 @@ export function ReplySuggestion({
   const [ticket, setTicket] = useState("");
   const [error, setError] = useState(false);
   const [busy, start] = useTransition();
+  const [original] = useState(draft.body);
   const [base, setBase] = useState(draft.body);
   const changed = text.trim() !== base;
   const editedBy = changed ? editor : draft.editedBy;
@@ -54,7 +55,12 @@ export function ReplySuggestion({
         if (operation === "send") await confirmDraft(ticket);
         else if (operation === "discard") await discardDraft(draft.id, version);
         else {
-          const result = await reviewDraft({ id: draft.id, version, text });
+          const result = await reviewDraft({
+            id: draft.id,
+            version,
+            text,
+            original,
+          });
           setVersion(result.version);
           attachDraft(
             { id: draft.id, version: result.version, body: text.trim() },

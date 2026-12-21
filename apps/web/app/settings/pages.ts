@@ -34,6 +34,14 @@ export const pages = [
   },
   {
     group: "Reply agent",
+    id: "memory",
+    title: "Memory",
+    description:
+      "Review what the agent learns from sent replies. Add or remove writing preferences and stable facts for each team.",
+    private: true,
+  },
+  {
+    group: "Reply agent",
     id: "connectors",
     title: "Connectors",
     description:
