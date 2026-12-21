@@ -22,6 +22,22 @@ vi.mock("eve/client", () => ({
     sessions = { create, attach };
   },
 }));
+function render(text: string) {
+  return [
+    {
+      type: "call.requested",
+      data: {
+        callId: "ui",
+        capability: { name: "render_ui", kind: "tool" },
+        input: { type: "Reply", props: { text } },
+      },
+    },
+    {
+      type: "call.settled",
+      data: { callId: "ui", outcome: "completed", output: { rendered: true } },
+    },
+  ];
+}
 const origin = "https://example.org";
 function ask(
   thread: string,
@@ -86,6 +102,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   create.mockResolvedValue({
     session: { end },
     delivery: {
+      stream: () => [],
       result: async () => ({ status: "completed", reply: "Draft text" }),
     },
   });
@@ -99,9 +116,9 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   create.mockResolvedValueOnce({
     session: { end },
     delivery: {
+      stream: () => render("Hello there!"),
       result: async () => ({
         status: "completed",
-        reply: "[[reply]]\nHello there!",
       }),
     },
   });
@@ -136,15 +153,23 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
           data: { kind: "text", partId: "intro", delta: "Checking..." },
         };
         yield {
-          type: "content.delta",
-          data: { kind: "text", partId: "a", delta: "[[rep" },
+          type: "call.input",
+          data: { name: "lookup", callId: "private", delta: "secret" },
         };
         yield {
-          type: "content.delta",
-          data: { partId: "a", delta: "ly]]\nHello" },
+          type: "call.input",
+          data: { name: "render_ui", callId: "ui", delta: '{"type":"Reply",' },
+        };
+        yield {
+          type: "call.input",
+          data: { callId: "ui", delta: '"props":{"text":"Hello' },
         };
         await gate.promise;
-        yield { type: "content.delta", data: { partId: "a", delta: " world" } };
+        yield {
+          type: "call.input",
+          data: { callId: "ui", delta: ' world"}}' },
+        };
+        yield* render("Hello world");
         yield {
           type: "content.delta",
           data: { partId: "r", delta: "private" },
@@ -152,7 +177,6 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       },
       result: async () => ({
         status: "completed",
-        reply: "[[reply]]\nHello world",
       }),
     },
   });
@@ -277,6 +301,7 @@ test("approval continues only the original member's scoped session", async () =>
   expect(attach).not.toHaveBeenCalled();
   identity.mockResolvedValue(first);
   const respond = vi.fn<() => Promise<unknown>>(async () => ({
+    stream: () => [],
     result: async () => ({ status: "completed", reply: "Approved" }),
   }));
   attach.mockReturnValue({ respond, end });

@@ -1,5 +1,5 @@
 "use client";
-import { AgentReply } from "./agent-reply";
+import { GeneratedUi } from "./ui-registry";
 import type { AttachDraft } from "./reply-draft";
 import type { ReplyDraft } from "@/lib/reply-drafts";
 import { reviewDraft, confirmDraft } from "@/app/actions";
@@ -343,7 +343,7 @@ export function DraftPanel({
                     Working…
                   </p>
                 ) : kind === "reply" && i === activeCard ? (
-                  <AgentReply
+                  <GeneratedUi
                     streaming={streaming}
                     text={reply}
                     recipient={recipient}

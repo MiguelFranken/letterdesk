@@ -1,4 +1,5 @@
-import { draftStream, draftResult } from "@/lib/draft-stream";
+import { AgentUiStream } from "@/lib/agent-ui-stream";
+import { draftStream } from "@/lib/draft-stream";
 import { createHash } from "node:crypto";
 import { seal, unseal } from "@/lib/vault";
 import { list } from "@/lib/mcp/store";
@@ -170,18 +171,33 @@ export async function POST(req: Request) {
         })()
       : await client.sessions.create({ message });
     if (!delivery) return Response.json({ reply: "Tool request cancelled." });
-    const complete = async (emit?: (partId: string, delta: string) => void) => {
+    const complete = async (emit?: (event: unknown) => void) => {
       let waiting = false;
       try {
-        if (emit) {
-          // Eve may omit kind on subsequent deltas for the same part.
-          const textParts = new Set<string>();
-          for await (const event of delivery.stream({ signal: req.signal })) {
-            if (event.type !== "content.delta" || event.scope?.taskId) continue;
+        const ui = new AgentUiStream();
+        const textParts = new Set<string>();
+        for await (const event of delivery.stream({ signal: req.signal })) {
+          if (event.scope?.taskId) continue;
+          if (event.type === "call.input" && emit) {
+            const patch = await ui.append(event.data);
+            if (patch) emit(patch);
+          } else if (event.type === "call.requested") {
+            const { capability, callId, input, inputError } = event.data;
+            if (
+              capability.name === "render_ui" &&
+              !capability.remote &&
+              !inputError
+            ) {
+              const patch = ui.requested(callId, input);
+              if (patch) emit?.(patch);
+            }
+          } else if (event.type === "call.settled") {
+            ui.settle(event.data.callId, event.data.outcome === "completed");
+          } else if (event.type === "content.delta" && emit) {
             const { kind, partId, delta } = event.data;
             if (kind === "text") textParts.add(partId);
             else if (kind !== undefined) textParts.delete(partId);
-            if (textParts.has(partId)) emit(partId, delta);
+            if (textParts.has(partId)) emit({ partId, delta });
           }
         }
         // Replay the same delivery through Eve's reducer for canonical text and approvals.
@@ -208,11 +224,15 @@ export async function POST(req: Request) {
             { headers: { "Cache-Control": "no-store" } },
           );
         }
-        if (result.status !== "completed" || !result.reply?.trim())
-          return fail(502);
-        return Response.json(draftResult(result.reply), {
-          headers: { "Cache-Control": "no-store" },
-        });
+        if (result.status !== "completed") return fail(502);
+        const reply = ui.result?.props.text ?? result.reply?.trim();
+        if (!reply) return fail(502);
+        return Response.json(
+          ui.result ? { reply, kind: "reply", ready: true } : { reply },
+          {
+            headers: { "Cache-Control": "no-store" },
+          },
+        );
       } finally {
         if (!waiting) await session.end().catch(() => undefined);
       }
@@ -228,9 +248,7 @@ export async function POST(req: Request) {
             controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         };
         try {
-          const final = await complete((partId, delta) =>
-            send({ partId, delta }),
-          );
+          const final = await complete(send);
           send(final.ok ? await final.json() : { error: true });
         } catch {
           send({ error: true });
