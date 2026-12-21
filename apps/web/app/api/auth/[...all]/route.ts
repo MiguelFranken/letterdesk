@@ -1,6 +1,8 @@
+import { unconfiguredPreview } from "@/lib/api/origin";
 import { auth } from "@/lib/session";
 // Enable only the flows the workspace exposes.
 export async function GET(request: Request) {
+  if (unconfiguredPreview()) return new Response(null, { status: 503 });
   if (new URL(request.url).pathname !== "/api/auth/oauth2/authorize")
     return new Response(null, { status: 404 });
   const url = new URL(request.url);
@@ -14,6 +16,7 @@ export async function GET(request: Request) {
   return auth().handler(new Request(url, request));
 }
 export async function POST(request: Request) {
+  if (unconfiguredPreview()) return new Response(null, { status: 503 });
   const url = new URL(request.url);
   if (
     [

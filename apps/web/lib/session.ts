@@ -1,3 +1,4 @@
+import { unconfiguredPreview } from "@/lib/api/origin";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { agentScopes } from "@letterdesk/api-contract";
 import { createHash } from "node:crypto";
@@ -78,7 +79,9 @@ export function auth() {
   return (instance ??= createAuth());
 }
 export const currentSession = cache(async () =>
-  auth().api.getSession({ headers: await headers() }),
+  unconfiguredPreview()
+    ? null
+    : auth().api.getSession({ headers: await headers() }),
 );
 export const identity = cache(async function identity() {
   const session = await currentSession();

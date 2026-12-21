@@ -1,3 +1,4 @@
+import { unconfiguredPreview } from "@/lib/api/origin";
 import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { RPCHandler } from "@orpc/server/fetch";
 import { scopes } from "@letterdesk/api-contract";
@@ -9,6 +10,7 @@ const handler = new RPCHandler(
   { plugins: [new RequestLimitHandlerPlugin({ maxBodySize: 256 * 1024 })] },
 );
 export async function POST(request: Request) {
+  if (unconfiguredPreview()) return new Response(null, { status: 503 });
   if (
     request.headers.get("origin") !==
     new URL(process.env.BETTER_AUTH_URL!).origin

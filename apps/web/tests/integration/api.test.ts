@@ -120,3 +120,18 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
   });
   expect(second.items[0].id).toBe(sourceId);
 });
+test("preview docs use the deployment origin without any production credentials", async () => {
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_URL", "preview.example.org");
+  vi.stubEnv("BETTER_AUTH_URL", undefined);
+  try {
+    const spec = await rest(
+      new Request("https://preview.example.org/api/v1/openapi.json"),
+    );
+    expect((await spec.json()).servers).toEqual([
+      { url: "https://preview.example.org/api/v1" },
+    ]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

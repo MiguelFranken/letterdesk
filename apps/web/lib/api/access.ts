@@ -1,3 +1,4 @@
+import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import {
@@ -17,7 +18,7 @@ export type Actor = {
   scopes: readonly string[];
 };
 export function resource() {
-  return new URL("/api/mcp", process.env.BETTER_AUTH_URL).href;
+  return new URL("/api/mcp", apiOrigin()).href;
 }
 export async function authenticate(
   req: Request,
@@ -26,7 +27,7 @@ export async function authenticate(
   const token = req.headers
     .get("authorization")
     ?.match(/^Bearer (\S{1,2048})$/i)?.[1];
-  if (!token) return null;
+  if (unconfiguredPreview() || !token) return null;
   const hash = tokenHash(token);
   if (mcp) {
     const [grant] = await db()

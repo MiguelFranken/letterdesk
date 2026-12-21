@@ -1,3 +1,4 @@
+import { apiOrigin } from "@/lib/api/origin";
 import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIGenerator } from "@orpc/openapi";
@@ -26,9 +27,7 @@ const handler = new OpenAPIHandler(router, {
               description:
                 "Create a scoped key in Settings → Developer access. Supply a UUID requestId for drafts and replies. Retry only with identical input. Follow nextCursor with the same filters. 120 calls per minute per key.",
             },
-            servers: [
-              { url: new URL(prefix, process.env.BETTER_AUTH_URL).href },
-            ],
+            servers: [{ url: new URL(prefix, apiOrigin()).href }],
             components: {
               securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
             },
