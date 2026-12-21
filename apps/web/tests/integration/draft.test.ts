@@ -88,6 +88,27 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   expect(await (await ask(thread)).json()).toEqual({ reply: "Draft text" });
   expect(end).toHaveBeenCalledOnce();
   expect(create.mock.calls[0][0].message).not.toContain("First");
+  const currentDraft = "Edited by operator ".repeat(400);
+  create.mockResolvedValueOnce({
+    session: { end },
+    delivery: {
+      result: async () => ({
+        status: "completed",
+        reply: "[[reply]]\nHello there!",
+      }),
+    },
+  });
+  expect(await (await ask(thread, { currentDraft })).json()).toEqual({
+    ready: true,
+    reply: "Hello there!",
+  });
+  expect(JSON.parse(create.mock.calls[1][0].message)).toMatchObject({
+    sidebar: true,
+    currentDraft,
+  });
+  expect((await ask(thread, { currentDraft: "x".repeat(30001) })).status).toBe(
+    400,
+  );
   const first = Promise.withResolvers<string>();
   const gate = Promise.withResolvers<void>();
   create.mockResolvedValueOnce({

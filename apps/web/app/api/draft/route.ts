@@ -1,4 +1,4 @@
-import { draftStream } from "@/lib/draft-stream";
+import { draftStream, draftResult } from "@/lib/draft-stream";
 import { createHash } from "node:crypto";
 import { seal, unseal } from "@/lib/vault";
 import { list } from "@/lib/mcp/store";
@@ -32,6 +32,7 @@ const input = z.strictObject({
     })
     .default("UTC"),
   request: z.string().trim().min(1).max(2000),
+  currentDraft: z.string().max(30000).optional(),
   history: z
     .array(
       z.strictObject({
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
     req.headers.get("content-type") !== "application/json"
   )
     return fail(403);
-  if (Number(req.headers.get("content-length")) > 160000) return fail(413);
+  if (Number(req.headers.get("content-length")) > 260000) return fail(413);
   const parsed = input.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(400);
   const { thread, demo, request, history } = parsed.data;
@@ -115,6 +116,8 @@ export async function POST(req: Request) {
     server: parsed.data.server,
   };
   const message = JSON.stringify({
+    sidebar: true,
+    currentDraft: parsed.data.currentDraft,
     history,
     request,
   });
@@ -203,10 +206,9 @@ export async function POST(req: Request) {
         }
         if (result.status !== "completed" || !result.reply?.trim())
           return fail(502);
-        return Response.json(
-          { reply: result.reply.trim() },
-          { headers: { "Cache-Control": "no-store" } },
-        );
+        return Response.json(draftResult(result.reply), {
+          headers: { "Cache-Control": "no-store" },
+        });
       } finally {
         if (!waiting) await session.end().catch(() => undefined);
       }
