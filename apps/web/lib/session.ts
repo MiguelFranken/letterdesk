@@ -78,11 +78,12 @@ let instance: ReturnType<typeof createAuth> | undefined;
 export function auth() {
   return (instance ??= createAuth());
 }
-export const currentSession = cache(async () =>
-  unconfiguredPreview()
+export const currentSession = cache(async () => {
+  const requestHeaders = await headers();
+  return unconfiguredPreview()
     ? null
-    : auth().api.getSession({ headers: await headers() }),
-);
+    : auth().api.getSession({ headers: requestHeaders });
+});
 export const identity = cache(async function identity() {
   const session = await currentSession();
   if (!session) return null;

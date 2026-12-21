@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import { unconfiguredPreview } from "@/lib/api/origin";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { auth } from "@/lib/session";
-export function GET(req: Request) {
+export async function GET(req: Request) {
+  await connection();
   if (unconfiguredPreview()) return new Response(null, { status: 503 });
   return oauthProviderAuthServerMetadata(auth())(req);
 }

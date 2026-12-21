@@ -84,7 +84,6 @@ export function SettingsNav({ owner }: { owner: boolean }) {
                       href={"/settings/" + p.id}
                       replace
                       scroll={false}
-                      prefetch={false}
                       aria-current={active === p.id ? "page" : undefined}
                       className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-ui text-muted-foreground hover:bg-selected hover:text-foreground aria-[current=page]:bg-selected aria-[current=page]:text-foreground"
                     >
