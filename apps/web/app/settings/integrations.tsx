@@ -176,7 +176,7 @@ export function Integrations({
                       name: String(form.get("name")),
                       modes: s.tools.map((t, i) => ({
                         name: t.name,
-                        mode: form.get("tool" + i) as "allow" | "ask" | "off",
+                        mode: form.get("tool" + i) as typeof t.mode,
                       })),
                     });
                   }}
@@ -191,35 +191,7 @@ export function Integrations({
                       defaultValue={s.name}
                     />
                   </label>
-                  <h4 className="font-medium">Tool permissions</h4>
-                  <p className="text-xs text-muted-foreground">
-                    All members share this account. Only allow automatic reads
-                    if you trust the provider’s read-only labels.
-                  </p>
-                  {!s.tools.length && (
-                    <p>No tools found. Test the connection to refresh.</p>
-                  )}
-                  <div className="max-h-80 divide-y overflow-auto">
-                    {s.tools.map((t, i) => (
-                      <label
-                        key={t.name}
-                        className="flex items-center justify-between gap-2 py-2 text-ui"
-                      >
-                        <span className="wrap-anywhere">{t.name}</span>
-                        <select
-                          name={"tool" + i}
-                          defaultValue={t.mode}
-                          className="rounded-md border bg-background p-1.5"
-                        >
-                          <option value="off">Off</option>
-                          <option value="ask">Ask every time</option>
-                          {t.readOnly && (
-                            <option value="allow">Allow reads</option>
-                          )}
-                        </select>
-                      </label>
-                    ))}
-                  </div>
+                  <ToolPermissions tools={s.tools} />
                   <Button disabled={pending} type="submit">
                     Save changes
                   </Button>
@@ -263,8 +235,10 @@ export function Integrations({
             Add an MCP server
           </h3>
           <p className="text-ui text-muted-foreground">
-            Everyone in this workspace will use the account you authorize.
-            Connect only trusted servers.
+            Everyone in this workspace will use the account you authorize. All
+            tools start enabled without confirmation in chat, including tools
+            that can change or delete data. Choose the narrowest access
+            available during authorization.
           </p>
           <label className="block">
             Name
@@ -306,5 +280,102 @@ export function Integrations({
         </form>
       </dialog>
     </section>
+  );
+}
+
+function ToolPermissions({ tools }: { tools: Rows[number]["tools"] }) {
+  const [query, setQuery] = useState("");
+  const [modes, setModes] = useState(() => tools.map((t) => t.mode));
+  const count = modes.filter((m) => m === "allow" || m === "chat").length;
+  const match = (name: string) =>
+    name.toLowerCase().includes(query.trim().toLowerCase());
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-medium">Tool permissions</h4>
+        <span className="text-xs text-muted-foreground">
+          {count} automatic · {modes.filter((m) => m === "ask").length} ask ·{" "}
+          {modes.filter((m) => m === "off").length} off
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Automatic tools run without confirmation for everyone in this workspace.
+        Automations can only use allowed reads. “Reads only” turns off every
+        tool without a read-only classification.
+      </p>
+      {!tools.length ? (
+        <p>No tools found. Test the connection to refresh.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="min-w-32 flex-1"
+              aria-label="Search tools"
+              placeholder="Search tools…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModes(tools.map(() => "chat"))}
+            >
+              Allow all in chat
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!tools.some((t) => t.readOnly)}
+              onClick={() =>
+                setModes(tools.map((t) => (t.readOnly ? "allow" : "off")))
+              }
+            >
+              Reads only
+            </Button>
+          </div>
+          <div className="max-h-80 divide-y overflow-auto">
+            {tools.map((t, i) => (
+              <label
+                key={t.name}
+                className={
+                  match(t.name)
+                    ? "flex items-center justify-between gap-2 py-2 text-ui"
+                    : "hidden"
+                }
+              >
+                <span className="min-w-0 wrap-anywhere">
+                  {t.name}{" "}
+                  {t.readOnly && (
+                    <span className="text-xs text-muted-foreground">
+                      Read-only
+                    </span>
+                  )}
+                </span>
+                <select
+                  name={"tool" + i}
+                  value={modes[i]}
+                  onChange={(e) => {
+                    const next = [...modes];
+                    next[i] = e.target.value as typeof t.mode;
+                    setModes(next);
+                  }}
+                  className="rounded-md border bg-background p-1.5"
+                >
+                  <option value="chat">Allow in chat</option>
+                  {t.readOnly && <option value="allow">Always allow</option>}
+                  <option value="ask">Ask every time</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+            ))}
+            {!tools.some((t) => match(t.name)) && (
+              <p className="py-2 text-ui text-muted-foreground">
+                No matching tools
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </>
   );
 }

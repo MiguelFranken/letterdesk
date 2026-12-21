@@ -18,7 +18,9 @@ import { checkDestination } from "./network";
 import { checkedRule } from "../automation-scope";
 import { z } from "zod";
 
-type Attempt = { pending?: { state: string; user: string; expires: number } };
+type Attempt = {
+  pending?: { state: string; user: string; expires: number; initial?: boolean };
+};
 export type Actor = { tenant: string; userId: string };
 const kind = (row: Server) => "integration:" + row.environment + ":" + row.id;
 const encrypt = (row: Server, data: Attempt) =>
@@ -127,7 +129,12 @@ export async function begin(who: Actor, input: NewServer | string) {
     const row = await locked(tx, who, id);
     const state = id + "." + crypto.randomUUID();
     const data: Attempt = {
-      pending: { state, user: who.userId, expires: Date.now() + 600000 },
+      pending: {
+        initial: typeof input !== "string",
+        state,
+        user: who.userId,
+        expires: Date.now() + 600000,
+      },
     };
     try {
       const callback = new URL(
@@ -163,25 +170,37 @@ export async function begin(who: Actor, input: NewServer | string) {
 }
 async function discover(
   row: Server,
-
   who: Actor,
   call?: Call,
+  chatOnly = false,
 ) {
   const bearer = await credentials(row, who.userId).access();
-  return readServer(row.url, bearer, call);
+  const reviewed =
+    call &&
+    row.tools.some((t) => t.name === call.name && t.reviewedRead && t.readOnly);
+  return readServer(row.url, bearer, call, reviewed, chatOnly);
 }
 function policies(
   tools: Awaited<ReturnType<typeof readServer>>["tools"],
   previous: ToolPolicy[],
+  initial = false,
 ) {
   return tools.map((t) => {
-    const readOnly = !!t.annotations?.readOnlyHint;
     const old = previous.find((p) => p.name === t.name);
+    const reviewedRead =
+      old?.reviewedRead === true && t.annotations?.readOnlyHint === undefined;
+    const readOnly = t.annotations?.readOnlyHint ?? reviewedRead;
+    // Refreshes must never silently expand an existing allowlist.
     const mode =
       old?.mode === "allow" && !readOnly
-        ? "ask"
-        : (old?.mode ?? (previous.length ? "off" : "ask"));
-    return { name: t.name, readOnly, mode } satisfies ToolPolicy;
+        ? "off"
+        : (old?.mode ?? (initial ? (readOnly ? "allow" : "chat") : "off"));
+    return {
+      name: t.name,
+      readOnly,
+      mode,
+      ...(reviewedRead ? { reviewedRead: true } : {}),
+    } satisfies ToolPolicy;
   });
 }
 export async function finish(who: Actor, state: string, denied = false) {
@@ -207,13 +226,7 @@ export async function finish(who: Actor, state: string, denied = false) {
         {
           status: "connected",
           config: "",
-          tools: policies(
-            tools,
-            row.tools.map((t) => ({
-              ...t,
-              mode: t.mode === "off" ? "off" : "ask",
-            })),
-          ),
+          tools: policies(tools, row.tools, data.pending.initial),
         },
         "authorization.completed",
       );
@@ -239,7 +252,10 @@ export const changeSchema = z.discriminatedUnion("kind", [
     version: z.uuid(),
     modes: z
       .array(
-        z.object({ name: z.string(), mode: z.enum(["off", "ask", "allow"]) }),
+        z.object({
+          name: z.string(),
+          mode: z.enum(["off", "ask", "allow", "chat"]),
+        }),
       )
       .max(500),
   }),
@@ -330,8 +346,13 @@ export async function invoke(
     const enabled = row.tools.filter((t) =>
       automation ? t.mode === "allow" && t.readOnly : t.mode !== "off",
     );
+    const chatOnly =
+      !automation &&
+      !!call &&
+      enabled.some((t) => t.mode === "chat" && t.name === call.name);
     if (
       call &&
+      !chatOnly &&
       !enabled.some(
         (t) =>
           t.name === call.name &&
@@ -340,12 +361,18 @@ export async function invoke(
     )
       throw Error("Approval required");
     try {
-      const result = await discover(row, who, call);
+      const result = await discover(row, who, call, chatOnly);
       await audit(
         tx,
         who,
         id,
-        call ? (call.approved ? "tool.approved" : "tool.read") : "discovery",
+        chatOnly
+          ? "tool.chat"
+          : call
+            ? call.approved
+              ? "tool.approved"
+              : "tool.read"
+            : "discovery",
       );
       return {
         ...result,

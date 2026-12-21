@@ -109,6 +109,9 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   expect(
     await scoped(tenant, (tx) => tx.select().from(agentProfiles)),
   ).toMatchObject([{ voice: "Warm" }]);
+  let searchAnnotations:
+    | { readOnlyHint?: boolean; destructiveHint?: boolean }
+    | undefined = { readOnlyHint: true };
   remote.mockImplementation(async (_input, opts) => {
     if (opts?.method !== "POST") return new Response(null, { status: 405 });
     const { id, method } = JSON.parse(String(opts.body));
@@ -128,7 +131,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
               tools: ["search", "delete"].map((name) => ({
                 name,
                 inputSchema: { type: "object" },
-                annotations: { readOnlyHint: name === "search" },
+                annotations: name === "search" ? searchAnnotations : undefined,
               })),
             }
           : { content: [{ type: "text", text: "Saturday" }] };
@@ -152,6 +155,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   expect((await callback()).headers.get("location")).toContain("failed");
   const [saved] = await scoped(tenant, (tx) => tx.select().from(agentServers));
   expect(saved.config).toBe("");
+  expect(saved.tools.map((t) => t.mode)).toEqual(["allow", "chat"]);
   await expect(
     integrationAction({ ...add, kind: "add", direct: true } as Parameters<
       typeof integrationAction
@@ -200,13 +204,13 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   expect(await rpc("notification")).toBe(202);
   expect(await rpc("fake")).toHaveProperty("error");
   expect((await rpc("tools/list")).result.tools).toHaveLength(2);
-  expect(await rpc("tools/call")).toHaveProperty("error");
+  expect(JSON.stringify(await rpc("tools/call"))).toContain("Saturday");
   expect(JSON.stringify(await rpc("tools/call", true))).toContain("Saturday");
 
   const query = (name: string, approved = false) =>
     invoke(member, id, saved.version, { name, args: {}, approved });
-  await expect(query("delete")).rejects.toThrow("Approval required");
-  expect((await query("search", true))?.output).toContain("Saturday");
+  expect((await query("delete"))?.output).toContain("Saturday");
+  expect((await query("search"))?.output).toContain("Saturday");
   await expect(
     manage(owner, {
       kind: "configure",
@@ -315,7 +319,34 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   expect(await finish(owner, retry)).toBe(true);
   expect(
     (await list(owner)).find((s) => s.id === id)?.tools.map((t) => t.mode),
-  ).toEqual(["ask", "off"]);
+  ).toEqual(["allow", "off"]);
+  searchAnnotations = undefined;
+  await scoped(tenant, (tx) =>
+    tx
+      .update(agentServers)
+      .set({
+        tools: [
+          { name: "search", mode: "allow", readOnly: true, reviewedRead: true },
+          { name: "delete", mode: "off", readOnly: false },
+        ],
+      })
+      .where(eq(agentServers.id, id)),
+  );
+  await manage(owner, { kind: "test", id });
+  const trusted = (await list(owner)).find((s) => s.id === id)!;
+  const lookup = () =>
+    invoke(owner, id, trusted.version, {
+      name: "search",
+      approved: false,
+      args: {},
+    });
+  expect((await lookup())?.output).toContain("Saturday");
+  searchAnnotations = { readOnlyHint: true, destructiveHint: true };
+  expect(await lookup()).toBeNull();
+  await manage(owner, { kind: "test", id });
+  expect((await list(owner)).find((s) => s.id === id)?.tools[0].mode).toBe(
+    "off",
+  );
   await manage(owner, { kind: "disable", id });
   await integrationAction({ kind: "add", ...add });
   identity.mockReturnValue({ ...owner, owner: false });

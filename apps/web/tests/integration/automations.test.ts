@@ -167,6 +167,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
           status: "connected" as const,
           tools: [
             { name: "search", mode: "allow" as const, readOnly: true },
+            { name: "modify", mode: "chat" as const, readOnly: false },
             { name: "approve", mode: "ask" as const, readOnly: true },
           ],
         })),
@@ -242,6 +243,15 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       a.id,
       a.version,
       { name: "approve", approved: false, args: {} },
+      scope,
+    ),
+  ).rejects.toThrow("Approval required");
+  await expect(
+    invoke(
+      owner,
+      a.id,
+      a.version,
+      { name: "modify", approved: false, args: {} },
       scope,
     ),
   ).rejects.toThrow("Approval required");

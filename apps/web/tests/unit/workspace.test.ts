@@ -9,7 +9,7 @@ vi.mock("eve/connections", async (orig) => ({
   defineDynamic: (fn: unknown) => fn,
 }));
 afterEach(() => vi.unstubAllEnvs());
-it("filters the live Eve catalog and requires explicit approval for each write", async () => {
+it("filters the live Eve catalog and enforces chat permissions", async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://desk.example.org");
   const scope = JSON.stringify({ server: "all" });
   const current = {
@@ -46,6 +46,7 @@ it("filters the live Eve catalog and requires explicit approval for each write",
       version: "v1",
       tools: [
         { name: "read", mode: "allow", readOnly: true },
+        { name: "modify", mode: "chat", readOnly: false },
         { name: "edit", mode: "ask" },
         { name: "find_workshops", mode: "ask", readOnly: true },
         { name: "hidden", mode: "off" },
@@ -60,8 +61,11 @@ it("filters the live Eve catalog and requires explicit approval for each write",
   const conn = result[slug];
   expect(conn).toMatchObject({
     instanceKey: id + ":v1",
-    tools: { allow: ["read", "edit", "find_workshops"] },
+    tools: { allow: ["read", "modify", "edit", "find_workshops"] },
   });
+  expect(conn.approval.request({ toolName: slug + "__modify" })).toBe(
+    "not-applicable",
+  );
   expect(conn.approval.request({ toolName: slug + "__read" })).toBe(
     "not-applicable",
   );

@@ -4,7 +4,11 @@ type Connection = {
   id: string;
   name: string;
   version: string;
-  tools: { name: string; mode: "ask" | "allow" | "off"; readOnly: boolean }[];
+  tools: {
+    name: string;
+    mode: "ask" | "allow" | "off" | "chat";
+    readOnly: boolean;
+  }[];
 };
 
 export default defineDynamic(async (ctx) => {
@@ -73,7 +77,8 @@ export default defineDynamic(async (ctx) => {
                 (t) => namespace + "__" + t.name === toolName,
               );
               if (!t) return "denied";
-              return t.mode === "allow" && t.readOnly
+              return (t.mode === "chat" && !JSON.parse(scope).run) ||
+                (t.mode === "allow" && t.readOnly)
                 ? "not-applicable"
                 : "user-approval";
             },

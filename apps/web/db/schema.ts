@@ -179,7 +179,8 @@ export const agentProfiles = pgTable(
 export type ToolPolicy = {
   name: string;
   readOnly: boolean;
-  mode: "off" | "ask" | "allow";
+  reviewedRead?: boolean;
+  mode: "off" | "ask" | "allow" | "chat";
 };
 export const agentServers = pgTable(
   "agent_servers",
