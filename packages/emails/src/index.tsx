@@ -11,12 +11,11 @@ import {
   render,
   toPlainText,
 } from "react-email";
-import { Resend } from "resend";
-import { z } from "zod";
 
-type Mail =
+export type Mail =
   | { kind: "verify"; token: string }
   | { kind: "invite"; code: string; team: string };
+
 export async function renderMail(mail: Mail, base: string) {
   const verify = mail.kind === "verify";
   const url = new URL("/", base);
@@ -85,17 +84,6 @@ export async function renderMail(mail: Mail, base: string) {
     </Html>,
   );
   return { subject, html, text: toPlainText(html) };
-}
-export async function sendMail(to: string, mail: Mail) {
-  const from = z.email().parse(process.env.LETTERDESK_FROM);
-  const apiKey = z.string().min(1).parse(process.env.RESEND_API_KEY);
-  const content = await renderMail(mail, process.env.BETTER_AUTH_URL!);
-  const { error } = await new Resend(apiKey).emails.send({
-    ...content,
-    to: z.email().parse(to),
-    from: `Letterdesk <${from}>`,
-  });
-  if (error) throw Error("System email delivery failed");
 }
 
 // Customer replies retain the exact plain-text body and use the tenant's channel.

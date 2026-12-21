@@ -251,6 +251,9 @@ importers:
       '@letterdesk/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@letterdesk/emails':
+        specifier: workspace:*
+        version: link:../../packages/emails
       '@letterdesk/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -341,9 +344,6 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
-      react-email:
-        specifier: 'catalog:'
-        version: 6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       resend:
         specifier: 'catalog:'
         version: 6.50.1(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -411,6 +411,34 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+
+  packages/emails:
+    dependencies:
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      react-email:
+        specifier: 'catalog:'
+        version: 6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/ui:
     dependencies:

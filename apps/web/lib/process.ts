@@ -1,7 +1,7 @@
 import { learn } from "./team-memory";
 import { unseal } from "./vault";
 import { executeRun } from "./automation-runner";
-import { renderReply } from "./system-mail";
+import { renderReply } from "@letterdesk/emails";
 import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
 import { inbound } from "./validation";
