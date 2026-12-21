@@ -21,6 +21,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   PanelLeftClose,
   PanelLeftOpen,
+  BookOpen,
   Settings,
   LogOut,
   RefreshCw,
@@ -330,6 +331,16 @@ export function Desk({
                       }
                     />
                   )}
+                  <a
+                    href="/docs"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Documentation"
+                    title="Documentation"
+                    className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-selected hover:text-foreground"
+                  >
+                    <BookOpen size={16} />
+                  </a>
                   <ThemeToggle />
                   {demo && (
                     <Tool

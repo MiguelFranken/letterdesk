@@ -1,6 +1,15 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, Check, Inbox, Lock, Mail, Users } from "lucide-react";
+import {
+  BookOpen,
+  ArrowRight,
+  Check,
+  Inbox,
+  Lock,
+  Mail,
+  Users,
+} from "lucide-react";
 import { Brand, ThemeToggle } from "@/components/workspace";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
@@ -148,7 +157,16 @@ export function Welcome({
         <section className="flex min-w-0 flex-col">
           <header className="flex items-center justify-between px-6 py-5 sm:px-10">
             <Brand />
-            <ThemeToggle />
+            <nav className="flex items-center gap-2">
+              <Link
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ui font-medium text-muted-foreground hover:bg-selected hover:text-foreground"
+                href="/docs"
+              >
+                <BookOpen size={16} />
+                Docs
+              </Link>
+              <ThemeToggle />
+            </nav>
           </header>
           <div className="mx-auto my-auto w-full max-w-lg px-6 py-10 sm:px-10">
             {!verification && (account || register) && (
