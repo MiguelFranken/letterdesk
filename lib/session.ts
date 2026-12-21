@@ -2,7 +2,7 @@ import { cache } from "react";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { headers } from "next/headers";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import * as schema from "@/db/auth";
 import { membership, tenants } from "@/db/schema";
@@ -38,15 +38,20 @@ export function auth() {
 export const identity = cache(async function identity() {
   const session = await auth().api.getSession({ headers: await headers() });
   if (!session) return null;
-  const [row] = await db()
-    .select({
-      tenant: membership.tenantId,
-      owner: membership.owner,
-      workspace: tenants.name,
-    })
-    .from(membership)
-    .innerJoin(tenants, eq(tenants.id, membership.tenantId))
-    .where(eq(membership.userId, session.user.id));
+  const [row] = await db().transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.user_id',${session.user.id},true)`,
+    );
+    return tx
+      .select({
+        tenant: membership.tenantId,
+        owner: membership.owner,
+        workspace: tenants.name,
+      })
+      .from(membership)
+      .innerJoin(tenants, eq(tenants.id, membership.tenantId))
+      .where(eq(membership.userId, session.user.id));
+  });
   return row
     ? { ...row, name: session.user.name, email: session.user.email }
     : null;
