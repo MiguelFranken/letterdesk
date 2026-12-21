@@ -1,5 +1,6 @@
+import { enqueue } from "./automation-events";
 import { and, eq, or, sql } from "drizzle-orm";
-import { messages } from "@/db/schema";
+import { messages, runs } from "@/db/schema";
 import { scoped } from "./db";
 import { inbound } from "./validation";
 import type { z } from "zod";
@@ -26,7 +27,7 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
         ),
       )
       .limit(1);
-    await database
+    const [added] = await database
       .insert(messages)
       .values({
         tenantId: tenant,
@@ -44,6 +45,18 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       })
       .onConflictDoNothing({
         target: [messages.tenantId, messages.providerId],
+      })
+      .returning({ source: messages.id, thread: messages.thread });
+    if (added)
+      await enqueue(database, tenant, {
+        ...added,
+        trigger: "message.received",
+        connector: "resend",
       });
+    return database
+      .select({ id: runs.id })
+      .from(runs)
+      .innerJoin(messages, eq(messages.id, runs.source))
+      .where(and(eq(messages.providerId, m.id), eq(runs.status, "queued")));
   });
 }

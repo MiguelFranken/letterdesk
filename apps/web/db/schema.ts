@@ -232,3 +232,67 @@ export const integrationAudit = pgTable(
   },
   () => [tenantPolicy()],
 );
+
+const teamScope = () => ({
+  tenantId: tenantId(),
+  teamId: uuid("team_id").notNull(),
+});
+const scopedTeam = (
+  t: Record<"tenantId" | "teamId", import("drizzle-orm/pg-core").AnyPgColumn>,
+) => [
+  foreignKey({
+    columns: [t.tenantId, t.teamId],
+    foreignColumns: [teams.tenantId, teams.id],
+  }).onDelete("cascade"),
+  tenantPolicy(),
+];
+export const automations = pgTable(
+  "automations",
+  {
+    ...teamScope(),
+    id: uuid().defaultRandom().primaryKey(),
+    trigger: text().notNull().default("message.received"),
+    action: text().notNull().default("draft-reply"),
+    enabled: boolean().notNull().default(true),
+    connector: text().notNull().default("resend"),
+    instructions: text().notNull().default(""),
+    servers: jsonb().$type<string[]>().notNull().default([]),
+    zone: text().notNull().default("UTC"),
+    version: uuid().defaultRandom().notNull(),
+  },
+  (t) => [
+    ...scopedTeam(t),
+    unique().on(t.tenantId, t.teamId, t.trigger, t.action),
+  ],
+);
+export const runs = pgTable(
+  "automation_runs",
+  {
+    ...teamScope(),
+    id: uuid().defaultRandom().primaryKey(),
+    rule: uuid().notNull(),
+    version: uuid().notNull(),
+    source: uuid().notNull(),
+    thread: uuid().notNull(),
+    status: text().notNull().default("queued"),
+    started: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    finished: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    ...scopedTeam(t),
+    unique().on(t.tenantId, t.rule, t.source),
+    index().on(t.tenantId, t.teamId, t.started),
+  ],
+);
+export const drafts = pgTable(
+  "reply_drafts",
+  {
+    ...teamScope(),
+    id: uuid().defaultRandom().primaryKey(),
+    source: uuid().notNull(),
+    thread: uuid().notNull(),
+    body: text().notNull(),
+    version: uuid().defaultRandom().notNull(),
+  },
+  (t) => [...scopedTeam(t), unique().on(t.tenantId, t.teamId, t.thread)],
+);

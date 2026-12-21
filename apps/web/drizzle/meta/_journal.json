@@ -64,6 +64,13 @@
       "when": 1797849414267,
       "tag": "0008_tenant_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797877637897,
+      "tag": "0009_team_automations",
+      "breakpoints": true
     }
   ]
 }
