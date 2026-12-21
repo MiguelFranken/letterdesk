@@ -23,7 +23,8 @@ export default defineDynamic(async (ctx) => {
   const entries = servers.flatMap((server) => {
     const tools = server.tools.filter((t) => t.mode !== "off");
     if (!tools.length) return [];
-    const namespace = "mcp_" + server.id.replaceAll("-", "");
+    // Eve connection slugs allow lowercase letters, digits and dashes.
+    const namespace = "mcp-" + server.id.replaceAll("-", "");
     const url = new URL("/api/mcp/gateway", process.env.BETTER_AUTH_URL);
     url.searchParams.set("id", server.id);
     url.searchParams.set("version", server.version);
@@ -42,6 +43,23 @@ export default defineDynamic(async (ctx) => {
             "x-letterdesk-approved": ctx.approval ? "yes" : "no",
           }),
           approval: {
+            // Eve only passes the approver to connection headers after a response policy runs.
+            response: ({ request, response }) => {
+              const caller = request.principal;
+              const actor = response.principal;
+              return caller?.principalType === "user" &&
+                actor.principalType === "user" &&
+                caller.authenticator === actor.authenticator &&
+                caller.issuer === actor.issuer &&
+                caller.principalId === actor.principalId &&
+                caller.principalId === principal.principalId
+                ? { status: "allowed" }
+                : {
+                    status: "rejected",
+                    reason:
+                      "Only the requesting member can approve this action.",
+                  };
+            },
             request: ({ toolName }) => {
               const t = tools.find(
                 (t) => namespace + "__" + t.name === toolName,

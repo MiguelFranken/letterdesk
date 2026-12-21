@@ -12,12 +12,21 @@ afterEach(() => vi.unstubAllEnvs());
 it("filters the live Eve catalog and requires explicit approval for each write", async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://desk.example.org");
   const scope = JSON.stringify({ server: "all" });
-  const current = { principalType: "user", attributes: { scope } };
+  const current = {
+    principalId: "workspace.alex",
+    authenticator: "letterdesk",
+    principalType: "user",
+    attributes: { scope },
+  };
   const resolve = workspace as unknown as (ctx: unknown) => Promise<
     Record<
       string,
       {
         approval: {
+          response: (ctx: {
+            request: { principal: typeof current | null };
+            response: { principal: typeof current };
+          }) => { status: string };
           request: (ctx: { toolName: string }) => string;
           prompt: (ctx: { toolName: string; input: unknown }) => string;
         };
@@ -29,36 +38,52 @@ it("filters the live Eve catalog and requires explicit approval for each write",
     session: { id: "session", auth: { current } },
     memo: (_: unknown, load: () => unknown) => load(),
   };
+  const id = "01234567-89ab-4cde-8fed-0123456789ab";
   vi.mocked(context).mockResolvedValue([
     {
-      id: "a-b",
+      id,
       name: "Team",
       version: "v1",
       tools: [
         { name: "read", mode: "allow", readOnly: true },
         { name: "edit", mode: "ask" },
+        { name: "find_workshops", mode: "ask", readOnly: true },
         { name: "hidden", mode: "off" },
       ],
     },
     { id: "empty", tools: [] },
   ]);
   const result = await resolve(ctx);
-  expect(Object.keys(result)).toEqual(["mcp_ab"]);
-  const conn = result.mcp_ab;
+  const [slug] = Object.keys(result);
+  expect(Object.keys(result)).toEqual(["mcp-" + id.replaceAll("-", "")]);
+  expect(slug).toMatch(/^[a-z][a-z0-9-]{0,63}$/);
+  const conn = result[slug];
   expect(conn).toMatchObject({
-    instanceKey: "a-b:v1",
-    tools: { allow: ["read", "edit"] },
+    instanceKey: id + ":v1",
+    tools: { allow: ["read", "edit", "find_workshops"] },
   });
-  expect(conn.approval.request({ toolName: "mcp_ab__read" })).toBe(
+  expect(conn.approval.request({ toolName: slug + "__read" })).toBe(
     "not-applicable",
   );
-  expect(conn.approval.request({ toolName: "mcp_ab__edit" })).toBe(
+  expect(conn.approval.request({ toolName: slug + "__find_workshops" })).toBe(
     "user-approval",
   );
-  expect(conn.approval.request({ toolName: "mcp_ab__hidden" })).toBe("denied");
+  expect(conn.approval.request({ toolName: slug + "__edit" })).toBe(
+    "user-approval",
+  );
+  expect(conn.approval.request({ toolName: slug + "__hidden" })).toBe("denied");
   expect(
-    conn.approval.prompt({ toolName: "mcp_ab__edit", input: { quantity: 1 } }),
+    conn.approval.prompt({ toolName: slug + "__edit", input: { quantity: 1 } }),
   ).toContain("quantity");
+  const answer = (principal: typeof current) =>
+    conn.approval.response({
+      request: { principal: current },
+      response: { principal },
+    }).status;
+  expect(answer(current)).toBe("allowed");
+  expect(answer({ ...current, principalId: "workspace.pat" })).toBe("rejected");
+  expect(answer({ ...current, principalId: "another.alex" })).toBe("rejected");
+  expect(answer({ ...current, principalType: "app" })).toBe("rejected");
   expect(conn.headers({})["x-letterdesk-approved"]).toBe("no");
   expect(conn.headers({ approval: {} })["x-letterdesk-approved"]).toBe("yes");
   current.principalType = "app";
