@@ -283,12 +283,12 @@ export function Desk({
     <main className="flex h-dvh overflow-hidden bg-background">
       <aside
         className={cn(
-          "w-full shrink-0 flex-col md:flex md:w-mailbox",
+          "w-full shrink-0 flex-col md:flex md:w-mailbox md:border-r",
           selected && current ? "hidden" : "flex",
           collapsed && "md:hidden",
         )}
       >
-        <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 px-3 md:pl-4">
+        <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 border-b px-3 md:pl-4">
           <Brand />
           <div className="flex items-center gap-2">
             {demo && <Badge>Demo</Badge>}

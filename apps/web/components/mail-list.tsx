@@ -137,7 +137,7 @@ export function MailList({
   }
   return (
     <>
-      <div className="mx-3 mb-2 flex shrink-0 items-center gap-1">
+      <div className="mb-2 flex shrink-0 items-center gap-1 border-b px-3 py-1.5">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-muted-foreground focus-within:bg-elevated focus-within:ring-1 focus-within:ring-input">
           <Search aria-hidden size={16} className="shrink-0" />
           <input

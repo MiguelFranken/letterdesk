@@ -59,7 +59,7 @@ export function ConversationBar({
   back: () => void;
 }) {
   return (
-    <header className="flex min-h-toolbar shrink-0 items-center gap-2 px-2 md:px-4">
+    <header className="flex min-h-toolbar shrink-0 items-center gap-2 border-b px-2 md:px-4">
       <Tool
         label="Back"
         icon={ArrowLeft}
@@ -300,7 +300,7 @@ export function Composer({
         <div
           role="group"
           aria-label="Compose"
-          className="flex items-center gap-1"
+          className="-mx-3 flex items-center gap-1 border-b px-3 pb-2"
         >
           <Button
             type="button"
