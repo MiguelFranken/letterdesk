@@ -41,32 +41,8 @@ import type { InternalNote } from "@/db/schema";
 import { addNote, setSettled, reply, sync } from "./actions";
 import type { Message } from "@/lib/mail";
 
-const samples: Message[] = [
-  [
-    "mira",
-    "Spring workshop dates",
-    "Hi there,\n\nI’m planning a weekend with my sister in April. Do you have any Saturday workshops with two spots left? We’re both complete beginners.\n\nThanks so much,\nMira",
-  ],
-  [
-    "leo",
-    "Gift voucher",
-    "Could you send a printable version of the voucher? It’s a birthday present.",
-  ],
-  [
-    "sara",
-    "Private group booking",
-    "Hi! Would it be possible to book a private session for eight people in June?",
-  ],
-].map(([name, subject, body], i) => ({
-  id: name,
-  thread: name,
-  sender: name + "@example.com",
-  recipient: name === "sara" ? "groups@example.org" : "hello@example.org",
-  body,
-  subject,
-  status: "received",
-  created_at: "2026-04-0" + (9 - i) + "T10:00:00Z",
-}));
+import { samples } from "@/lib/samples";
+import { DraftPanel } from "@/components/draft-panel";
 
 export function Gate({ person }: { person?: { name: string; email: string } }) {
   const [demo, setDemo] = useState(false);
@@ -141,6 +117,7 @@ export function Desk({
     () => groupThreads(demo ? [...local, ...messages] : visibleMail),
     [demo, local, messages, visibleMail],
   );
+  const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
   const [connection, filter] = useState("");
   const connections = useMemo(
@@ -268,6 +245,7 @@ export function Desk({
     });
   }
   function back() {
+    setAgent(false);
     navigation.current++;
     returnTo.current = current?.thread ?? "";
     select(undefined);
@@ -280,12 +258,13 @@ export function Desk({
   }, [selected]);
   const status = note || (offline ? "Can’t refresh the inbox. Retrying…" : "");
   return (
-    <main className="flex h-dvh overflow-hidden bg-background">
+    <main className="flex h-dvh overflow-hidden bg-background max-md:flex-col">
       <aside
         className={cn(
-          "w-full shrink-0 flex-col md:flex md:w-mailbox md:border-r",
+          "w-full shrink-0 flex-col max-md:h-full md:flex md:w-mailbox md:border-r",
           selected && current ? "hidden" : "flex",
           collapsed && "md:hidden",
+          agent && current && "md:max-xl:hidden",
         )}
       >
         <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 border-b px-3 md:pl-4">
@@ -435,14 +414,24 @@ export function Desk({
       <section
         aria-label="Conversation"
         className={cn(
-          "relative min-w-0 flex-1 flex-col overflow-hidden md:flex",
+          "relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex",
+          agent && "max-md:[&>[data-composer]]:hidden",
           selected && current ? "flex" : "hidden",
         )}
       >
         {current ? (
           <>
             <ConversationBar
-              openSidebar={collapsed ? () => collapse(false) : undefined}
+              agent={agent}
+              toggleAgent={() => setAgent(!agent)}
+              openSidebar={
+                collapsed
+                  ? () => {
+                      if (window.innerWidth < 1280) setAgent(false);
+                      collapse(false);
+                    }
+                  : undefined
+              }
               settled={settled.has(current.thread)}
               changeState={() => changeState(thread)}
               busy={pending.has(current.thread)}
@@ -503,6 +492,17 @@ export function Desk({
           notify={notify}
         />
       </section>
+      {current && (
+        <DraftPanel
+          key={current.thread}
+          thread={current.thread}
+          subject={current.subject}
+          demo={demo}
+          open={agent}
+          desktopOnly={!selected}
+          close={() => setAgent(false)}
+        />
+      )}
     </main>
   );
 }

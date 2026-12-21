@@ -1,0 +1,256 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  Check,
+  Copy,
+  MousePointer2,
+  X,
+  PenLine,
+  AlignLeft,
+  LoaderCircle,
+} from "lucide-react";
+import { Button } from "@letterdesk/ui/components/button";
+import { Textarea } from "@letterdesk/ui/components/textarea";
+import { cn } from "@letterdesk/ui/lib/utils";
+import { Tool } from "./workspace";
+
+type Turn = { request: string; reply: string };
+function Answer({ reply }: { reply: string }) {
+  const [status, setStatus] = useState("Copy");
+  useEffect(() => {
+    if (status === "Copy") return;
+    const timer = setTimeout(() => setStatus("Copy"), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className="whitespace-pre-wrap wrap-anywhere text-body">{reply}</p>
+      <Button
+        variant="ghost"
+        className="-ml-2 px-2 text-xs"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(reply);
+            setStatus("Copied");
+          } catch {
+            setStatus("Select text to copy");
+          }
+        }}
+      >
+        {status === "Copied" ? <Check /> : <Copy />}
+        <span aria-live="polite">{status}</span>
+      </Button>
+    </div>
+  );
+}
+
+export function DraftPanel({
+  thread,
+  subject,
+  open,
+  desktopOnly,
+  demo,
+  close,
+}: {
+  thread: string;
+  subject: string;
+  open: boolean;
+  desktopOnly: boolean;
+  demo: boolean;
+  close: () => void;
+}) {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    if (open) field.current?.focus({ preventScroll: true });
+  }, [open]);
+  useEffect(() => {
+    if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [open, turns, pending, error]);
+  function dismiss() {
+    close();
+    document.getElementById("agent-trigger")?.focus();
+  }
+  async function ask(value: string) {
+    const request = value.trim();
+    if (!request || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setPending(request);
+    setText("");
+    setError("");
+    try {
+      const response = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          demo,
+          thread,
+          request,
+          history: turns
+            .slice(-4)
+            .map((t) => ({ ...t, reply: t.reply.slice(0, 6000) })),
+        }),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(85000),
+        ]),
+      });
+      if (!response.ok) {
+        setError(
+          response.status === 429
+            ? "Too many requests. Try again in a minute."
+            : response.status === 403 && demo
+              ? "Sign in to use the agent outside local development."
+              : response.status === 401
+                ? "Sign in again to continue."
+                : response.status === 503
+                  ? "The agent is not configured."
+                  : "Couldn’t draft a reply. Try again.",
+        );
+        setText(request);
+        return;
+      }
+      const { reply } = await response.json();
+      setTurns((prev) => [...prev, { request, reply }]);
+    } catch {
+      setError("Couldn’t reach the agent. Try again.");
+      setText(request);
+    } finally {
+      active.current = null;
+      setPending("");
+      field.current?.focus({ preventScroll: true });
+    }
+  }
+  const bubble =
+    "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-selected px-3.5 py-2 whitespace-pre-wrap wrap-anywhere";
+  return (
+    <aside
+      id="draft-panel"
+      aria-label="Reply agent"
+      className={cn(
+        "min-h-0 shrink-0 flex-col border-t max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
+        open ? "flex" : "hidden",
+        desktopOnly && "max-md:hidden",
+      )}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") dismiss();
+      }}
+    >
+      <header className="flex min-h-toolbar items-center gap-2 border-b px-4">
+        <MousePointer2 size={16} aria-hidden />
+        <h2 className="font-medium">Agent</h2>
+        <span className="text-muted-foreground">/</span>
+        <span
+          className="min-w-0 flex-1 truncate text-ui text-muted-foreground"
+          title={subject}
+        >
+          {subject}
+        </span>
+        <Tool icon={X} label="Close agent" onClick={dismiss} />
+      </header>
+      <div
+        ref={log}
+        role="log"
+        aria-label="Drafting conversation"
+        className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 leading-6"
+      >
+        {!turns.length && !pending && !error && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="mb-1 text-body">
+              How can I help with this conversation?
+            </p>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => ask("Please prepare a response.")}
+            >
+              <PenLine />
+              Draft a reply
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => ask("Summarize this conversation.")}
+            >
+              <AlignLeft />
+              Summarize thread
+            </Button>
+          </div>
+        )}
+        {turns.map(({ request, reply }, i) => (
+          <div key={i} className="space-y-4">
+            <p className={bubble}>{request}</p>
+            <Answer reply={reply} />
+          </div>
+        ))}
+        {pending && (
+          <>
+            <p className={bubble}>{pending}</p>
+            <p
+              role="status"
+              className="flex items-center gap-2 text-ui text-muted-foreground"
+            >
+              <LoaderCircle size={14} className="motion-safe:animate-spin" />
+              Reading the conversation…
+            </p>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-ui text-warning">
+            {error}
+          </p>
+        )}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(text);
+        }}
+        className="m-3 mt-0 rounded-xl border border-input bg-elevated p-3 focus-within:border-ring md:mb-6"
+      >
+        <Textarea
+          ref={field}
+          aria-label="Ask the agent"
+          maxLength={2000}
+          readOnly={!!pending}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              void ask(text);
+            }
+          }}
+          placeholder={
+            turns.length ? "Ask for a revision…" : "Ask about this thread…"
+          }
+          className="min-h-10 max-h-32 focus-visible:outline-none"
+        />
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">GPT-6 Luna</span>
+          <Button
+            type="submit"
+            size="icon"
+            className="rounded-full"
+            aria-label="Send to agent"
+            disabled={!text.trim() || !!pending}
+          >
+            <ArrowUp />
+          </Button>
+        </div>
+      </form>
+    </aside>
+  );
+}

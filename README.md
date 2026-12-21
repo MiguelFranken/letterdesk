@@ -112,3 +112,13 @@ See [the design system](DESIGN.md) for screen states, theme tokens, navigation a
 Select **Internal note**, type your message and choose **Add note**. New notes use the signed-in author’s name. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
 
 Run `pnpm db:migrate` before updating. Private notes live in `workspace_notes`. Merge them only when rendering history. Keep replies, quoting, inbox previews, settlement and any Needs reply logic based solely on customer mail. Demo notes stay in memory.
+
+## Reply agent
+
+Run the app with `pnpm --filter @letterdesk/web dev --hostname 127.0.0.1 --port 3284` and set `BETTER_AUTH_URL=http://127.0.0.1:3284` in `apps/web/.env.local`. Use a migrated local database with the runtime role. Next starts Eve alongside the app.
+
+- Link the repo to the intended Vercel project. Run `vercel env pull` into a temporary private file and refresh only `VERCEL_OIDC_TOKEN` in the app's local env file. Preserve the local database settings. Refresh when the token expires.
+- Generate a server-only `LETTERDESK_EVE_SECRET` with `openssl rand -hex 32`. The app and its Eve channel must share this value. Set it separately per environment.
+- To try real Luna calls on the sample inbox, enable `LETTERDESK_DEMO_AGENT=1` only on a loopback development server. Open **Explore a sample inbox → Agent → Draft a reply**. Demo context comes from the original fixtures. Simulated replies stay in the browser.
+- Signed-in requests read the latest 16 received or sent messages (up to 6,000 characters each) under tenant scope and include up to four previous drafting turns. Each request starts a separate Eve session. The agent has no delivery tools. Copy, review and send replies manually.
+- Requests send thread text and drafting prompts through Vercel AI Gateway to OpenAI GPT-6 Luna and incur model usage. The limit is ten requests per minute per workspace. Review provider and workflow retention before enabling live customer data. Automated tests mock the agent.

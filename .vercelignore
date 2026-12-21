@@ -12,3 +12,6 @@ apps/*/.next
 apps/*/coverage
 apps/*/node_modules
 packages/*/node_modules
+
+**/.eve/**
+**/.workflow/**

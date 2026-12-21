@@ -18,6 +18,7 @@ import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
 import { cn } from "@letterdesk/ui/lib/utils";
 import {
   PanelLeftOpen,
+  MousePointer2,
   RotateCcw,
   ArrowLeft,
   ChevronDown,
@@ -40,6 +41,8 @@ import { Avatar, Tool } from "./workspace";
 import type { Message } from "@/lib/mail";
 
 export function ConversationBar({
+  agent,
+  toggleAgent,
   openSidebar,
   settled,
   changeState,
@@ -49,6 +52,8 @@ export function ConversationBar({
   move,
   back,
 }: {
+  agent: boolean;
+  toggleAgent: () => void;
   openSidebar?: () => void;
   settled: boolean;
   changeState: () => void;
@@ -79,17 +84,19 @@ export function ConversationBar({
         size={16}
         className="hidden text-muted-foreground md:block"
       />
-      <span className="hidden font-medium text-body lg:inline">
+      <span
+        className={cn("hidden font-medium text-body", !agent && "lg:inline")}
+      >
         Conversation
       </span>
       <Button variant="ghost" onClick={changeState} disabled={busy}>
         {settled ? <RotateCcw /> : <Check />}
         {settled ? "Reopen" : "Settle"}
       </Button>
-      <span className="ml-auto mr-1 font-mono text-xs text-muted-foreground">
+      <span className="ml-auto mr-1 max-sm:sr-only font-mono text-xs text-muted-foreground">
         {position + 1} / {total}
       </span>
-      <div className="flex">
+      <div className="flex max-sm:ml-auto">
         <Tool
           label="Previous conversation"
           onClick={() => move(-1)}
@@ -103,6 +110,17 @@ export function ConversationBar({
           icon={ChevronDown}
         />
       </div>
+      <Button
+        id="agent-trigger"
+        aria-expanded={agent}
+        aria-controls="draft-panel"
+        variant={agent ? "outline" : "ghost"}
+        className="rounded-full px-2.5"
+        onClick={toggleAgent}
+      >
+        <MousePointer2 />
+        Agent
+      </Button>
     </header>
   );
 }
@@ -288,7 +306,10 @@ export function Composer({
 }) {
   const [privateMode, setPrivateMode] = useState(false);
   return (
-    <div className="shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12">
+    <div
+      data-composer=""
+      className="shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12"
+    >
       <div
         className={cn(
           "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-3 motion-safe:transition-colors",
