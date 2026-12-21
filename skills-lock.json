@@ -126,6 +126,27 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "orpc": {
+      "commit": "79f3ed7a22da11af8f0c4457142270c5fae6c3a0",
+      "computedHash": "6ee0f07ce86ab33760820abaeb912314a5d87b0b0be3e3b04462dc2e517284d5",
+      "skillPath": "skills/orpc/SKILL.md",
+      "source": "middleapi/orpc",
+      "sourceType": "github"
+    },
+    "orpc-contract": {
+      "commit": "79f3ed7a22da11af8f0c4457142270c5fae6c3a0",
+      "computedHash": "2155106e4e74de121dad983c1a34cbde073f793ad6fe52a1fbc8bdd2f0c0ae91",
+      "skillPath": "skills/orpc-contract/SKILL.md",
+      "source": "middleapi/orpc",
+      "sourceType": "github"
+    },
+    "orpc-openapi": {
+      "commit": "79f3ed7a22da11af8f0c4457142270c5fae6c3a0",
+      "computedHash": "f543eebbe44aa6665a146a77b6ea2a8aa576697fccde696e164c2bd4f52fe50f",
+      "skillPath": "skills/orpc-openapi/SKILL.md",
+      "source": "middleapi/orpc",
+      "sourceType": "github"
+    },
     "pick-ui-library": {
       "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
       "computedHash": "d2664d0251f9999baa0476119184c5dc2bdc8fb1b9173cfff87eee62e3967a13",
