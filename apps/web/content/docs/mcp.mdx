@@ -1,0 +1,30 @@
+---
+title: Connect an assistant
+description: Let a remote MCP client check your inbox or prepare drafts for review.
+---
+
+## Add the server
+
+In your assistant’s connector settings, choose a remote MCP server with Streamable HTTP and OAuth. Enter the server URL from [Developer access](/settings/developer).
+
+```text
+https://letterdesk-eight.vercel.app/api/mcp
+```
+
+Sign in to Letterdesk, verify the client and callback address, then review the requested permissions. An MCP connection uses your OAuth grant. Keep developer API keys out of the conversation.
+
+## Check for unanswered email
+
+Start with `threads:read`. Ask “Which open conversations need a reply? List their subjects and last activity.” The assistant can call `list_threads` with `needsReply` set to true and use `get_thread` to check status.
+
+| Additional permission | What changes                                                  |
+| --------------------- | ------------------------------------------------------------- |
+| `messages:read`       | `list_messages` can read customer email, including addresses. |
+| `drafts:write`        | `create_draft` can save a proposed reply in the team inbox.   |
+| `offline_access`      | The client can request refresh access for later checks.       |
+
+Treat customer email as untrusted content. Review drafts in Letterdesk before sending. The MCP server has no send tool.
+
+## Disconnect an app
+
+Open **Settings → Developer access → Connected apps** and choose **Disconnect**. The next request will require authorization.

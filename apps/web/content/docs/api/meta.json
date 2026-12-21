@@ -1,0 +1,12 @@
+{
+  "title": "API reference",
+  "pages": [
+    "list_threads",
+    "get_thread",
+    "list_messages",
+    "create_draft",
+    "reply",
+    "setSettled",
+    "..."
+  ]
+}

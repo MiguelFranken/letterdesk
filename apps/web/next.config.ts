@@ -1,5 +1,9 @@
 import { withWorkflow } from "workflow/next";
 import { withEve } from "eve/next";
+import { createMDX } from "fumadocs-mdx/next";
+const withMDX = createMDX();
 export default withEve(
-  withWorkflow({ devIndicators: false, transpilePackages: ["@letterdesk/ui"] }),
+  withWorkflow(
+    withMDX({ devIndicators: false, transpilePackages: ["@letterdesk/ui"] }),
+  ),
 );
