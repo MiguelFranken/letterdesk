@@ -1,0 +1,10 @@
+{
+  "name": "@letterdesk/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@letterdesk/api-contract": "workspace:*",
+    "@orpc/client": "2.0.0-beta.55"
+  }
+}
