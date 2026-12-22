@@ -43,11 +43,18 @@ export function App() {
     );
     return () => listener.remove();
   }, []);
+  const current = useRef(account);
+  useEffect(() => {
+    current.current = account;
+  }, [account]);
   async function exit(expired = false) {
+    if (current.current !== account) return;
+    current.current = undefined;
     if (account && account !== "sample") {
       try {
         await forget();
       } catch {
+        current.current = account;
         Alert.alert("Could not clear the session. Try again.");
         return;
       }
@@ -95,26 +102,11 @@ function Mailbox({
         defaultOptions: { queries: { retry: false, staleTime: 10000 } },
       }),
   );
-  const closing = useRef(false);
-  function close(expired = false) {
-    if (closing.current) return;
-    closing.current = true;
-    void Promise.resolve(exit(expired)).finally(() => {
-      closing.current = false;
-    });
-  }
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
   const [api] = useState(() =>
     account === "sample"
       ? sample()
       : client(account, () => {
-          if (active.current) close(true);
+          void exit(true);
         }),
   );
   return (
@@ -133,7 +125,7 @@ function Mailbox({
                 {
                   text: "Sign out",
                   style: "destructive",
-                  onPress: () => close(),
+                  onPress: () => exit(),
                 },
               ],
             );

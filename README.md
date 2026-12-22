@@ -144,3 +144,23 @@ See [integration setup, scopes and examples](docs/api.md).
 Connect a private Vercel Blob store with `BLOB_READ_WRITE_TOKEN` to enable learning. Keep production storage separate from previews. Owners can review, add, edit and erase the shared text under Settings → Reply agent → Memory. Explicit instructions take precedence. At 12,000 characters, shorten the document to resume learning.
 
 After provider acceptance, inbox replies and their available draft (up to 12,000 characters each) go through AI Gateway for one optional reusable lesson. This incurs model usage. Unchanged suggestions, API sends, notes and demo activity are excluded. The comparison uses the draft available in the editor, so reopening a saved edit can change the baseline. The workflow carries encrypted draft context. Private Blob holds team text and up to 100 message IDs for deduplication. Review generated lessons for accuracy and personal information. A failed read leaves drafting available, and conflicting writes skip learning to protect newer edits.
+
+## iPhone with Expo Go
+
+Install or update [Expo Go](https://expo.dev/go) on your iPhone (SDK 58). Connect the Mac and iPhone to the same trusted Wi-Fi. From the repository root with Node 24 and pnpm 10 run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @letterdesk/mobile start
+```
+
+Keep Metro running. Scan the terminal QR code with the iPhone Camera, open Expo Go and allow local network access. If the phone cannot connect, check that the network allows devices to reach one another and that the firewall allows Node. No Expo CLI login, EAS project or cloud build is needed for this workflow.
+
+1. Choose **Explore a sample inbox**. Search for “voucher”, open the conversation, type a reply and go back. Reopen it and simulate sending. Check that the thread leaves Needs reply.
+2. Settle a thread, reopen it from Settled and pull down to refresh. Try saving a team draft on an unanswered thread. Exit sample to reset all changes.
+3. For live mail enter the exact HTTPS origin of a trusted Letterdesk deployment with /api/rpc and a verified account with workspace membership. Optionally set EXPO_PUBLIC_LETTERDESK_ORIGIN in apps/mobile/.env.local before starting Metro. Never put secrets in public Expo variables. The phone must reach this deployment independently of Metro. Localhost on iPhone points to the phone.
+4. Sign in, reload to check session restoration, then use Account to sign out. **Send reply delivers real mail**. Use a disposable workspace and recipient for testing. Save team draft creates a draft for review in the web inbox.
+
+The app uses the shared oRPC client and stores the signed session in iOS Keychain. Mail and unsaved replies stay in memory while signed in. Search filters loaded subjects across open and settled mail. Load more conversations to extend it. Use the web app for registration, team and channel setup, private notes and reviewing saved drafts.
+
+Run `pnpm --filter @letterdesk/mobile test:unit` for offline tests and `pnpm --filter @letterdesk/mobile exec expo export --platform ios` to check the iOS bundle.

@@ -1,8 +1,8 @@
-import { createLetterdeskClient } from "@letterdesk/api-client";
 import { fetch as nativeFetch } from "expo/fetch";
 import * as store from "expo-secure-store";
 
-export type Session = { origin: string; cookie: string; email: string };
+import { client as rpc, readCookie, type Session } from "./transport";
+export type { Session } from "./transport";
 const key = "letterdesk.session.v1";
 const options = { credentials: "omit", redirect: "error" } as const;
 
@@ -34,11 +34,7 @@ export async function login(address: string, email: string, password: string) {
         ? "Too many attempts. Try again later."
         : "Check your address, password, verified email and server URL.",
     );
-  const cookie = response.headers
-    .get("set-cookie")
-    ?.match(
-      /(?:^|,\s*)((?:__Secure-)?letterdesk\.session_token=[^;,\s]+)/i,
-    )?.[1];
+  const cookie = readCookie(response.headers);
   if (!cookie) throw Error("Missing session. Check the Letterdesk server URL.");
   const session = { origin, cookie, email };
   await store.setItemAsync(key, JSON.stringify(session), {
@@ -58,17 +54,8 @@ export async function logout({ origin, cookie }: Session) {
   });
   if (!result.ok) throw Error("Sign-out failed");
 }
-export function client({ origin, cookie }: Session, expired: () => void) {
-  return createLetterdeskClient({
-    origin,
-    headers: async () => ({ origin, cookie }),
-    fetch: async (input, init) => {
-      const response = await nativeFetch(String(input), {
-        ...init,
-        ...options,
-      });
-      if (response.status === 401) expired();
-      return response;
-    },
-  });
+export function client(session: Session, expired: () => void) {
+  return rpc(session, expired, (url, init) =>
+    nativeFetch(String(url), { ...init, ...options }),
+  );
 }
