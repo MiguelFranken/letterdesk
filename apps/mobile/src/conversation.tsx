@@ -9,18 +9,30 @@ import {
 } from "@tanstack/react-query";
 import type { LetterdeskClient } from "@letterdesk/api-client";
 import { history, type Draft } from "./mail";
-import { Button, Feedback, muted, panel, problem, s } from "./ui";
+import { Icon, Actions, Glass } from "./glass";
+import { Avatar, Button, Feedback, muted, panel, problem, s, ink } from "./ui";
 
 type Props = {
   threadId: string;
   api: LetterdeskClient;
   demo: boolean;
-  back: () => void;
-  drafts: Map<string, Draft>;
+  menu: () => void;
+  agent: () => void;
+  draft?: Draft;
+  change: (draft?: Draft) => void;
 };
-export function Conversation({ threadId, api, demo, back, drafts }: Props) {
+export function Conversation({
+  threadId,
+  api,
+  demo,
+  menu,
+  agent,
+  draft,
+  change,
+}: Props) {
+  const [composerHeight, measure] = useState(82);
   const cache = useQueryClient();
-  const [draft, setDraft] = useState(drafts.get(threadId));
+
   const [notice, report] = useState("");
   const detail = useQuery({
     queryKey: ["thread", threadId],
@@ -50,9 +62,7 @@ export function Conversation({ threadId, api, demo, back, drafts }: Props) {
       text && source
         ? { sourceId: source.id, text, requestId: randomUUID() }
         : undefined;
-    if (next) drafts.set(threadId, next);
-    else drafts.delete(threadId);
-    setDraft(next);
+    change(next);
     report("");
   }
   const action = useMutation({
@@ -92,18 +102,56 @@ export function Conversation({ threadId, api, demo, back, drafts }: Props) {
   const busy = action.isPending;
   const stale = draft && draft.sourceId !== source?.id;
   const disabled = busy || !draft?.text.trim() || !!stale || !!messages.error;
+  const floating = !!source && !stale && !notice;
+  const settled = thread?.state === "settled";
+  const subject = thread?.subject || rows[0]?.subject || "(No subject)";
+  function send() {
+    Alert.alert(demo ? "Simulate reply?" : "Send email?", source?.sender, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Send", onPress: () => action.mutate("reply") },
+    ]);
+  }
   return (
     <View style={s.page}>
-      <View style={[s.row, s.rule, { paddingHorizontal: 10 }]}>
-        <Button label="‹ Back" onPress={back} disabled={busy} />
-        {demo && <Text style={s.tag}>SAMPLE</Text>}
-        {thread && (
-          <Button
-            label={thread.state === "open" ? "Settle" : "Reopen"}
-            disabled={busy}
-            onPress={() => action.mutate("settle")}
-          />
-        )}
+      <View
+        style={{
+          flexDirection: "row",
+          gap: 6,
+          alignItems: "center",
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+        }}
+      >
+        <Icon
+          label="Inbox"
+          name="line.3.horizontal"
+          onPress={menu}
+          disabled={busy}
+        />
+        <View style={{ flex: 1, paddingHorizontal: 4 }}>
+          <Text
+            numberOfLines={1}
+            style={{ color: ink, fontWeight: "600", fontSize: 16 }}
+          >
+            {subject}
+          </Text>
+          <Text numberOfLines={1} style={[s.meta, { fontSize: 13 }]}>
+            {demo ? "Sample · " : ""}
+            {settled ? "Settled" : source?.sender || rows[0]?.recipient}
+          </Text>
+        </View>
+        <Icon
+          name={settled ? "arrow.uturn.backward" : "checkmark.circle"}
+          label={settled ? "Reopen" : "Settle"}
+          disabled={!thread || busy}
+          onPress={() => action.mutate("settle")}
+        />
+        <Icon
+          name="sparkles"
+          label="Open agent"
+          onPress={agent}
+          disabled={busy}
+        />
       </View>
       <Feedback
         pending={detail.isPending || messages.isPending}
@@ -118,14 +166,23 @@ export function Conversation({ threadId, api, demo, back, drafts }: Props) {
         keyboardDismissMode="interactive"
         onRefresh={refresh}
         refreshing={messages.isRefetching || detail.isRefetching}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 20,
+          paddingBottom: floating ? composerHeight + 12 : 20,
+          gap: 26,
+        }}
         ListHeaderComponent={
-          <Text style={[s.pad, s.subject]} selectable>
-            {thread?.subject || "(No subject)"}
+          <Text
+            selectable
+            style={[s.title, { fontSize: 25, letterSpacing: -0.6 }]}
+          >
+            {subject}
           </Text>
         }
         ListEmptyComponent={
           messages.isSuccess ? (
-            <Text style={[s.meta, s.pad]}>No messages yet.</Text>
+            <Text style={s.meta}>No messages yet.</Text>
           ) : undefined
         }
         ListFooterComponent={
@@ -139,32 +196,71 @@ export function Conversation({ threadId, api, demo, back, drafts }: Props) {
             />
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <View
-            style={[
-              s.pad,
-              s.rule,
-              item.status === "received"
-                ? { marginRight: 16 }
-                : { marginLeft: 16, backgroundColor: panel, borderRadius: 14 },
-            ]}
-          >
-            <Text selectable style={s.tag}>
-              {item.sender}
-            </Text>
-            <Text selectable style={s.meta}>
-              To {item.recipient} · {item.status} ·{" "}
-              {new Date(item.createdAt).toLocaleString()}
-            </Text>
-            <Text selectable style={s.body}>
-              {item.body}
-            </Text>
-          </View>
-        )}
+        renderItem={({ item }) => {
+          const received = item.status === "received";
+          return (
+            <View
+              style={{ gap: 12, alignItems: received ? "stretch" : "flex-end" }}
+            >
+              {received && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <Avatar sender={item.sender} />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      selectable
+                      style={[s.body, { fontWeight: "600", fontSize: 15 }]}
+                    >
+                      {item.sender}
+                    </Text>
+                    <Text selectable style={s.meta}>
+                      To {item.recipient}
+                    </Text>
+                  </View>
+                </View>
+              )}
+              <Text
+                selectable
+                style={[
+                  s.body,
+                  !received && {
+                    backgroundColor: panel,
+                    borderRadius: 22,
+                    padding: 16,
+                    maxWidth: "90%",
+                  },
+                ]}
+              >
+                {item.body}
+              </Text>
+              <Text style={[s.meta, { fontSize: 13 }]}>
+                {received
+                  ? ""
+                  : "To " + item.recipient + " · " + item.status + " · "}
+                {new Date(item.createdAt).toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </Text>
+            </View>
+          );
+        }}
       />
       {!!notice && <Text style={[s.meta, { padding: 12 }]}>{notice}</Text>}
-      {source || draft ? (
-        <View style={{ padding: 12, gap: 8 }}>
+      {(source || draft) && (
+        <View
+          pointerEvents="box-none"
+          onLayout={(e) => measure(e.nativeEvent.layout.height)}
+          style={[
+            { padding: 12 },
+            floating && { position: "absolute", bottom: 0, left: 0, right: 0 },
+          ]}
+        >
           {stale ? (
             <View>
               <Text style={s.meta}>
@@ -177,44 +273,54 @@ export function Conversation({ threadId, api, demo, back, drafts }: Props) {
               <Button label="Discard local draft" onPress={() => edit("")} />
             </View>
           ) : (
-            <>
+            <Glass>
+              <Actions
+                label="Reply options"
+                name="plus"
+                items={[
+                  {
+                    label: "Save team draft",
+                    name: "doc",
+                    disabled,
+                    onPress: () => action.mutate("draft"),
+                  },
+                  {
+                    label: "Ask agent",
+                    name: "sparkles",
+                    onPress: agent,
+                    disabled: busy,
+                  },
+                ]}
+              />
               <TextInput
                 multiline
                 editable={!busy}
                 maxLength={30000}
-                style={[s.field, { maxHeight: 130 }]}
+                style={{
+                  flex: 1,
+                  minHeight: 48,
+                  maxHeight: 142,
+                  fontSize: 17,
+                  color: ink,
+                  paddingVertical: 13,
+                }}
                 placeholderTextColor={muted}
                 accessibilityLabel="Reply"
-                placeholder={"Reply to " + source?.sender}
+                placeholder={demo ? "Sample reply" : "Write a reply"}
                 value={draft?.text ?? ""}
                 onChangeText={edit}
               />
-              <View style={s.row}>
-                <Button
-                  label="Save team draft"
-                  disabled={disabled}
-                  onPress={() => action.mutate("draft")}
-                />
-                <Button
-                  primary
-                  label={demo ? "Simulate send" : "Send reply"}
-                  disabled={disabled}
-                  onPress={() =>
-                    Alert.alert(
-                      demo ? "Simulate reply?" : "Send email?",
-                      source?.sender,
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Send", onPress: () => action.mutate("reply") },
-                      ],
-                    )
-                  }
-                />
-              </View>
-            </>
+              <Icon
+                primary
+                name="arrow.up"
+                label={demo ? "Simulate send" : "Send reply"}
+                disabled={disabled}
+                onPress={send}
+              />
+            </Glass>
           )}
         </View>
-      ) : undefined}
+      )}
     </View>
   );
 }

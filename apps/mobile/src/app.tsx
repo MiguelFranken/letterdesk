@@ -1,3 +1,4 @@
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { local, origin } from "./origin";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -75,19 +76,21 @@ export function App() {
     set(null);
   }
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={s.page}>
-        <KeyboardAvoidingView behavior="padding" style={s.page}>
-          {account === undefined ? (
-            <ActivityIndicator style={{ flex: 1 }} />
-          ) : account ? (
-            <Mailbox account={account} exit={exit} />
-          ) : (
-            <Welcome enter={set} notice={notice} />
-          )}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <SafeAreaView style={s.page}>
+          <KeyboardAvoidingView behavior="padding" style={s.page}>
+            {account === undefined ? (
+              <ActivityIndicator style={{ flex: 1 }} />
+            ) : account ? (
+              <Mailbox account={account} exit={exit} />
+            ) : (
+              <Welcome enter={set} notice={notice} />
+            )}
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 function Mailbox({
@@ -114,7 +117,7 @@ function Mailbox({
     <QueryClientProvider client={cache}>
       <Inbox
         api={api}
-        demo={account === "sample"}
+        account={account}
         leave={() => {
           if (account === "sample") exit();
           else
@@ -163,13 +166,10 @@ function Welcome({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[s.pad, { flexGrow: 1, justifyContent: "center" }]}
     >
-      <Text style={s.tag}>TEAM INBOX</Text>
       <Text style={s.title}>Letterdesk</Text>
       <Text style={[s.meta, { marginBottom: 16 }]}>
         {local
-          ? "Local test inbox · " +
-            origin +
-            "\nUse only the disposable test account."
+          ? "Local test inbox · " + origin
           : "Sign in with your verified workspace account."}
       </Text>
       {!local &&

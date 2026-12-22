@@ -38,6 +38,15 @@ INSERT INTO workspace_messages (tenant_id,thread,sender,recipient,subject,body,s
 SELECT tenant_id,gen_random_uuid(),'mira@example.org','iphone@example.org',
   'Saturday workshop','Hi! Do you have two places left for Saturday?','received'
 FROM membership;
+INSERT INTO workspace_messages (tenant_id,thread,sender,recipient,subject,body,status,created_at)
+SELECT tenant_id,gen_random_uuid(),sender,'iphone@example.org',subject,body,'received',now()-age
+FROM membership CROSS JOIN (VALUES
+ ('leo@example.org','Gift voucher','Is there a printable version of the voucher?',interval '2 hours'),
+ ('sara@example.org','Private group booking','Thanks for confirming our group booking!',interval '3 days')
+) AS sample(sender,subject,body,age);
+INSERT INTO workspace_settlements(tenant_id,thread,received_digest)
+SELECT tenant_id,thread,encode(sha256(convert_to(id::text,'UTF8')),'hex')
+FROM workspace_messages WHERE sender='sara@example.org';
 SQL
 (
   cd apps/web

@@ -1,7 +1,7 @@
+import { Button } from "./glass";
 import {
   ActivityIndicator,
   DynamicColorIOS,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -23,13 +23,9 @@ export const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  rule: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: color("#d4d7da", "#404349"),
-  },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -1, color: ink },
   subject: { fontSize: 18, fontWeight: "600", color: ink },
-  body: { fontSize: 16, lineHeight: 24, color: ink },
+  body: { fontSize: 17, lineHeight: 26, color: ink },
   meta: { fontSize: 14, lineHeight: 20, color: muted },
   tag: { color: accent, fontWeight: "600", fontSize: 14 },
   field: {
@@ -40,48 +36,31 @@ export const s = StyleSheet.create({
     fontSize: 16,
     minHeight: 48,
   },
-  action: {
-    minHeight: 44,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    borderRadius: 12,
-  },
-  primary: { backgroundColor: ink, paddingHorizontal: 12 },
 });
-export function Button({
-  label,
-  onPress,
-  primary = false,
-  disabled = false,
-}: {
-  label: string;
-  onPress: () => void;
-  primary?: boolean;
-  disabled?: boolean;
-}) {
+
+export { Button };
+export function Avatar({ sender }: { sender: string }) {
+  const initials = sender
+    .split("@")[0]
+    .split(/[._ +-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.action,
-        primary && s.primary,
-        { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
-      ]}
+    <View
+      style={{
+        width: 34,
+        height: 34,
+        borderRadius: 12,
+        backgroundColor: panel,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
-      <Text
-        style={{
-          fontWeight: "600",
-          fontSize: 16,
-          color: primary ? paper : ink,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
+      <Text style={s.tag}>{initials || "?"}</Text>
+    </View>
   );
 }
 export function Feedback({

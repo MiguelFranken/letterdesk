@@ -58,6 +58,7 @@ export function sample(): LetterdeskClient {
     return {
       id: row.id,
       subject: row.subject,
+      starter: row.messages.at(-1)?.sender,
       lastActivityAt: last.createdAt,
       latestStatus: last.status,
       state: row.settled ? ("settled" as const) : ("open" as const),
