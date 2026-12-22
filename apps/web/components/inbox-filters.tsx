@@ -33,9 +33,9 @@ type Group = {
 };
 
 const row =
-  "flex min-h-[30px] cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-none data-highlighted:bg-selected data-popup-open:bg-selected pointer-coarse:min-h-9";
+  "flex min-h-[34px] cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-ui outline-none data-highlighted:bg-selected data-popup-open:bg-selected pointer-coarse:min-h-10";
 const panel =
-  "rounded-xl border border-input bg-elevated p-1 text-body shadow-lg outline-none";
+  "rounded-xl border border-input bg-elevated p-1.5 text-body shadow-lg outline-none";
 
 function groups(channels: string[], catalog?: Catalog): Group[] {
   const result: Group[] = [
@@ -111,7 +111,7 @@ function FilterGroup({
           collisionPadding={8}
           className="z-50"
         >
-          <Menu.Popup className={cn(panel, "w-52 max-w-[calc(100vw-1rem)]")}>
+          <Menu.Popup className={cn(panel, "w-56 max-w-[calc(100vw-1rem)]")}>
             {searchable && (
               <Menu.Input
                 aria-label={"Search " + name.toLowerCase()}
@@ -208,7 +208,7 @@ export function FilterMenu({
           collisionPadding={8}
           className="z-50"
         >
-          <Menu.Popup className={cn(panel, "w-48 whitespace-nowrap")}>
+          <Menu.Popup className={cn(panel, "w-[200px] whitespace-nowrap")}>
             {groups(channels, props.catalog).map((group) => (
               <FilterGroup
                 key={group.field}

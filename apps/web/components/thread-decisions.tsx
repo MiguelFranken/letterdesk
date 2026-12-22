@@ -318,7 +318,7 @@ function ValuePicker({
                   value={option.value}
                   label={option.label}
                   closeOnClick
-                  className="flex min-h-[30px] cursor-default items-center gap-2.5 rounded-md px-2 py-1 outline-none data-highlighted:bg-selected pointer-coarse:min-h-9"
+                  className="flex min-h-[34px] cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-highlighted:bg-selected pointer-coarse:min-h-10"
                 >
                   <span
                     aria-hidden
