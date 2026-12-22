@@ -41,7 +41,14 @@ import { Button } from "@letterdesk/ui/components/button";
 
 import { Badge } from "@letterdesk/ui/components/badge";
 import type { InternalNote } from "@/db/schema";
-import { addNote, setSettled, reply, sync } from "./actions";
+import { scheduledMessage } from "@/components/settlement-timer";
+import {
+  cancelAutoSettlement,
+  addNote,
+  setSettled,
+  reply,
+  sync,
+} from "./actions";
 import type { Message } from "@/lib/mail";
 
 import { samples } from "@/lib/samples";
@@ -161,6 +168,8 @@ export function Desk({
   const thread =
     threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
   const current = thread.find((m) => m.status === "received");
+  const scheduled = scheduledMessage(thread);
+  const [cancelling, cancelTransition] = useTransition();
   const suggestion = suggestions.find((d) => d.source === current?.id);
   const threadNotes = useMemo(
     () => visibleNotes.filter((n) => n.thread === current?.thread),
@@ -177,7 +186,9 @@ export function Desk({
   const inboxVisible = usePathname() === "/";
   const offline = useInboxPolling(
     inboxVisible && !demo && (connected || waiting) ? revision : undefined,
-    importing || (waiting && pendingId !== slowed),
+    !!scheduledMessage(messages) ||
+      importing ||
+      (waiting && pendingId !== slowed),
     onRevision,
   );
   useEffect(() => {
@@ -455,7 +466,25 @@ export function Desk({
               }
               settled={settled.has(current.thread)}
               changeState={() => changeState(thread)}
-              busy={pending.has(current.thread)}
+              busy={pending.has(current.thread) || cancelling}
+              deadline={scheduled?.autoSettlement}
+              cancel={() => {
+                if (scheduled)
+                  cancelTransition(async () => {
+                    try {
+                      if (
+                        !(await cancelAutoSettlement(
+                          scheduled.id,
+                          scheduled.autoSettlement,
+                        ))
+                      )
+                        notify("The conversation has already changed.");
+                      onRevision?.();
+                    } catch {
+                      notify("Could not stop automatic settlement. Try again.");
+                    }
+                  });
+              }}
               position={position}
               total={threads.length}
               move={(step) => open(threads[position + step][0].thread)}

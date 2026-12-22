@@ -102,6 +102,8 @@ export const messages = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     tenantId: tenantId(),
     thread: uuid().notNull(),
+    // null, "checking", or the ISO deadline for this incoming message.
+    autoSettlement: text("auto_settlement"),
     providerId: text("provider_id"),
     internetId: text("internet_id"),
     sender: text().notNull(),

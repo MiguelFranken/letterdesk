@@ -92,6 +92,13 @@
       "when": 1797880402007,
       "tag": "0012_external_api",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797894633258,
+      "tag": "0013_auto_settlement",
+      "breakpoints": true
     }
   ]
 }

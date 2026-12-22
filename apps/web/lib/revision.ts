@@ -7,6 +7,7 @@ export function receivedDigest(ids: string[]) {
     .digest("hex");
 }
 type RevisionRow = Pick<MessageRow, "id" | "status"> & {
+  autoSettlement?: string | null;
   settlement?: string | null;
 };
 export function inboxRevision(
@@ -16,7 +17,9 @@ export function inboxRevision(
 ) {
   const digest = createHash("sha256");
   for (const key of rows
-    .map((m) => [m.id, m.status, m.settlement ?? ""].join(":"))
+    .map((m) =>
+      [m.id, m.status, m.settlement ?? "", m.autoSettlement ?? ""].join(":"),
+    )
     .sort())
     digest.update(key + "\n");
   for (const id of notes.map((n) => n.id).sort())

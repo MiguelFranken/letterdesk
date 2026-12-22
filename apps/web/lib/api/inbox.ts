@@ -29,6 +29,7 @@ export const inbox = os
             recipient: messages.recipient,
             body: messages.body,
             settlement: settlements.receivedDigest,
+            autoSettlement: messages.autoSettlement,
             status: messages.status,
             created_at: messages.created_at,
           })
@@ -93,6 +94,7 @@ export const inbox = os
         subject: m.subject,
         body: m.body,
         status: m.status,
+        autoSettlement: m.autoSettlement,
         created_at: m.created_at.toISOString(),
       })),
       connected: !!channel?.enabled,

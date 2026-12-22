@@ -1,6 +1,8 @@
+import { defineDynamic } from "eve/models";
+import { modelFor } from "../lib/models";
 import { defineAgent } from "eve";
 export default defineAgent({
-  model: "openai/gpt-6-luna",
+  model: defineDynamic(() => modelFor("generation")),
   defaultTools: false,
   limits: { sessionTimeoutMs: 360000 },
 });

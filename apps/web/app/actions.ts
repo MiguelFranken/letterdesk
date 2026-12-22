@@ -182,3 +182,20 @@ export async function addNote(input: unknown) {
   });
   revalidatePath("/");
 }
+
+export async function cancelAutoSettlement(source: string, deadline: string) {
+  const { tenant } = await requireIdentity();
+  const updated = await scoped(tenant, (tx) =>
+    tx
+      .update(messages)
+      .set({ autoSettlement: null })
+      .where(
+        and(
+          eq(messages.id, z.uuid().parse(source)),
+          eq(messages.autoSettlement, z.iso.datetime().parse(deadline)),
+        ),
+      )
+      .returning({ id: messages.id }),
+  );
+  return updated.length > 0;
+}

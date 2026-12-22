@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ChannelPicker } from "./channel-picker";
 
+import { scheduledMessage, SettlementTimer } from "./settlement-timer";
 import { Timestamp } from "./workspace";
 import type { Message } from "@/lib/mail";
 
@@ -219,6 +220,7 @@ const ThreadPreview = memo(function ThreadPreview({
   done: boolean;
 }) {
   const latest = ms[0];
+  const scheduled = scheduledMessage(ms);
   const sender = ms.find((m) => m.status === "received")?.sender;
   return (
     <>
@@ -231,7 +233,13 @@ const ThreadPreview = memo(function ThreadPreview({
           {done ? latest.subject || "(No subject)" : sender}
         </span>
         <span className="group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
-          <Timestamp value={latest.created_at} />
+          {!done && scheduled ? (
+            <>
+              Settle <SettlementTimer deadline={scheduled.autoSettlement} />
+            </>
+          ) : (
+            <Timestamp value={latest.created_at} />
+          )}
         </span>
       </span>
       {!done && (

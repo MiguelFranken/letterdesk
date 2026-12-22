@@ -1,3 +1,5 @@
+import { SettlementTimer } from "./settlement-timer";
+import { X } from "lucide-react";
 import { ReplySuggestion } from "./reply-draft";
 import { memo, useEffect, useState } from "react";
 import type { InternalNote } from "@/db/schema";
@@ -44,6 +46,8 @@ export function ConversationBar({
   agent,
   toggleAgent,
   openSidebar,
+  deadline,
+  cancel,
   settled,
   changeState,
   busy,
@@ -55,6 +59,8 @@ export function ConversationBar({
   agent: boolean;
   toggleAgent: () => void;
   openSidebar?: () => void;
+  deadline?: string;
+  cancel: () => void;
   settled: boolean;
   changeState: () => void;
   busy: boolean;
@@ -92,7 +98,20 @@ export function ConversationBar({
       <Button variant="ghost" onClick={changeState} disabled={busy}>
         {settled ? <RotateCcw /> : <Check />}
         {settled ? "Reopen" : "Settle"}
+        {!settled && deadline && <SettlementTimer deadline={deadline} />}
       </Button>
+      {!settled && deadline && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Cancel automatic settlement"
+          title="Keep open"
+          onClick={cancel}
+          disabled={busy}
+        >
+          <X />
+        </Button>
+      )}
       <span className="ml-auto mr-1 max-sm:sr-only font-mono text-xs text-muted-foreground">
         {position + 1} / {total}
       </span>
