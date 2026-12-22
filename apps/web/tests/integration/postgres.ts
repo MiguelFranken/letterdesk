@@ -1,3 +1,4 @@
+import { rejects } from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -67,6 +68,25 @@ export default async function setup(project: TestProject) {
         env,
       });
     await run(process.execPath, ["db/setup-runtime.mjs"], { env });
+    const verify = () =>
+      run(process.execPath, ["--import", "tsx", "db/check-production.ts"], {
+        env: { ...env, VERCEL_ENV: "production" },
+      });
+    // Reproduce a missing inbox column even when the ledger looks current.
+    const rename = (from: string, to: string) =>
+      run("docker", [
+        "exec",
+        id,
+        "psql",
+        "-U",
+        "postgres",
+        "-c",
+        `alter table workspace_messages rename column ${from} to ${to}`,
+      ]);
+    await rename("auto_settlement", "missing_inbox_column");
+    await rejects(verify, /Production schema check failed/);
+    await rename("missing_inbox_column", "auto_settlement");
+    await verify();
     project.provide("postgres", postgres);
     return stop;
   } catch (error) {
