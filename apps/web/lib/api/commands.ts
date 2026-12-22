@@ -1,7 +1,7 @@
 import { configured } from "@/lib/team-memory";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { drafts, messages, settlements, apiReceipts } from "@/db/schema";
-import { receivedDigest } from "@/lib/revision";
+import { drafts, messages, apiReceipts } from "@/db/schema";
+import { clearAssessment } from "../settlement";
 import { scoped, type Transaction } from "@/lib/db";
 import { subjectLine } from "@/lib/mail";
 import { replyInput } from "@/lib/validation";
@@ -58,7 +58,10 @@ async function insertReply(
     })
     .onConflictDoNothing()
     .returning({ id: messages.id });
-  if (queued.length) await tx.delete(drafts).where(eq(drafts.thread, thread));
+  if (queued.length) {
+    await clearAssessment(tx, thread);
+    await tx.delete(drafts).where(eq(drafts.thread, thread));
+  }
 
   return queued;
 }
@@ -120,40 +123,7 @@ export async function queueReply(
   });
   if (inserted.length) await dispatch(tenant, version, id, context);
 }
-export async function settle(
-  tenant: string,
-  thread: string,
-  settled: boolean,
-  digest: string,
-) {
-  return await scoped(tenant, async (tx) => {
-    await lockThread(tx, tenant, thread);
-    const rows = await tx
-      .select({ id: messages.id })
-      .from(messages)
-      .where(and(eq(messages.thread, thread), eq(messages.status, "received")));
-    if (!rows.length) return false;
-    if (receivedDigest(rows.map((m) => m.id)) !== digest) return false;
-    if (settled)
-      await tx
-        .insert(settlements)
-        .values({ tenantId: tenant, thread, receivedDigest: digest })
-        .onConflictDoUpdate({
-          target: [settlements.tenantId, settlements.thread],
-          set: { receivedDigest: digest, settledAt: new Date() },
-        });
-    else
-      await tx
-        .delete(settlements)
-        .where(
-          and(
-            eq(settlements.thread, thread),
-            eq(settlements.receivedDigest, digest),
-          ),
-        );
-    return true;
-  });
-}
+export { settle } from "../settlement";
 type Write = {
   threadId: string;
   sourceId: string;

@@ -6,6 +6,8 @@ A small, self-hosted email inbox built with Next.js, shadcn/ui (Base UI), Neon P
 
 Hover over a row or focus it with the keyboard to **Settle** it. On touch screens use the visible action. Expand **Settled** at the bottom of the inbox to review or reopen a thread. Search includes settled conversations. Settlement is shared across the workspace and has no effect on external mailboxes.
 
+After the first message, each new inbound follow-up triggers a paid decision via Vercel AI Gateway (TypeSafe AI Jev). This sends the conversation's subjects, message bodies and delivery states, excluding private notes and drafts. A positive decision starts a shared 60-second countdown, even when the inbox is closed. Choose **Settle** to close immediately or **×** to keep the thread open. New mail, a queued reply or manual settlement invalidates the countdown. If the decision fails, the thread stays open. Generation tasks use GPT-6 Luna.
+
 Run `pnpm db:migrate` before deploying this version. The workspace_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
 
 ## Run locally

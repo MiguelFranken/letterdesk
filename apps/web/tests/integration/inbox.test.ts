@@ -196,3 +196,76 @@ test("another workspace cannot reply to, annotate or settle a known thread", asy
   );
   expect(await b.rows()).toEqual([]);
 });
+
+import { checkConversation } from "@/lib/check-conversation";
+import { cancelAutoSettlement } from "@/app/actions";
+const { decision, sleep } = vi.hoisted(() => ({
+  decision: vi.fn<() => Promise<unknown>>(),
+  sleep: vi.fn<(date: Date) => Promise<void>>(),
+}));
+vi.mock("eve/ai", () => ({ decide: decision }));
+vi.mock("workflow", () => ({ sleep }));
+
+test.each(["yes", "no", "cancel", "new mail", "error"])(
+  "automatic settlement handles %s",
+  async (scenario) => {
+    const { tenant, post, rows } = await mailbox();
+    session.mockReturnValue({ tenant });
+    await post();
+    expect(start).not.toHaveBeenCalled();
+    const [first] = await rows();
+    await scoped(tenant, (tx) =>
+      tx.insert(messages).values({
+        tenantId: tenant,
+        thread: first.thread,
+        status: "sent",
+        sender: first.recipient,
+        recipient: first.sender,
+        subject: "Re: Question",
+        body: "All done",
+        internetId: "<answer@example.org>",
+      }),
+    );
+    const reply = {
+      id: randomUUID(),
+      parent: "<answer@example.org>",
+      messageId: "<thanks@example.org>",
+      text: "Danke!",
+    };
+    await post(reply);
+    await post(reply);
+    const source = (await rows()).find((m) => m.providerId === reply.id)!;
+    expect(start).toHaveBeenCalledExactlyOnceWith(checkConversation, [
+      tenant,
+      first.thread,
+      source.id,
+    ]);
+    if (scenario === "error") decision.mockRejectedValueOnce(Error("offline"));
+    else
+      decision.mockResolvedValueOnce({
+        answers: { settle: { choice: scenario === "no" ? "no" : "yes" } },
+      });
+    const timed = !["no", "error"].includes(scenario);
+    sleep.mockImplementation(async (date) => {
+      const pending = await rows();
+      expect(pending.find((m) => m.id === source.id)?.autoSettlement).toBe(
+        date.toISOString(),
+      );
+      expect(await (await GET()).text()).toBe(inboxRevision(pending));
+      if (scenario === "cancel")
+        await cancelAutoSettlement(source.id, date.toISOString());
+      if (scenario === "new mail")
+        await post({ ...reply, id: randomUUID(), text: "Another question?" });
+    });
+    await checkConversation(tenant, first.thread, source.id);
+    expect(decision).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ model: "typesafe-ai/jev" }),
+    );
+    expect(sleep).toHaveBeenCalledTimes(timed ? 1 : 0);
+    expect(
+      (await rows()).find((m) => m.id === source.id)?.autoSettlement,
+    ).toBeNull();
+    const closed = await scoped(tenant, (tx) => tx.select().from(settlements));
+    expect(closed).toHaveLength(scenario === "yes" ? 1 : 0);
+  },
+);

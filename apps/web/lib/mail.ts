@@ -25,5 +25,5 @@ export function subjectLine(subject: string) {
 }
 export type Message = Omit<
   MessageRow,
-  "tenantId" | "providerId" | "internetId" | "created_at"
-> & { created_at: string };
+  "tenantId" | "providerId" | "internetId" | "created_at" | "autoSettlement"
+> & { created_at: string; autoSettlement?: string | null };
