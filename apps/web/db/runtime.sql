@@ -19,3 +19,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON reply_drafts TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON api_keys TO letterdesk_runtime;
 GRANT SELECT, INSERT ON api_receipts, api_events TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "oauthClient", "oauthResource", "oauthClientResource", "oauthRefreshToken", "oauthAccessToken", "oauthConsent", "oauthClientAssertion" TO letterdesk_runtime;
+
+-- The production build can verify the ledger without migration credentials.
+GRANT USAGE ON SCHEMA drizzle TO letterdesk_runtime;
+GRANT SELECT (created_at, hash) ON drizzle.__drizzle_migrations TO letterdesk_runtime;

@@ -8,7 +8,7 @@ Hover over a row or focus it with the keyboard to **Settle** it. On touch screen
 
 After the first message, each new inbound follow-up triggers a paid decision via Vercel AI Gateway (TypeSafe AI Jev). This sends the conversation's subjects, message bodies and delivery states, excluding private notes and drafts. A positive decision starts a shared 60-second countdown, even when the inbox is closed. Choose **Settle** to close immediately or **×** to keep the thread open. New mail, a queued reply or manual settlement invalidates the countdown. If the decision fails, the thread stays open. Generation tasks use GPT-6 Luna.
 
-Run `pnpm db:migrate` before deploying this version. The workspace_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
+Self-hosted installations must run `pnpm db:migrate` before deploying this version. The workspace_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
 
 ## Run locally
 
@@ -37,6 +37,14 @@ Run the commands below from the repository root. pnpm manages the workspace and 
 `apps/web` (`@letterdesk/web`) is the Next.js application. Keep inbox workflows, authentication, database access, migrations and app layout here. Use `pnpm --filter @letterdesk/web add <dependency>` for app dependencies. Reserve `pnpm add -Dw` for repository tooling.
 
 For Vercel, set Root Directory to `apps/web` and include source files outside the root directory so the build can read the shared workspace packages. Use the Next.js preset with the default install and build commands. The app owns `vercel.json`.
+
+### Production migrations
+
+The GitHub Actions environment `production-migrations` must allow only the `main` branch. Store the direct migration-owner URL there as `DATABASE_URL`. Keep that credential out of Vercel. Review workflow changes before merging, since trusted main workflows can use this secret. For existing installations, apply the two ledger grants at the end of `apps/web/db/runtime.sql` once before enabling this build command.
+
+Pull requests test against disposable PostgreSQL. On main, the migration job waits for checks and the Next.js build, validates the existing migration checksums, applies pending files under the database lock and verifies the result. Use backward-compatible changes while the previous deployment still serves traffic. Split destructive changes across releases. Include new runtime permissions in migration SQL and keep `db/runtime.sql` in sync for fresh installs.
+
+Vercel builds independently. Production waits up to ten minutes after compilation for the exact migration history and probes the inbox query with zero rows as `letterdesk_runtime`. Preview builds skip that database check. A release with an unchanged schema can publish before GitHub checks finish. If the gate fails, check the main migration job and production database target. Fix the cause, rerun failed jobs and redeploy the latest main commit. Never edit previously applied migrations.
 
 `packages/emails` owns the React Email templates for verification, team invitations and customer replies. Import `renderMail` and `renderReply` from `@letterdesk/emails`. Delivery and credentials stay in `apps/web`.
 

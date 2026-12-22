@@ -1,1 +1,5 @@
-{ "framework": "nextjs", "regions": ["fra1"] }
+{
+  "framework": "nextjs",
+  "regions": ["fra1"],
+  "buildCommand": "pnpm run build && pnpm exec tsx db/check-production.ts"
+}

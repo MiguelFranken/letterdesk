@@ -1,3 +1,4 @@
+import { checkHistory } from "./history";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
@@ -18,9 +19,16 @@ async function main() {
     await client.query(
       "select pg_advisory_lock(hashtext('letterdesk:migrations'))",
     );
+    const {
+      rows: [{ existing }],
+    } = await client.query(
+      "select to_regclass('drizzle.__drizzle_migrations') as existing",
+    );
+    if (existing) await checkHistory(client);
     if (process.argv.includes("--rolling"))
       await client.query("set letterdesk.rolling = 'on'");
     await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
+    if (await checkHistory(client)) throw Error("Incomplete migration history");
     console.log("Migrations complete");
   } finally {
     await client.end();
