@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Letterdesk",
+    "slug": "letterdesk",
+    "version": "1.0.0",
+    "platforms": ["ios"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": false }
+  }
+}

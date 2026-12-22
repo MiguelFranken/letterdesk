@@ -1,0 +1,26 @@
+{
+  "name": "@letterdesk/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start --go",
+    "check-types": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@letterdesk/api-client": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "expo": "~58.1.4",
+    "expo-crypto": "~58.0.9",
+    "expo-secure-store": "~58.0.4",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
+  }
+}
