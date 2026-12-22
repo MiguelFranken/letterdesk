@@ -2,9 +2,10 @@
 import { z } from "zod";
 import { seal, unseal } from "@/lib/vault";
 import { queueReply, settle } from "@/lib/api/commands";
-import { drafts } from "@/db/schema";
+import { lockThread } from "@/lib/reply-drafts";
+import { lockPolicy } from "@/lib/decisions/store";
 import { receivedDigest } from "@/lib/revision";
-import { messages, notes } from "@/db/schema";
+import { decisionJobs, drafts, messages, notes } from "@/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { noteInput, replyInput, settlementInput } from "@/lib/validation";
 import { revalidatePath } from "next/cache";
@@ -185,17 +186,36 @@ export async function addNote(input: unknown) {
 
 export async function cancelAutoSettlement(source: string, deadline: string) {
   const { tenant } = await requireIdentity();
-  const updated = await scoped(tenant, (tx) =>
-    tx
+  z.uuid().parse(source);
+  z.iso.datetime().parse(deadline);
+
+  return scoped(tenant, async (tx) => {
+    await lockPolicy(tx, tenant);
+    const [message] = await tx
+      .select({ thread: messages.thread })
+      .from(messages)
+      .where(eq(messages.id, source));
+    if (!message) return false;
+
+    await lockThread(tx, tenant, message.thread);
+    const updated = await tx
       .update(messages)
       .set({ autoSettlement: null })
       .where(
-        and(
-          eq(messages.id, z.uuid().parse(source)),
-          eq(messages.autoSettlement, z.iso.datetime().parse(deadline)),
-        ),
+        and(eq(messages.id, source), eq(messages.autoSettlement, deadline)),
       )
-      .returning({ id: messages.id }),
-  );
-  return updated.length > 0;
+      .returning({ id: messages.id });
+    if (!updated.length) return false;
+
+    await tx
+      .update(decisionJobs)
+      .set({ status: "cancelled" })
+      .where(
+        and(
+          eq(decisionJobs.source, source),
+          eq(decisionJobs.status, "scheduled"),
+        ),
+      );
+    return true;
+  });
 }

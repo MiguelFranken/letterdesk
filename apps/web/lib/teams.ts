@@ -1,3 +1,4 @@
+import { lockPolicy, removeTeam } from "./decisions/store";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -197,14 +198,17 @@ export function manage(tenantId: string, userId: string, input: unknown) {
             .values({ tenantId, id: teamId, name: data.name });
         await tx.update(membership).set({ teamId }).where(target);
       }
-      await tx
+      await lockPolicy(tx, tenantId, true);
+      const removed = await tx
         .delete(teams)
         .where(
           and(
             eq(teams.id, person.teamId),
             sql`not exists(select from membership where tenant_id=${tenantId} and team_id=${person.teamId})`,
           ),
-        );
+        )
+        .returning({ id: teams.id });
+      if (removed.length) await removeTeam(tx, tenantId, person.teamId);
     }
     return null;
   });

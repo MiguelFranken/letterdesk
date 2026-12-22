@@ -1,3 +1,5 @@
+import { DecisionBadges } from "./thread-decisions";
+import type { Catalog } from "@/lib/decisions/types";
 import { memo, useEffect, useRef } from "react";
 import {
   Collapsible,
@@ -20,6 +22,8 @@ import { Timestamp } from "./workspace";
 import type { Message } from "@/lib/mail";
 
 export function MailList({
+  decisions,
+  decisionFilter,
   query,
   search,
   count,
@@ -38,6 +42,8 @@ export function MailList({
   demo,
   status,
 }: {
+  decisions?: Catalog;
+  decisionFilter?: React.ReactNode;
   query: string;
   search: (value: string) => void;
   count: number;
@@ -94,6 +100,9 @@ export function MailList({
           )}
         >
           <ThreadPreview ms={ms} done={done} />
+          {decisions && (
+            <DecisionBadges catalog={decisions} thread={latest.thread} />
+          )}
         </button>
         <button
           type="button"
@@ -139,6 +148,7 @@ export function MailList({
           onChange={filter}
         />
       </div>
+      {decisionFilter}
       {channel && (
         <button
           type="button"

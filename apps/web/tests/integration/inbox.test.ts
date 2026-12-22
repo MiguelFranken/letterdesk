@@ -2,7 +2,7 @@ import { randomUUID, createHmac } from "node:crypto";
 import { expect, vi, test } from "vitest";
 import { createTenant } from "./fixtures";
 import { scoped } from "@/lib/db";
-import { messages, notes, settlements } from "@/db/schema";
+import { decisionJobs, messages, notes, settlements } from "@/db/schema";
 import { active, saveChannel } from "@/lib/channels/resend";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { GET } from "@/app/api/inbox/revision/route";
@@ -198,6 +198,7 @@ test("another workspace cannot reply to, annotate or settle a known thread", asy
 });
 
 import { checkConversation } from "@/lib/check-conversation";
+import { processInbox } from "@/lib/process";
 import { cancelAutoSettlement } from "@/app/actions";
 const { decision, sleep } = vi.hoisted(() => ({
   decision: vi.fn<() => Promise<unknown>>(),
@@ -206,66 +207,94 @@ const { decision, sleep } = vi.hoisted(() => ({
 vi.mock("eve/ai", () => ({ decide: decision }));
 vi.mock("workflow", () => ({ sleep }));
 
-test.each(["yes", "no", "cancel", "new mail", "error"])(
-  "automatic settlement handles %s",
-  async (scenario) => {
-    const { tenant, post, rows } = await mailbox();
-    session.mockReturnValue({ tenant });
-    await post();
-    expect(start).not.toHaveBeenCalled();
-    const [first] = await rows();
-    await scoped(tenant, (tx) =>
-      tx.insert(messages).values({
-        tenantId: tenant,
-        thread: first.thread,
-        status: "sent",
-        sender: first.recipient,
-        recipient: first.sender,
-        subject: "Re: Question",
-        body: "All done",
-        internetId: "<answer@example.org>",
-      }),
-    );
-    const reply = {
-      id: randomUUID(),
-      parent: "<answer@example.org>",
-      messageId: "<thanks@example.org>",
-      text: "Danke!",
-    };
-    await post(reply);
-    await post(reply);
-    const source = (await rows()).find((m) => m.providerId === reply.id)!;
-    expect(start).toHaveBeenCalledExactlyOnceWith(checkConversation, [
-      tenant,
-      first.thread,
-      source.id,
-    ]);
-    if (scenario === "error") decision.mockRejectedValueOnce(Error("offline"));
-    else
-      decision.mockResolvedValueOnce({
-        answers: { settle: { choice: scenario === "no" ? "no" : "yes" } },
-      });
-    const timed = !["no", "error"].includes(scenario);
-    sleep.mockImplementation(async (date) => {
-      const pending = await rows();
-      expect(pending.find((m) => m.id === source.id)?.autoSettlement).toBe(
-        date.toISOString(),
-      );
-      expect(await (await GET()).text()).toBe(inboxRevision(pending));
-      if (scenario === "cancel")
-        await cancelAutoSettlement(source.id, date.toISOString());
-      if (scenario === "new mail")
-        await post({ ...reply, id: randomUUID(), text: "Another question?" });
+test.each([
+  ["yes", "done"],
+  ["no", "done"],
+  ["cancel", "cancelled"],
+  ["new mail", "superseded"],
+  ["error", "failed"],
+])("automatic settlement handles %s", async (scenario, expectedStatus) => {
+  const { tenant, post, rows } = await mailbox();
+  session.mockReturnValue({ tenant });
+  await post();
+  expect(start).not.toHaveBeenCalled();
+  const [first] = await rows();
+  await scoped(tenant, (tx) =>
+    tx.insert(messages).values({
+      tenantId: tenant,
+      thread: first.thread,
+      status: "sent",
+      sender: first.recipient,
+      recipient: first.sender,
+      subject: "Re: Question",
+      body: "All done",
+      internetId: "<answer@example.org>",
+    }),
+  );
+  const reply = {
+    id: randomUUID(),
+    parent: "<answer@example.org>",
+    messageId: "<thanks@example.org>",
+    createdAt: new Date(Date.now() + 1000).toISOString(),
+    text: "Danke!",
+  };
+  await post(reply);
+  await post(reply);
+  const source = (await rows()).find((m) => m.providerId === reply.id)!;
+  expect(start).toHaveBeenCalledWith(processInbox, [
+    tenant,
+    { assessment: { thread: first.thread, source: source.id }, drafts: [] },
+  ]);
+  if (scenario === "error") decision.mockRejectedValueOnce(Error("offline"));
+  else
+    decision.mockResolvedValueOnce({
+      answers: { settle: { choice: scenario === "no" ? "no" : "yes" } },
     });
-    await checkConversation(tenant, first.thread, source.id);
-    expect(decision).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ model: "typesafe-ai/jev" }),
+  const timed = !["no", "error"].includes(scenario);
+  sleep.mockImplementation(async (date) => {
+    const pending = await rows();
+    expect(pending.find((m) => m.id === source.id)?.autoSettlement).toBe(
+      date.toISOString(),
     );
-    expect(sleep).toHaveBeenCalledTimes(timed ? 1 : 0);
-    expect(
-      (await rows()).find((m) => m.id === source.id)?.autoSettlement,
-    ).toBeNull();
-    const closed = await scoped(tenant, (tx) => tx.select().from(settlements));
-    expect(closed).toHaveLength(scenario === "yes" ? 1 : 0);
-  },
-);
+    expect(await (await GET()).text()).toBe(inboxRevision(pending));
+    if (scenario === "cancel")
+      await cancelAutoSettlement(source.id, date.toISOString());
+    if (scenario === "new mail")
+      await post({ ...reply, id: randomUUID(), text: "Another question?" });
+  });
+  await checkConversation(tenant, first.thread, source.id);
+  expect(decision).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ model: "typesafe-ai/jev" }),
+  );
+  expect(sleep).toHaveBeenCalledTimes(timed ? 1 : 0);
+  expect(
+    (await rows()).find((m) => m.id === source.id)?.autoSettlement,
+  ).toBeNull();
+  const jobs = await scoped(tenant, (tx) => tx.select().from(decisionJobs));
+  const job = jobs.find((item) => item.source === source.id);
+  expect(job?.status).toBe(expectedStatus);
+  const closed = await scoped(tenant, (tx) => tx.select().from(settlements));
+  expect(closed).toHaveLength(scenario === "yes" ? 1 : 0);
+});
+
+test("bridge redelivery resumes pending decisions after workflow startup fails", async () => {
+  const { post, rows, tenant } = await mailbox();
+  expect(await post()).toBe(204);
+  const followUp = {
+    id: randomUUID(),
+    parent: "<first@example.org>",
+    messageId: "<again@example.org>",
+  };
+
+  start.mockRejectedValueOnce(Error("Unavailable"));
+  expect(await post(followUp)).toBe(503);
+  expect(await post(followUp)).toBe(204);
+  expect(await rows()).toHaveLength(2);
+  const jobs = await scoped(tenant, (tx) => tx.select().from(decisionJobs));
+  expect(jobs).toHaveLength(1);
+  const { thread, source } = jobs[0];
+  expect(start).toHaveBeenLastCalledWith(processInbox, [
+    tenant,
+    { assessment: { thread, source }, drafts: [] },
+  ]);
+});

@@ -1,6 +1,9 @@
+import type { Metadata } from "../lib/decisions/types";
+import type { Policy } from "../lib/decisions/policy";
 import { sql } from "drizzle-orm";
 import {
   pgTable,
+  integer,
   jsonb,
   uuid,
   text,
@@ -249,15 +252,12 @@ const scopedTeam = (
   }).onDelete("cascade"),
   tenantPolicy(),
 ];
-export const automations = pgTable(
-  "automations",
+export const draftSettings = pgTable(
+  "draft_settings",
   {
     ...teamScope(),
     id: uuid().defaultRandom().primaryKey(),
-    trigger: text().notNull().default("message.received"),
-    action: text().notNull().default("draft-reply"),
     enabled: boolean().notNull().default(true),
-    channel: text().notNull().default("resend"),
     instructions: text().notNull().default(""),
     connectorIds: jsonb("connector_ids")
       .$type<string[]>()
@@ -266,17 +266,14 @@ export const automations = pgTable(
     zone: text().notNull().default("UTC"),
     version: uuid().defaultRandom().notNull(),
   },
-  (t) => [
-    ...scopedTeam(t),
-    unique().on(t.tenantId, t.teamId, t.trigger, t.action),
-  ],
+  (t) => [...scopedTeam(t), unique().on(t.tenantId, t.teamId)],
 );
-export const runs = pgTable(
-  "automation_runs",
+export const draftRuns = pgTable(
+  "draft_runs",
   {
     ...teamScope(),
     id: uuid().defaultRandom().primaryKey(),
-    rule: uuid().notNull(),
+    settingsId: uuid("settings_id").notNull(),
     version: uuid().notNull(),
     source: uuid().notNull(),
     thread: uuid().notNull(),
@@ -286,7 +283,7 @@ export const runs = pgTable(
   },
   (t) => [
     ...scopedTeam(t),
-    unique().on(t.tenantId, t.rule, t.source),
+    unique().on(t.tenantId, t.teamId, t.source),
     index().on(t.tenantId, t.teamId, t.started),
   ],
 );
@@ -354,4 +351,61 @@ export const apiEvents = pgTable(
     at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [tenantPolicy(), index("api_rate").on(t.tenantId, t.actor, t.at)],
+);
+
+export const decisionPolicies = pgTable(
+  "decision_policies",
+  {
+    tenantId: tenantId().primaryKey(),
+    version: uuid().defaultRandom().notNull(),
+    config: jsonb().$type<Policy>().notNull(),
+  },
+  () => [tenantPolicy()],
+);
+export const threadDecisions = pgTable(
+  "thread_decisions",
+  {
+    tenantId: tenantId(),
+    thread: uuid().notNull(),
+    version: uuid().defaultRandom().notNull(),
+    data: jsonb().$type<Metadata>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.thread] }), tenantPolicy()],
+);
+export const decisionJobs = pgTable(
+  "decision_jobs",
+  {
+    tenantId: tenantId(),
+    thread: uuid().notNull(),
+    source: uuid()
+      .notNull()
+      .references(() => messages.id),
+    policy: uuid(),
+    status: text().notNull(),
+    attempt: uuid(),
+    due: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    attempts: integer().default(0).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.source] }),
+    index("decision_due").on(t.tenantId, t.status, t.due),
+    index("decision_thread").on(t.tenantId, t.thread),
+    tenantPolicy(),
+  ],
+);
+export const decisionHistory = pgTable(
+  "decision_history",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    tenantId: tenantId(),
+    thread: uuid().notNull(),
+    source: uuid(),
+    actor: text().notNull(),
+    detail: jsonb().notNull(),
+    created: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("decision_history_thread").on(t.tenantId, t.thread, t.created),
+    tenantPolicy(),
+  ],
 );

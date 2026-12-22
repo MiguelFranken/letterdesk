@@ -1,42 +1,38 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Inbox, PenLine, Server, LoaderCircle } from "lucide-react";
+import { PenLine, Server, LoaderCircle } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
 import { MarkdownEditor } from "@letterdesk/ui/components/markdown-editor";
-import type { automations } from "@/db/schema";
-import { saveAutomation } from "./automation-actions";
+import type { draftSettings } from "@/db/schema";
+import { saveDraftSettings } from "./draft-actions";
 
-type Rule = typeof automations.$inferSelect;
+type DraftConfig = typeof draftSettings.$inferSelect;
 type ServerOption = { id: string; name: string; reads: number };
 type Run = {
-  rule: string;
+  settingsId: string;
   status: string;
   started: string;
   finished: string | null;
 };
-export function AutomationSettings({
+export function DraftingSettings({
   groups,
   initial,
-  rules,
+  configs,
   servers,
   history,
-  address,
 }: {
   groups: { id: string; name: string }[];
   initial: string;
-  rules: Rule[];
+  configs: DraftConfig[];
   servers: ServerOption[];
   history: Run[];
-  address?: string;
 }) {
   const [team, setTeam] = useState(initial);
   const [log, setLog] = useState(false);
   const [notice, setNotice] = useState("");
-  const rule = rules.find(
-    (r) => r.teamId === team && r.action === "draft-reply",
-  );
-  const entries = history.filter((h) => h.rule === rule?.id);
+  const settings = configs.find((item) => item.teamId === team);
+  const entries = history.filter((h) => h.settingsId === settings?.id);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
@@ -54,7 +50,7 @@ export function AutomationSettings({
           ))}
         </div>
         <select
-          aria-label="Automation team"
+          aria-label="Drafting team"
           className="max-w-52 rounded-md border bg-panel px-2 py-1 text-ui"
           value={team}
           onChange={(e) => {
@@ -69,7 +65,7 @@ export function AutomationSettings({
           ))}
         </select>
       </div>
-      {rule && (
+      {settings && (
         <div className="mt-7">
           <h2 className="flex items-center gap-2 text-lg font-heading">
             <PenLine size={18} className="text-identity" />
@@ -83,7 +79,8 @@ export function AutomationSettings({
             <div className="divide-y rounded-xl border bg-panel text-ui">
               {!entries.length && (
                 <p className="p-5 text-muted-foreground">
-                  No runs yet. New customer messages will appear here.
+                  No drafts processed yet. New customer messages will appear
+                  here.
                 </p>
               )}
               {entries.map((r, i) => (
@@ -113,11 +110,10 @@ export function AutomationSettings({
               ))}
             </div>
           ) : (
-            <RuleForm
-              key={rule.version}
-              rule={rule}
+            <DraftForm
+              key={settings.version}
+              settings={settings}
               servers={servers}
-              address={address}
               notice={notice}
               notify={setNotice}
             />
@@ -129,21 +125,19 @@ export function AutomationSettings({
 }
 const instructionLimit = 8000;
 
-function RuleForm({
-  rule,
+function DraftForm({
+  settings,
   servers,
-  address,
   notice,
   notify,
 }: {
-  rule: Rule;
+  settings: DraftConfig;
   servers: ServerOption[];
-  address?: string;
   notice: string;
   notify: (message: string) => void;
 }) {
   const [tooLong, setTooLong] = useState(false);
-  const [enabled, toggle] = useState(rule.enabled);
+  const [enabled, toggle] = useState(settings.enabled);
   const [busy, start] = useTransition();
   return (
     <form
@@ -155,18 +149,17 @@ function RuleForm({
         const form = new FormData(e.currentTarget);
         start(async () => {
           try {
-            const ok = await saveAutomation({
-              id: rule.id,
-              version: rule.version,
+            const ok = await saveDraftSettings({
+              id: settings.id,
+              version: settings.version,
               enabled,
               zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              channel: form.get("channel") === "all" ? "all" : "resend",
               instructions: String(form.get("instructions")),
               connectorIds: form.getAll("connectorIds").map(String),
             });
             notify(
               ok
-                ? "Automation saved."
+                ? "Draft settings saved."
                 : "Settings changed. Reload to review the latest version.",
             );
           } catch {
@@ -204,28 +197,10 @@ function RuleForm({
         </span>
         {enabled ? "Enabled" : "Disabled"}
       </button>
-      <label className="block font-medium">
-        Trigger
-        <span className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border bg-panel p-4 font-normal">
-          <Inbox size={16} />
-          Message received via
-          <select
-            name="channel"
-            aria-label="Message channel"
-            defaultValue={rule.channel}
-            className="min-w-0 max-w-full truncate rounded-md border bg-elevated px-2 py-1"
-          >
-            <option value="all">All inbox channels</option>
-            <option value="resend">
-              Resend{address ? " · " + address : ""}
-            </option>
-          </select>
-        </span>
-      </label>
       <MarkdownEditor
         name="instructions"
         label="Additional instructions"
-        defaultValue={rule.instructions}
+        defaultValue={settings.instructions}
         maxLength={instructionLimit}
         placeholder="Use the team’s instructions and tone of voice…"
         onChange={(value) => {
@@ -261,7 +236,7 @@ function RuleForm({
                 name="connectorIds"
                 type="checkbox"
                 className="accent-identity"
-                defaultChecked={rule.connectorIds.includes(s.id)}
+                defaultChecked={settings.connectorIds.includes(s.id)}
                 value={s.id}
               />
             </label>
@@ -274,7 +249,7 @@ function RuleForm({
         </span>
         <Button disabled={busy || tooLong} type="submit">
           {busy && <LoaderCircle className="motion-safe:animate-spin" />}Save
-          automation
+          draft settings
         </Button>
       </div>
     </form>

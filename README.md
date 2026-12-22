@@ -6,9 +6,23 @@ A small, self-hosted email inbox built with Next.js, shadcn/ui (Base UI), Neon P
 
 Hover over a row or focus it with the keyboard to **Settle** it. On touch screens use the visible action. Expand **Settled** at the bottom of the inbox to review or reopen a thread. Search includes settled conversations. Settlement is shared across the workspace and has no effect on external mailboxes.
 
-After the first message, each new inbound follow-up triggers a paid decision via Vercel AI Gateway (TypeSafe AI Jev). This sends the conversation's subjects, message bodies and delivery states, excluding private notes and drafts. A positive decision starts a shared 60-second countdown, even when the inbox is closed. Choose **Settle** to close immediately or **×** to keep the thread open. New mail, a queued reply or manual settlement invalidates the countdown. If the decision fails, the thread stays open. Generation tasks use GPT-6 Luna.
+By default, after the first message, each new inbound follow-up triggers a paid decision via Vercel AI Gateway (TypeSafe AI Jev). This sends the conversation's subjects, message bodies and delivery states, excluding private notes and drafts. A positive decision starts a shared 60-second countdown, even when the inbox is closed. Choose **Settle** to close immediately or **×** to keep the thread open. New mail, a queued reply or manual settlement invalidates the countdown. If the decision fails, the thread stays open. Generation tasks use GPT-6 Luna.
 
 Self-hosted installations must run `pnpm db:migrate` before deploying this version. The workspace_settlements table records a digest of the received message IDs at settlement. A new received ID in the same thread automatically returns it to the inbox, even for delayed mail. Duplicate deliveries and outgoing status changes leave it settled. The demo keeps these changes in memory.
+
+## Inbox intelligence and automatic drafts
+
+Workspace owners can configure each decision under **Settings → Inbox intelligence**. Topic, priority and team routing start off. Choose suggestions for review or automatic updates. Define tags with examples and team responsibilities before enabling them. A matching tag mapping takes precedence over a second Jev routing call. These decisions can run on the first message. Only follow-ups qualify for settlement.
+
+Use **Details** on a thread to review suggestions or override a value. Manual values stay in place until you restore automation. Routing assigns responsibility within the shared inbox and does not change access. Editing the policy invalidates pending decisions and timers.
+
+Under **Reply agent → Automatic drafts**, choose a team, enable drafting, set guidance and select allowed read-only connectors. Each enabled team gets a separate Luna draft for review. Drafting never sends email. Run history is available on the same page.
+
+The inbound workflow persists work with each message. A bridge startup failure returns HTTP 503 so senders must retry with the same event ID. Resend imports resume pending work on replay. No scheduled poller or cron secret is required.
+
+Migration 0015 preserves draft settings and run history. During a rolling upgrade the previous release can use temporary compatibility views. Once the new release is serving traffic and old workflows have drained, run [finish-drafting.sql](apps/web/db/finish-drafting.sql) as the migration role. Rolling back to the old code afterwards requires restoring the views first.
+
+Run `pnpm --filter @letterdesk/web test:jev` with AI Gateway credentials to evaluate synthetic conversations against the live model. These paid requests are separate from regular CI.
 
 ## Run locally
 
@@ -143,7 +157,7 @@ Workspace owners can edit facts and writing examples separately for each team in
 
 Workspace owners manage shared accounts under **Settings → Connectors**. See [MCP configuration, access and release checks](docs/mcp.md) before upgrading. The naming migration preserves existing workspace grants and tool permissions.
 
-Use Vercel Agent Runs and traces to inspect execution. During active development, Eve records inputs and outputs in all environments, including production. Traces can contain private email content and tool results. To disable content capture, set both `recordInputs` and `recordOutputs` to `false` in [the trace policy](apps/web/agent/instrumentation/otel.ts). This is separate from model and workflow retention.
+Vercel Agent Runs emits execution metadata. The [trace policy](apps/web/agent/instrumentation/otel.ts) only enables input and output capture for channel runs in development. This is separate from model and workflow retention.
 
 ## Developer API and remote MCP
 

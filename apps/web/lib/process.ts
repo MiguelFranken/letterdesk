@@ -1,43 +1,43 @@
 import { learn } from "./team-memory";
 import { unseal } from "./vault";
-import { executeRun } from "./automation-runner";
+import { generateDraft } from "./draft-runner";
 import { renderReply } from "@letterdesk/emails";
 import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
 import { inbound } from "./validation";
-import { saveIncoming } from "./inbound";
+import { saveIncoming, pendingWork, type InboxWork } from "./inbound";
+import { checkConversation } from "./check-conversation";
 import { scoped } from "./db";
 import { active, resendAdapter } from "./channels/resend";
 import { address, parentId, replyHeaders } from "./mail";
 
 export async function receive(tenant: string, version: string, id: string) {
   "use workflow";
-  const jobs = await importEmail(tenant, version, id);
-  await Promise.all((jobs ?? []).map((job) => runStep(tenant, job.id)));
+  const work = await importEmail(tenant, version, id);
+  if (work) await processInbox(tenant, work);
 }
-export async function runAutomation(tenant: string, id: string) {
+
+export async function processInbox(tenant: string, work: InboxWork) {
   "use workflow";
-  await runStep(tenant, id);
+  const { assessment, drafts } = work;
+  await Promise.all([
+    assessment &&
+      checkConversation(tenant, assessment.thread, assessment.source),
+    ...drafts.map((draft) => runDraft(tenant, draft.id)),
+  ]);
 }
-async function runStep(tenant: string, id: string) {
+
+export async function runDraft(tenant: string, id: string) {
   "use step";
-  await executeRun(tenant, id);
+  await generateDraft(tenant, id);
 }
 
 async function importEmail(tenant: string, version: string, id: string) {
   "use step";
   const { config } = await active(tenant, version);
-  if (
-    (
-      await scoped(tenant, (tx) =>
-        tx
-          .select({ id: messages.id })
-          .from(messages)
-          .where(eq(messages.providerId, id)),
-      )
-    ).length
-  )
-    return;
+  const existing = await scoped(tenant, (tx) => pendingWork(tx, id));
+  if (existing) return existing;
+
   const { data: m, error } = await resendAdapter
     .client(config)
     .emails.receiving.get(id);

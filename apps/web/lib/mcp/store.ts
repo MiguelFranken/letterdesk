@@ -15,7 +15,7 @@ import {
 } from "./credentials";
 import { readServer, type Call } from "./client";
 import { checkDestination } from "./network";
-import { checkedRule } from "../automation-scope";
+import { checkDraftAccess } from "../draft-scope";
 import { z } from "zod";
 
 type Attempt = {
@@ -335,22 +335,22 @@ export async function invoke(
   id: string,
   version: string,
   call?: Call,
-  automation?: { run: string; thread: string; team: string },
+  drafting?: { run: string; thread: string; team: string },
 ) {
   return scoped(who.tenant, async (tx) => {
-    if (automation) {
-      const rule = await checkedRule(tx, { ...who, ...automation });
-      if (!rule.connectorIds.includes(id) || call?.approved)
+    if (drafting) {
+      const settings = await checkDraftAccess(tx, { ...who, ...drafting });
+      if (!settings.connectorIds.includes(id) || call?.approved)
         throw Error("Forbidden");
     }
     const row = await locked(tx, who, id, false);
     if (row.status !== "connected" || version !== row.version)
       throw Error("Connector unavailable");
     const enabled = row.tools.filter((t) =>
-      automation ? t.mode === "allow" && t.readOnly : t.mode !== "off",
+      drafting ? t.mode === "allow" && t.readOnly : t.mode !== "off",
     );
     const chatOnly =
-      !automation &&
+      !drafting &&
       !!call &&
       enabled.some((t) => t.mode === "chat" && t.name === call.name);
     if (

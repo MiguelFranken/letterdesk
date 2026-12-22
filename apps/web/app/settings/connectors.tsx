@@ -303,8 +303,8 @@ function ToolPermissions({ tools }: { tools: Rows[number]["tools"] }) {
       </div>
       <p className="text-xs text-muted-foreground">
         Automatic tools run without confirmation for everyone in this workspace.
-        Automations can only use allowed reads. “Reads only” turns off every
-        tool without a read-only classification.
+        Automatic drafts can only use allowed reads. “Reads only” turns off
+        every tool without a read-only classification.
       </p>
       {!tools.length ? (
         <p>No tools found. Test the connection to refresh.</p>

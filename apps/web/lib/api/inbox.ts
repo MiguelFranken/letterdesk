@@ -1,3 +1,4 @@
+import { catalog } from "../decisions/store";
 import { environment } from "@/lib/mcp/credentials";
 import { readChannel } from "@/lib/channels/resend";
 import { inboxRevision, settledThreads } from "@/lib/revision";
@@ -17,9 +18,8 @@ import {
 export const inbox = os
   .$context<{ who: Actor }>()
   .handler(async ({ context: { who } }) => {
-    const [rows, privateNotes, channel, servers, suggestions] = await scoped(
-      who.tenant,
-      async (database) => {
+    const [rows, privateNotes, channel, servers, suggestions, decisions] =
+      await scoped(who.tenant, async (database) => {
         const rows = await database
           .select({
             id: messages.id,
@@ -69,15 +69,16 @@ export const inbox = os
             })
             .from(drafts)
             .where(eq(drafts.teamId, who.team)),
+          await catalog(database, who.team),
         ] as const;
-      },
-    );
+      });
 
     return {
       servers,
       mailbox: channel?.config.address,
       suggestions,
-      revision: inboxRevision(rows, privateNotes, suggestions),
+      decisions,
+      revision: inboxRevision(rows, privateNotes, suggestions, decisions),
       notes: privateNotes.map((n) => ({
         id: n.id,
         thread: n.thread,

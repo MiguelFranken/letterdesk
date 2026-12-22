@@ -1,8 +1,10 @@
+import { DecisionSettings } from "@/app/settings/decisions";
+import { policyFor } from "@/lib/decisions/store";
 import { MemorySettings } from "@/app/settings/memory";
 import { Developer } from "@/app/settings/developer";
 import { desc } from "drizzle-orm";
-import { automations, runs } from "@/db/schema";
-import { AutomationSettings } from "@/app/settings/automations";
+import { draftSettings, draftRuns } from "@/db/schema";
+import { DraftingSettings } from "@/app/settings/drafting";
 import { Connectors } from "@/app/settings/connectors";
 import { list } from "@/lib/mcp/store";
 import { AgentSettings } from "@/app/settings/agent";
@@ -31,41 +33,43 @@ export default async function Settings({
   const who = await identity();
   if (!who) redirect("/");
   const { section } = await params;
+  if (section === "automations") redirect("/settings/drafting");
   const page = pages.find((p) => p.id === section);
   if (!page || ("private" in page && !who.owner)) notFound();
-  const [channel, people, groups, profiles, automation, servers] =
+  const [channel, people, groups, profiles, drafting, servers, decisions] =
     await Promise.all([
-      (section === "channels" || section === "automations") && who.owner
-        ? readChannel(who.tenant)
-        : null,
+      section === "channels" && who.owner ? readChannel(who.tenant) : null,
 
       section === "teams" ? roster(who.tenant, who.owner) : null,
 
-      section === "memory" || section === "agent" || section === "automations"
+      ["memory", "agent", "drafting", "decisions"].includes(section)
         ? teamGroups(who.tenant)
         : null,
       section === "agent" && who.owner
         ? scoped(who.tenant, (tx) => tx.select().from(agentProfiles))
         : null,
 
-      section === "automations" && who.owner
+      section === "drafting" && who.owner
         ? scoped(who.tenant, async (tx) => ({
-            rules: await tx.select().from(automations),
+            configs: await tx.select().from(draftSettings),
             history: (
               await tx
                 .select()
-                .from(runs)
-                .orderBy(desc(runs.started))
+                .from(draftRuns)
+                .orderBy(desc(draftRuns.started))
                 .limit(100)
             ).map((r) => ({
-              rule: r.rule,
+              settingsId: r.settingsId,
               status: r.status,
               started: r.started.toISOString(),
               finished: r.finished?.toISOString() ?? null,
             })),
           }))
         : null,
-      section === "automations" && who.owner ? list(who) : [],
+      section === "drafting" && who.owner ? list(who) : [],
+      section === "decisions" && who.owner
+        ? scoped(who.tenant, policyFor)
+        : null,
     ]);
   return (
     <div
@@ -77,14 +81,16 @@ export default async function Settings({
         <p className="mt-2 mb-6 text-ui text-muted-foreground">
           {page.description}
         </p>
+        {decisions && groups && (
+          <DecisionSettings {...decisions} groups={groups} />
+        )}
         {section === "developer" && <Developer />}
         {section === "teams" && people && <TeamSettings {...people} />}
-        {automation && groups && (
-          <AutomationSettings
-            {...automation}
+        {drafting && groups && (
+          <DraftingSettings
+            {...drafting}
             groups={groups}
             initial={who.team}
-            address={channel?.summary.address}
             servers={servers.map((s) => ({
               id: s.id,
               name: s.name,
