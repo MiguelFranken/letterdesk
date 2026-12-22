@@ -149,6 +149,6 @@ export async function lockPolicy(
 export async function removeTeam(tx: Transaction, tenant: string, id: string) {
   const { config } = await policyFor(tx);
   config.routes = config.routes.filter((r) => r.id !== id);
-  for (const tag of config.tags) if (tag.team === id) tag.team = null;
+  if (!config.routes.length) config.team = "off";
   await replacePolicy(tx, tenant, config, id);
 }

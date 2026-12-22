@@ -33,6 +33,12 @@ export async function configureDecisions(
     if (current.version !== expected)
       return { error: "Settings changed. Reload before editing." };
     const groups = await tx.select().from(teams);
+    if (config.team !== "off" && !config.routes.length) {
+      if (groups.length !== 1)
+        return { error: "Select a team to handle conversations." };
+      const [team] = groups;
+      config.routes = [{ id: team.id, remit: team.name }];
+    }
     if (config.routes.some((r) => !groups.some((g) => g.id === r.id)))
       return { error: "Unknown team." };
     if (

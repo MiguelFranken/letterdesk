@@ -2,13 +2,13 @@ import { z } from "zod";
 
 const mode = z.enum(["off", "suggest", "automatic"]);
 
-const tag = z.strictObject({
+// Strip obsolete per-tag team IDs when older settings are saved.
+const tag = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1).max(64),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
   criteria: z.string().trim().min(1).max(400),
   archived: z.boolean(),
-  team: z.uuid().nullable(),
 });
 
 export const policySchema = z
@@ -52,13 +52,10 @@ export const policySchema = z
       new Set(names).size !== names.length ||
       new Set(tagIds).size !== tagIds.length
     ) {
-      report("Each tag needs a unique name and ID.");
+      report("Give each tag a different name.");
     }
     if (teams.size !== policy.routes.length) {
-      report("Each team can only have one remit.");
-    }
-    if (active.some((tag) => tag.team && !teams.has(tag.team))) {
-      report("Choose an eligible team for each mapping.");
+      report("Choose each team only once.");
     }
     if (JSON.stringify([active, policy.routes]).length > 14_000) {
       report("Shorten the tag or team descriptions.");

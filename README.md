@@ -12,7 +12,7 @@ Self-hosted installations must run `pnpm db:migrate` before deploying this versi
 
 ## Inbox intelligence and automatic drafts
 
-Workspace owners can configure each decision under **Settings → Inbox intelligence**. Topic, priority and team routing start off. Choose suggestions for review or automatic updates. Define tags with examples and team responsibilities before enabling them. A matching tag mapping takes precedence over a second Jev routing call. These decisions can run on the first message. Only follow-ups qualify for settlement.
+Workspace owners can configure each decision under **Settings → Inbox intelligence**. Topic, priority and team routing start off. Choose suggestions for review or automatic updates. Define tags by describing when to use them. A single selected team handles conversations by default. With several teams, Jev uses their responsibilities to choose a team and leaves unclear cases unassigned. These decisions can run on the first message. Only follow-ups qualify for settlement.
 
 Use **Details** on a thread to review suggestions or override a value. Manual values stay in place until you restore automation. Routing assigns responsibility within the shared inbox and does not change access. Editing the policy invalidates pending decisions and timers.
 

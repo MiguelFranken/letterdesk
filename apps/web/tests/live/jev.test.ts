@@ -14,7 +14,6 @@ const policy: Policy = {
       criteria: "Gift cards and voucher purchases or redemption",
       archived: false,
       color: "#334455",
-      team: "sales",
     },
     {
       id: "b",
@@ -22,7 +21,6 @@ const policy: Policy = {
       criteria: "Class reservations, cancellations and changes",
       archived: false,
       color: "#334455",
-      team: null,
     },
   ],
   routes: [
@@ -67,7 +65,7 @@ test("Jev classifies synthetic conversations through the real Gateway", async ()
     results.push(r);
   }
   expect(results[0].data.topic?.value).toBe("v");
-  expect(results[0].data.team?.by).toBe("rule");
+  expect(results[0].data.team).toEqual({ value: "sales", by: "ai" });
   expect(results[0].answers.settle).toBeUndefined();
   expect(results[1].close).toBe(true);
   expect(results[2].close).toBe(false);

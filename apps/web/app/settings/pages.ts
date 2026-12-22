@@ -4,7 +4,7 @@ export const pages = [
     id: "decisions",
     title: "Inbox intelligence",
     description:
-      "Choose what Jev suggests or applies when customer mail arrives.",
+      "Choose what AI can do on its own and what you want to review.",
     private: true,
   },
   {

@@ -152,10 +152,9 @@ export async function classify(
   }
 
   if (!closing && enabled("team") && policy.routes.length && !result.failed) {
-    const mapping = tags.find((t) => t.id === data.topic?.value)?.team;
-    if (mapping && policy.routes.some((r) => r.id === mapping))
-      apply("team", mapping, "rule", !!data.team?.value);
-    else {
+    if (policy.routes.length === 1) {
+      apply("team", policy.routes[0].id, "rule", !!data.team?.value);
+    } else {
       await ask(
         {
           team: routingQuestion(policy.routes),

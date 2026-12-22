@@ -42,10 +42,9 @@ async function setup() {
         color: "#123456",
         criteria: "Gift cards",
         archived: false,
-        team,
       },
     ],
-    routes: [{ id: team, remit: "Gift card sales" }],
+    routes: [],
   };
 
   const mail = {
@@ -124,9 +123,11 @@ test("settings require ownership and cannot point to other workspaces", async ()
   identity.mockReturnValue(owner);
 
   expect(await configureDecisions(config, null)).toHaveProperty("error");
-  expect(await configureDecisions(other.config, version!)).toHaveProperty(
-    "error",
-  );
+  const foreign = {
+    ...config,
+    routes: [{ id: other.team, remit: "Bookings" }],
+  };
+  expect(await configureDecisions(foreign, version!)).toHaveProperty("error");
   expect(
     await configureDecisions({ ...config, zone: "Invalid" }, version!),
   ).toHaveProperty("error");
@@ -204,11 +205,10 @@ test("removing the last member releases assignments and retires mappings", async
     {
       ...config,
       routes: [{ id: team, remit: "Bookings" }],
-      tags: [{ ...config.tags[0], team }],
     },
     version!,
   );
   await manage(tenant, owner.userId, { kind: "remove", member: agent.userId });
   expect((await read()).data.team).toBeUndefined();
-  expect((await scoped(tenant, policyFor)).config.tags[0].team).toBeNull();
+  expect((await scoped(tenant, policyFor)).config.routes).toEqual([]);
 });

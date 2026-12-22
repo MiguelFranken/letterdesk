@@ -44,12 +44,37 @@ test("policy validation rejects overlapping catalogs and invalid routes", () => 
   expect(policySchema.safeParse(policy).success).toBe(true);
   for (const patch of [
     { tags: [tag, { ...tag, name: " VOUCHERS ", id: crypto.randomUUID() }] },
-    { routes: [] },
+    { routes: [{ id: sales, remit: "" }] },
     { routes: [...policy.routes, ...policy.routes] },
     { zone: "Mars/Olympus" },
   ]) {
     expect(policySchema.safeParse({ ...policy, ...patch }).success).toBe(false);
   }
+});
+
+test("a single team needs no tag or model call and respects review mode", async () => {
+  const config: Policy = {
+    ...defaults,
+    team: "suggest",
+    routes: policy.routes,
+  };
+  const result = await classify(config, {}, [mail], false);
+  expect(result.calls).toBe(0);
+  expect(result.data.team).toEqual({
+    suggestion: { value: sales, by: "rule" },
+  });
+});
+
+test("old tag mappings cannot override an unclear team choice", async () => {
+  const routes = [
+    ...policy.routes,
+    { id: crypto.randomUUID(), remit: "Bookings" },
+  ];
+  answer({ topic: "tag0", priority: "normal" });
+  answer({ team: "none" });
+  const result = await classify({ ...policy, routes }, {}, [mail], false);
+  expect(result.data.team).toBeUndefined();
+  expect(policySchema.parse(policy).tags[0]).not.toHaveProperty("team");
 });
 
 test("first mail batches topic and priority and resolves routing locally", async () => {
@@ -66,7 +91,14 @@ test("suggestions never drive routing and transfers require review", async () =>
   answer({ topic: "tag0", priority: "low" });
   answer({ team: "team0" });
   const result = await classify(
-    { ...policy, topic: "suggest" },
+    {
+      ...policy,
+      topic: "suggest",
+      routes: [
+        ...policy.routes,
+        { id: crypto.randomUUID(), remit: "Bookings" },
+      ],
+    },
     {
       team: { value: "previous", by: "ai" },
       priority: { value: "urgent", by: "ai" },
