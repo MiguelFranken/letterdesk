@@ -2,7 +2,6 @@ import { z } from "zod";
 
 const mode = z.enum(["off", "suggest", "automatic"]);
 
-// Strip obsolete per-tag team IDs when older settings are saved.
 const tag = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1).max(64),
@@ -15,7 +14,6 @@ export const policySchema = z
   .strictObject({
     topic: mode,
     priority: mode,
-    team: mode,
     settle: mode,
     zone: z
       .string()
@@ -29,20 +27,11 @@ export const policySchema = z
         }
       }),
     tags: z.array(tag).max(100),
-    routes: z
-      .array(
-        z.strictObject({
-          id: z.uuid(),
-          remit: z.string().trim().min(1).max(300),
-        }),
-      )
-      .max(32),
   })
   .superRefine((policy, context) => {
     const active = policy.tags.filter((tag) => !tag.archived);
     const names = active.map((tag) => tag.name.normalize("NFKC").toLowerCase());
     const tagIds = policy.tags.map((tag) => tag.id);
-    const teams = new Set(policy.routes.map((route) => route.id));
 
     function report(message: string) {
       context.addIssue({ code: "custom", message });
@@ -54,11 +43,8 @@ export const policySchema = z
     ) {
       report("Give each tag a different name.");
     }
-    if (teams.size !== policy.routes.length) {
-      report("Choose each team only once.");
-    }
-    if (JSON.stringify([active, policy.routes]).length > 14_000) {
-      report("Shorten the tag or team descriptions.");
+    if (JSON.stringify(active).length > 14_000) {
+      report("Shorten the tag descriptions.");
     }
   });
 
@@ -67,9 +53,7 @@ export type Policy = z.infer<typeof policySchema>;
 export const defaults: Policy = {
   topic: "off",
   priority: "off",
-  team: "off",
   settle: "automatic",
   zone: "UTC",
   tags: [],
-  routes: [],
 };

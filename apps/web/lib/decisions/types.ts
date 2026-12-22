@@ -1,54 +1,55 @@
 import type { Policy } from "./policy";
 
-export const fields = ["topic", "priority", "team", "settle"] as const;
+export const fields = ["topic", "priority", "settle"] as const;
 export type Field = (typeof fields)[number];
 
 export const labels = {
-  topic: "Topic",
+  topic: "Category",
   priority: "Priority",
-  team: "Responsible team",
   settle: "Settlement",
 };
 
 export const levels = ["low", "normal", "high", "urgent"] as const;
 
-export type Value = { value: string | null; by: "manual" | "ai" | "rule" };
+export type Value = { value: string | null; by: "manual" | "ai" };
 export type Metadata = Partial<
   Record<Field, Partial<Value> & { suggestion?: Value }>
 >;
 
 export type Catalog = {
   tags: Pick<Policy["tags"][number], "id" | "name" | "color" | "archived">[];
-  teams: { id: string; name: string }[];
-  mine: string;
   records: Record<string, { version: string; data: Metadata }>;
 };
 
 export function display(catalog: Catalog, field: Field, id?: string | null) {
   if (field === "settle") return "Settle now";
   if (field === "priority") {
-    return id ? id[0].toUpperCase() + id.slice(1) : "Normal (default)";
+    if (!id) return "No priority";
+    return id === "normal" ? "Medium" : id[0].toUpperCase() + id.slice(1);
   }
-  if (!id) return field === "team" ? "Unassigned" : "Unclassified";
-
-  const options = field === "topic" ? catalog.tags : catalog.teams;
-  return options.find((item) => item.id === id)?.name ?? "Unavailable";
+  if (!id) return "Unclassified";
+  return catalog.tags.find((item) => item.id === id)?.name ?? "Unavailable";
 }
 
-export function matchesFilter(
-  catalog: Catalog,
-  thread: string,
-  filter: string,
-) {
-  const data = catalog.records[thread]?.data;
-  if (!filter) return true;
-  if (filter === "mine") return data?.team?.value === catalog.mine;
+export type InboxFilters = Partial<
+  Record<"channel" | "status" | "priority" | "topic", string>
+>;
 
-  const [field, value] = filter.split(":");
-  if (field === "priority")
-    return (data?.priority?.value ?? "normal") === value;
-  if (field === "topic" || field === "team") {
-    return (data?.[field]?.value ?? "") === value;
-  }
-  return false;
+export function matchesFilters(
+  filters: InboxFilters,
+  channel: string,
+  settled: boolean,
+  data?: Metadata,
+) {
+  if (filters.channel && filters.channel !== channel) return false;
+  if (filters.status && filters.status !== (settled ? "settled" : "open"))
+    return false;
+  if (filters.topic && filters.topic !== (data?.topic?.value ?? "none"))
+    return false;
+  if (
+    filters.priority &&
+    filters.priority !== (data?.priority?.value ?? "none")
+  )
+    return false;
+  return true;
 }

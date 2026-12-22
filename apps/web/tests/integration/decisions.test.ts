@@ -5,12 +5,11 @@ import { messages, teams } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { saveIncoming } from "@/lib/inbound";
 import { checkConversation } from "@/lib/check-conversation";
-import { catalog, metadata, policyFor } from "@/lib/decisions/store";
+import { catalog, metadata } from "@/lib/decisions/store";
 import { defaults, type Policy } from "@/lib/decisions/policy";
 import { configureDecisions, editDecision } from "@/app/decision-actions";
 import { GET as revision } from "@/app/api/inbox/revision/route";
 import { inboxRevision } from "@/lib/revision";
-import { manage } from "@/lib/teams";
 
 const { identity, decide } = vi.hoisted(() => ({
   identity: vi.fn<() => Awaited<ReturnType<typeof addMember>>>(),
@@ -34,7 +33,6 @@ async function setup() {
     ...defaults,
     topic: "automatic",
     priority: "suggest",
-    team: "automatic",
     tags: [
       {
         id: topic,
@@ -44,7 +42,6 @@ async function setup() {
         archived: false,
       },
     ],
-    routes: [],
   };
 
   const mail = {
@@ -67,7 +64,6 @@ async function setup() {
   return {
     tenant,
     owner,
-    team,
     topic,
     config,
     mail,
@@ -81,7 +77,7 @@ async function setup() {
 const answers = { topic: { choice: "tag0" }, priority: { choice: "high" } };
 
 test("first mail is classified once and suggestions and overrides reach the polling digest", async () => {
-  const { tenant, team, topic, mail, first, read, run } = await setup();
+  const { tenant, topic, mail, first, read, run } = await setup();
   const retry = await saveIncoming(tenant, mail);
   expect(retry?.assessment).toEqual({ thread: first.thread, source: first.id });
 
@@ -90,10 +86,9 @@ test("first mail is classified once and suggestions and overrides reach the poll
   expect(decide).toHaveBeenCalledOnce();
   const initial = await read();
   expect(initial.data.topic?.value).toBe(topic);
-  expect(initial.data.team).toEqual({ value: team, by: "rule" });
   expect(initial.data.priority?.suggestion?.value).toBe("high");
 
-  const snapshot = await scoped(tenant, (tx) => catalog(tx, team));
+  const snapshot = await scoped(tenant, catalog);
   expect(await (await revision()).text()).toBe(
     inboxRevision([first], [], [], snapshot),
   );
@@ -123,19 +118,14 @@ test("settings require ownership and cannot point to other workspaces", async ()
   identity.mockReturnValue(owner);
 
   expect(await configureDecisions(config, null)).toHaveProperty("error");
-  const foreign = {
-    ...config,
-    routes: [{ id: other.team, remit: "Bookings" }],
-  };
-  expect(await configureDecisions(foreign, version!)).toHaveProperty("error");
   expect(
     await configureDecisions({ ...config, zone: "Invalid" }, version!),
   ).toHaveProperty("error");
   const edit = {
     thread: first.thread,
-    field: "team",
+    field: "topic",
     version: null,
-    value: other.team,
+    value: other.topic,
     action: "set",
   };
   await expect(editDecision(edit)).rejects.toThrow("Invalid selection");
@@ -173,42 +163,4 @@ test("configuration changes invalidate work and late mail cannot trigger settlem
   });
   await checkConversation(tenant, first.thread, late!.assessment!.source);
   expect(decide).not.toHaveBeenCalled();
-});
-
-test("removing the last member releases assignments and retires mappings", async () => {
-  const { tenant, owner, first, read, run, config, version } = await setup();
-  const team = randomUUID();
-  await scoped(tenant, (tx) =>
-    tx.insert(teams).values({ tenantId: tenant, id: team, name: "Bookings" }),
-  );
-  const agent = await addMember(tenant, team, randomUUID());
-  decide.mockResolvedValueOnce({ answers });
-  await run();
-  const prior = await read();
-  await editDecision({
-    thread: first.thread,
-    version: prior.version,
-    field: "priority",
-    action: "dismiss",
-    value: null,
-  });
-  expect((await read()).data.priority).toBeUndefined();
-  await editDecision({
-    thread: first.thread,
-    version: (await read()).version,
-    field: "team",
-    action: "set",
-    value: team,
-  });
-
-  await configureDecisions(
-    {
-      ...config,
-      routes: [{ id: team, remit: "Bookings" }],
-    },
-    version!,
-  );
-  await manage(tenant, owner.userId, { kind: "remove", member: agent.userId });
-  expect((await read()).data.team).toBeUndefined();
-  expect((await scoped(tenant, policyFor)).config.routes).toEqual([]);
 });

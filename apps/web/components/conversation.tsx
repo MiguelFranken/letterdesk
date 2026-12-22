@@ -43,6 +43,7 @@ import { Avatar, Tool } from "./workspace";
 import type { Message } from "@/lib/mail";
 
 export function ConversationBar({
+  details,
   agent,
   toggleAgent,
   openSidebar,
@@ -56,6 +57,7 @@ export function ConversationBar({
   move,
   back,
 }: {
+  details?: React.ReactNode;
   agent: boolean;
   toggleAgent: () => void;
   openSidebar?: () => void;
@@ -70,7 +72,7 @@ export function ConversationBar({
   back: () => void;
 }) {
   return (
-    <header className="flex min-h-toolbar shrink-0 items-center gap-2 border-b px-2 md:px-4">
+    <header className="flex min-h-toolbar shrink-0 items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
       <Tool
         label="Back"
         icon={ArrowLeft}
@@ -115,7 +117,7 @@ export function ConversationBar({
       <span className="ml-auto mr-1 max-sm:sr-only font-mono text-xs text-muted-foreground">
         {position + 1} / {total}
       </span>
-      <div className="flex max-sm:ml-auto">
+      <div className="ml-auto flex max-[410px]:[&_button]:w-8 sm:ml-0">
         <Tool
           label="Previous conversation"
           onClick={() => move(-1)}
@@ -131,14 +133,17 @@ export function ConversationBar({
       </div>
       <Button
         id="agent-trigger"
+        aria-label="Agent"
+        className="max-sm:size-11 max-sm:px-0"
         aria-expanded={agent}
         aria-controls="draft-panel"
         variant="ghost"
         onClick={toggleAgent}
       >
         <MousePointer2 />
-        Agent
+        <span className="max-sm:hidden">Agent</span>
       </Button>
+      {details}
     </header>
   );
 }
@@ -452,11 +457,13 @@ export function Composer({
 }
 
 export function EmptyConversation({
+  filtering,
   allSettled,
   query,
   automatic,
   connected,
 }: {
+  filtering: boolean;
   allSettled: boolean;
   query: string;
   automatic: boolean;
@@ -464,7 +471,7 @@ export function EmptyConversation({
 }) {
   const Icon = allSettled
     ? Check
-    : query
+    : query || filtering
       ? SearchX
       : connected || automatic
         ? Mail
@@ -475,7 +482,7 @@ export function EmptyConversation({
       <h2 className="text-base font-heading">
         {allSettled
           ? "All conversations settled"
-          : query
+          : query || filtering
             ? "No matching conversations"
             : connected || automatic
               ? "Your inbox is clear"
@@ -484,13 +491,15 @@ export function EmptyConversation({
       <p className="text-ui text-muted-foreground">
         {allSettled
           ? "Open Settled to review or reopen a conversation."
-          : query
-            ? "Try another sender, subject or phrase."
-            : automatic
-              ? "New messages will appear here."
-              : connected
-                ? "Sync mail to check for new conversations."
-                : "Ask your workspace administrator to connect this inbox."}
+          : filtering
+            ? "Try changing or clearing your filters."
+            : query
+              ? "Try another sender, subject or phrase."
+              : automatic
+                ? "New messages will appear here."
+                : connected
+                  ? "Sync mail to check for new conversations."
+                  : "Ask your workspace administrator to connect this inbox."}
       </p>
     </div>
   );

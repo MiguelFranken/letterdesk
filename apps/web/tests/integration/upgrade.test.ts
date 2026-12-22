@@ -66,6 +66,32 @@ test("upgrade preserves draft settings and history across the rolling deployment
       select r.id from draft_runs r join draft_settings s on s.id = r.settings_id
     `);
     expect(history.rows).toHaveLength(2);
+
+    const config = {
+      team: "automatic",
+      routes: [{ id: tenant }],
+      priority: "suggest",
+      tags: [{ name: "Cards", team: tenant }, { name: "Bookings" }],
+    };
+    await client.query(
+      "insert into decision_policies (tenant_id, config) values ($1, $2)",
+      [tenant, config],
+    );
+    await client.query(
+      "insert into thread_decisions (tenant_id, thread, data) values ($1, gen_random_uuid(), $2)",
+      [tenant, { team: { value: tenant }, priority: { value: "high" } }],
+    );
+
+    const cleanup = await readFile("db/finish-routing.sql", "utf8");
+    await client.query(cleanup);
+    await client.query(cleanup);
+    const policies = await client.query("select config from decision_policies");
+    expect(policies.rows[0].config).toEqual({
+      priority: "suggest",
+      tags: [{ name: "Cards" }, { name: "Bookings" }],
+    });
+    const decisions = await client.query("select data from thread_decisions");
+    expect(decisions.rows[0].data).toEqual({ priority: { value: "high" } });
   } finally {
     await client.end();
   }

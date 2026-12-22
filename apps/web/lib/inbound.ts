@@ -94,8 +94,7 @@ async function prepareDecisions(
   const settle = !!previous && config.settle !== "off";
   const topic =
     config.topic !== "off" && config.tags.some((tag) => !tag.archived);
-  const route = config.team !== "off" && config.routes.length > 0;
-  if (!settle && !topic && !route && config.priority === "off") return;
+  if (!settle && !topic && config.priority === "off") return;
 
   if (settle) {
     await tx

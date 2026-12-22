@@ -1,11 +1,9 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   decisionPolicies,
-  decisionHistory,
   threadDecisions,
   decisionJobs,
   messages,
-  teams,
 } from "@/db/schema";
 import type { Transaction } from "../db";
 import { defaults, type Policy } from "./policy";
@@ -13,7 +11,12 @@ import { fields, type Metadata } from "./types";
 
 export async function policyFor(tx: Transaction) {
   const [p] = await tx.select().from(decisionPolicies);
-  return { config: p?.config ?? defaults, version: p?.version ?? null };
+  if (!p) return { config: defaults, version: null };
+  const { topic, priority, settle, tags, zone } = p.config;
+  return {
+    config: { topic, priority, settle, tags, zone },
+    version: p.version,
+  };
 }
 
 export async function metadata(tx: Transaction, thread: string) {
@@ -24,17 +27,11 @@ export async function metadata(tx: Transaction, thread: string) {
   return { version: row?.version ?? null, data: row?.data ?? {} };
 }
 
-export async function catalog(tx: Transaction, mine: string) {
+export async function catalog(tx: Transaction) {
   const { config, version } = await policyFor(tx);
   const records = await tx.select().from(threadDecisions);
-  const groups = await tx
-    .select({ id: teams.id, name: teams.name })
-    .from(teams)
-    .orderBy(teams.name);
   return {
-    mine,
     version,
-    teams: groups,
     tags: config.tags.map(({ id, name, color, archived }) => ({
       id,
       name,
@@ -97,7 +94,6 @@ export async function replacePolicy(
   tx: Transaction,
   tenantId: string,
   config: Policy,
-  removedTeam?: string,
 ) {
   const version = crypto.randomUUID();
   await tx
@@ -119,15 +115,7 @@ export async function replacePolicy(
     .select()
     .from(threadDecisions)
     .for("update")) {
-    let changed = clearSuggestions(data);
-    if (removedTeam && data.team?.value === removedTeam) {
-      delete data.team;
-      changed = true;
-      await tx
-        .insert(decisionHistory)
-        .values({ tenantId, thread, actor: "system", detail: { removedTeam } });
-    }
-    if (changed) await saveMetadata(tx, tenantId, thread, data);
+    if (clearSuggestions(data)) await saveMetadata(tx, tenantId, thread, data);
   }
   return version;
 }
@@ -144,11 +132,4 @@ export async function lockPolicy(
       ? sql`select pg_advisory_xact_lock(hashtextextended(${key},0))`
       : sql`select pg_advisory_xact_lock_shared(hashtextextended(${key},0))`,
   );
-}
-
-export async function removeTeam(tx: Transaction, tenant: string, id: string) {
-  const { config } = await policyFor(tx);
-  config.routes = config.routes.filter((r) => r.id !== id);
-  if (!config.routes.length) config.team = "off";
-  await replacePolicy(tx, tenant, config, id);
 }

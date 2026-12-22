@@ -26,9 +26,7 @@ export async function GET() {
           from ${drafts} where team_id = ${who.team ?? null}),
         (select 'policy:' || version::text || chr(10) from decision_policies),
         (select string_agg('metadata:' || version::text || chr(10), '' order by version)
-          from thread_decisions),
-        (select string_agg('team:' || id::text || ':' || name || chr(10), '' order by id)
-          from teams)
+          from thread_decisions)
       ), 'UTF8')), 'hex') as revision
     `),
   );

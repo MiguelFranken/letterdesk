@@ -48,16 +48,3 @@ export function topicQuestion(tags: Policy["tags"], hasTopic: boolean) {
     criteria,
   );
 }
-
-export function routingQuestion(routes: Policy["routes"]) {
-  const criteria: Record<string, string> = {};
-  for (const [index, route] of routes.entries()) {
-    criteria["team" + index] = route.remit;
-  }
-  criteria.none = "No clear owner, ambiguous, or no remaining request.";
-
-  return choose(
-    "Choose the single responsible team based on the unresolved customer request. If no remit clearly matches choose none.",
-    criteria,
-  );
-}

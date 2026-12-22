@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { decisionHistory, messages, teams } from "@/db/schema";
+import { decisionHistory, messages } from "@/db/schema";
 import { requireIdentity } from "@/lib/session";
 import { scoped, type Transaction } from "@/lib/db";
 import { member } from "@/lib/mcp/store";
@@ -32,15 +32,6 @@ export async function configureDecisions(
     const current = await policyFor(tx);
     if (current.version !== expected)
       return { error: "Settings changed. Reload before editing." };
-    const groups = await tx.select().from(teams);
-    if (config.team !== "off" && !config.routes.length) {
-      if (groups.length !== 1)
-        return { error: "Select a team to handle conversations." };
-      const [team] = groups;
-      config.routes = [{ id: team.id, remit: team.name }];
-    }
-    if (config.routes.some((r) => !groups.some((g) => g.id === r.id)))
-      return { error: "Unknown team." };
     if (
       current.config.tags.some(
         (old) => !config.tags.some((t) => t.id === old.id),
@@ -56,7 +47,7 @@ export async function configureDecisions(
 const edit = z.strictObject({
   thread: z.uuid(),
   version: z.uuid().nullable(),
-  field: z.enum(["topic", "priority", "team", "settle"]),
+  field: z.enum(["topic", "priority", "settle"]),
   action: z.enum(["set", "reset", "dismiss", "accept"]),
   value: z.string().max(64).nullable(),
 });
@@ -70,8 +61,7 @@ async function validSelection(tx: Transaction, field: string, value: string) {
     return config.tags.some((tag) => !tag.archived && tag.id === value);
   }
 
-  const [team] = await tx.select().from(teams).where(eq(teams.id, value));
-  return !!team;
+  return false;
 }
 
 export async function editDecision(input: unknown) {
@@ -107,8 +97,6 @@ export async function editDecision(input: unknown) {
         if (!valid) throw Error("Invalid selection");
       }
       data[field] = { value: selected, by: "manual" };
-      if (field === "topic" && data.team?.suggestion)
-        delete data.team.suggestion;
     }
     await saveMetadata(tx, who.tenant, thread, data);
     await tx.insert(decisionHistory).values({

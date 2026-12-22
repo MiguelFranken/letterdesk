@@ -6,7 +6,6 @@ const policy: Policy = {
   ...defaults,
   topic: "automatic",
   priority: "automatic",
-  team: "automatic",
   tags: [
     {
       id: "v",
@@ -21,13 +20,6 @@ const policy: Policy = {
       criteria: "Class reservations, cancellations and changes",
       archived: false,
       color: "#334455",
-    },
-  ],
-  routes: [
-    { id: "sales", remit: "Gift cards, products and sales" },
-    {
-      id: "support",
-      remit: "Booking and reservation problems, changing a class.",
     },
   ],
 };
@@ -65,12 +57,10 @@ test("Jev classifies synthetic conversations through the real Gateway", async ()
     results.push(r);
   }
   expect(results[0].data.topic?.value).toBe("v");
-  expect(results[0].data.team).toEqual({ value: "sales", by: "ai" });
   expect(results[0].answers.settle).toBeUndefined();
   expect(results[1].close).toBe(true);
   expect(results[2].close).toBe(false);
   expect(results[3].data.topic?.value).toBe("b");
-  expect(results[3].data.team?.value).toBe("support");
   expect(["urgent", "high"]).toContain(results[3].data.priority?.value);
   expect(results[4].data.topic?.value).toBeUndefined();
   expect(results[4].data.priority?.value).toBe("low");
