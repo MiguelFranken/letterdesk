@@ -64,6 +64,11 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
   const page = await (await call("threads?needsReply=true&limit=2")).json();
   expect(page.items).toMatchObject([{ id: thread, needsReply: true }]);
   expect(JSON.stringify(page)).not.toContain("Private");
+  expect(page.items[0]).not.toHaveProperty("starter");
+  const mobile = direct({ tenant, team, actor: "web:" + userId, scopes });
+  expect((await mobile.threads.list({})).items[0].starter).toBe(
+    "sender@example.org",
+  );
   expect((await call("threads/" + thread + "/messages")).status).toBe(403);
   const client = direct({ tenant, team, actor: "test", scopes });
   expect(await client.threads.list({})).toEqual(page);
