@@ -14,7 +14,7 @@ GRANT SELECT,INSERT,DELETE ON team_invites TO letterdesk_runtime;
 GRANT UPDATE(email_verified,updated_at) ON auth_user TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON agent_profiles, mcp_connectors TO letterdesk_runtime;
 GRANT INSERT ON connector_audit TO letterdesk_runtime;
-GRANT SELECT, INSERT, UPDATE ON automations, automation_runs TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE ON draft_settings, draft_runs TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON reply_drafts TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON api_keys TO letterdesk_runtime;
 GRANT SELECT, INSERT ON api_receipts, api_events TO letterdesk_runtime;
@@ -23,3 +23,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "oauthClient", "oauthResource", "oauthCl
 -- The production build can verify the ledger without migration credentials.
 GRANT USAGE ON SCHEMA drizzle TO letterdesk_runtime;
 GRANT SELECT (created_at, hash) ON drizzle.__drizzle_migrations TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE ON decision_policies, decision_jobs, thread_decisions TO letterdesk_runtime;
+GRANT SELECT, INSERT ON decision_history TO letterdesk_runtime;

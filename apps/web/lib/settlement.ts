@@ -1,10 +1,12 @@
+import { invalidate, lockPolicy } from "./decisions/store";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { messages, settlements } from "@/db/schema";
+import { decisionJobs, messages, settlements } from "@/db/schema";
 import { scoped, type Transaction } from "./db";
 import { lockThread } from "./reply-drafts";
 import { receivedDigest } from "./revision";
 
 export async function clearAssessment(tx: Transaction, thread: string) {
+  await invalidate(tx, thread);
   await tx
     .update(messages)
     .set({ autoSettlement: null })
@@ -21,6 +23,7 @@ export async function settle(
   automatic?: { source: string; deadline: string },
 ) {
   return await scoped(tenant, async (tx) => {
+    await lockPolicy(tx, tenant);
     await lockThread(tx, tenant, thread);
     const rows = await tx
       .select({ id: messages.id, state: messages.autoSettlement })
@@ -37,6 +40,18 @@ export async function settle(
       )
     )
       return false;
+
+    if (automatic) {
+      await tx
+        .update(decisionJobs)
+        .set({ status: "done" })
+        .where(
+          and(
+            eq(decisionJobs.source, automatic.source),
+            eq(decisionJobs.status, "scheduled"),
+          ),
+        );
+    }
     await clearAssessment(tx, thread);
     if (settled)
       await tx

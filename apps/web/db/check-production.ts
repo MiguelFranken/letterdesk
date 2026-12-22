@@ -2,7 +2,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { checkHistory } from "./history";
-import { messages, settlements } from "./schema";
+import {
+  messages,
+  settlements,
+  decisionPolicies,
+  threadDecisions,
+  decisionJobs,
+  decisionHistory,
+  draftRuns,
+  draftSettings,
+} from "./schema";
 import { eq } from "drizzle-orm";
 
 async function verify() {
@@ -33,6 +42,15 @@ async function verify() {
       .from(messages)
       .leftJoin(settlements, eq(messages.thread, settlements.thread))
       .limit(0);
+    for (const table of [
+      decisionPolicies,
+      threadDecisions,
+      decisionJobs,
+      decisionHistory,
+      draftRuns,
+      draftSettings,
+    ])
+      await drizzle(client).select().from(table).limit(0);
     console.log("Production migration history and inbox projection verified");
   } finally {
     await client.end();

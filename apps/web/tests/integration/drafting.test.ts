@@ -5,21 +5,26 @@ import { createTenant, addMember } from "./fixtures";
 import { scoped } from "@/lib/db";
 import {
   agentProfiles,
-  automations,
+  draftSettings,
   drafts,
-  runs,
+  draftRuns,
   teams,
   messages,
   mcpConnectors,
 } from "@/db/schema";
-import { saveIncoming } from "@/lib/inbound";
-import { runAutomation, deliver } from "@/lib/process";
+import { saveIncoming as storeMail } from "@/lib/inbound";
+import { runDraft, deliver } from "@/lib/process";
 import { saveChannel, active } from "@/lib/channels/resend";
-import { saveAutomation } from "@/app/settings/automation-actions";
+import { saveDraftSettings } from "@/app/settings/draft-actions";
 import { reviewDraft, confirmDraft, discardDraft } from "@/app/actions";
 import { POST } from "@/app/api/agent-context/route";
 import { environment } from "@/lib/mcp/credentials";
 import { invoke } from "@/lib/mcp/store";
+
+async function saveIncoming(...args: Parameters<typeof storeMail>) {
+  const work = await storeMail(...args);
+  return work?.drafts ?? [];
+}
 
 const { session, start, create } = vi.hoisted(() => ({
   session:
@@ -44,9 +49,9 @@ async function setup() {
   vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
   const tenant = await createTenant(),
     team = randomUUID();
-  const [rule] = await scoped(tenant, async (tx) => {
+  const [settings] = await scoped(tenant, async (tx) => {
     await tx.insert(teams).values({ tenantId: tenant, id: team, name: "Desk" });
-    return tx.select().from(automations);
+    return tx.select().from(draftSettings);
   });
   const owner = await addMember(tenant, team, randomUUID(), true);
   session.mockReturnValue(owner);
@@ -78,27 +83,23 @@ async function setup() {
     },
   });
   const config = {
-    id: rule.id,
-    version: rule.version,
+    id: settings.id,
+    version: settings.version,
     enabled: true,
     zone: "UTC",
-    channel: "resend" as const,
     connectorIds: [],
     instructions: "",
   };
-  return { owner, tenant, team, rule, mail, config };
+  return { owner, tenant, team, settings, mail, config };
 }
 test("a new team gets one draft, edits require a fresh member-bound confirmation and delivery is idempotent", async () => {
-  const { tenant, owner, rule, mail, config } = await setup();
+  const { tenant, owner, settings, mail, config } = await setup();
   const instructions = "## Follow-up\n\n- **Confirm** the location";
-  expect(await saveAutomation({ ...config, instructions })).toBe(true);
-  expect(rule.enabled).toBe(true);
+  expect(await saveDraftSettings({ ...config, instructions })).toBe(true);
+  expect(settings.enabled).toBe(true);
   const [job] = await saveIncoming(tenant, mail);
   expect(await saveIncoming(tenant, mail)).toEqual([job]);
-  await Promise.all([
-    runAutomation(tenant, job.id),
-    runAutomation(tenant, job.id),
-  ]);
+  await Promise.all([runDraft(tenant, job.id), runDraft(tenant, job.id)]);
   expect(create).toHaveBeenCalledOnce();
   expect(create).toHaveBeenCalledWith({
     message: expect.stringContaining(JSON.stringify(instructions)),
@@ -174,20 +175,20 @@ test("new mail supersedes older runs and drafts, opt-out and tenant boundaries a
     parent: mail.messageId,
     createdAt: new Date().toISOString(),
   });
-  await runAutomation(tenant, old.id);
+  await runDraft(tenant, old.id);
   expect(create).not.toHaveBeenCalled();
-  await runAutomation(tenant, job.id);
+  await runDraft(tenant, job.id);
   const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
   const other = await setup();
   await expect(discardDraft(d.id, d.version)).rejects.toThrow("Draft changed");
-  expect(await saveAutomation(config)).toBe(false);
+  expect(await saveDraftSettings(config)).toBe(false);
   session.mockReturnValue({ ...owner, owner: false });
-  await expect(saveAutomation(config)).rejects.toThrow("Forbidden");
+  await expect(saveDraftSettings(config)).rejects.toThrow("Forbidden");
   session.mockReturnValue(owner);
   await discardDraft(d.id, d.version);
-  expect(await saveAutomation({ ...config, enabled: false })).toBe(true);
+  expect(await saveDraftSettings({ ...config, enabled: false })).toBe(true);
   expect(await saveIncoming(tenant, { ...mail, id: randomUUID() })).toEqual([]);
-  expect(other.rule.enabled).toBe(true);
+  expect(other.settings.enabled).toBe(true);
 });
 test("full thread snapshot and selected read tools are bound to an active run", async () => {
   const { tenant, owner, team, mail, config } = await setup();
@@ -213,12 +214,14 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       .returning(),
   );
   await expect(
-    saveAutomation({ ...config, connectorIds: [randomUUID()] }),
+    saveDraftSettings({ ...config, connectorIds: [randomUUID()] }),
   ).rejects.toThrow("Unknown server");
-  expect(await saveAutomation({ ...config, connectorIds: [a.id] })).toBe(true);
+  expect(await saveDraftSettings({ ...config, connectorIds: [a.id] })).toBe(
+    true,
+  );
   const [job] = await saveIncoming(tenant, mail);
   const [run] = await scoped(tenant, (tx) =>
-    tx.update(runs).set({ status: "running" }).returning(),
+    tx.update(draftRuns).set({ status: "running" }).returning(),
   );
   await scoped(tenant, (tx) =>
     tx.insert(messages).values(
@@ -300,17 +303,19 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       scope,
     ),
   ).rejects.toThrow("Approval required");
-  await scoped(tenant, (tx) => tx.update(runs).set({ status: "completed" }));
+  await scoped(tenant, (tx) =>
+    tx.update(draftRuns).set({ status: "completed" }),
+  );
   expect((await read(true)).status).toBe(403);
 });
 test("model failures leave mail intact and record a failed run", async () => {
   const { tenant, mail } = await setup();
   create.mockRejectedValueOnce(Error("offline"));
   const [job] = await saveIncoming(tenant, mail);
-  await runAutomation(tenant, job.id);
-  expect(await scoped(tenant, (tx) => tx.select().from(runs))).toMatchObject([
-    { status: "failed" },
-  ]);
+  await runDraft(tenant, job.id);
+  expect(
+    await scoped(tenant, (tx) => tx.select().from(draftRuns)),
+  ).toMatchObject([{ status: "failed" }]);
   expect(
     await scoped(tenant, (tx) => tx.select().from(messages)),
   ).toMatchObject([{ status: "received" }]);

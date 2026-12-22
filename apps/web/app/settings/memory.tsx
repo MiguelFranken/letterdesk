@@ -88,8 +88,8 @@ export function MemorySettings({
           />
           <p className="text-xs text-muted-foreground">
             {text.length.toLocaleString("en")} / 12,000 characters · Used in
-            drafts and automations. Leave out personal data and secrets. Clear
-            the text and save to delete all entries.
+            reply drafts. Leave out personal data and secrets. Clear the text
+            and save to delete all entries.
           </p>
         </>
       )}

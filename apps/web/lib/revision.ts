@@ -14,6 +14,11 @@ export function inboxRevision(
   rows: RevisionRow[],
   notes: { id: string }[] = [],
   drafts: { version: string }[] = [],
+  decisions?: {
+    version: string | null;
+    records: Record<string, { version: string }>;
+    teams: { id: string; name: string }[];
+  },
 ) {
   const digest = createHash("sha256");
   for (const key of rows
@@ -26,6 +31,15 @@ export function inboxRevision(
     digest.update("note:" + id + "\n");
   for (const version of drafts.map((d) => d.version).sort())
     digest.update("draft:" + version + "\n");
+  if (decisions) {
+    if (decisions.version) digest.update("policy:" + decisions.version + "\n");
+    for (const v of Object.values(decisions.records)
+      .map((r) => r.version)
+      .sort())
+      digest.update("metadata:" + v + "\n");
+    for (const team of decisions.teams.map((t) => t.id + ":" + t.name).sort())
+      digest.update("team:" + team + "\n");
+  }
   return digest.digest("hex");
 }
 export function settledThreads(rows: (RevisionRow & { thread: string })[]) {

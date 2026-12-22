@@ -21,9 +21,7 @@ const internal: AuthFn<Request> = async (request) => {
     },
     authenticator: "letterdesk",
     principalId:
-      scope.tenant +
-      "." +
-      (scope.run ? "automation." + scope.run : scope.userId),
+      scope.tenant + "." + (scope.run ? "draft." + scope.run : scope.userId),
     principalType: "user",
   };
 };

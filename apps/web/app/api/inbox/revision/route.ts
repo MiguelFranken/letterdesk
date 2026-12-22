@@ -11,13 +11,26 @@ export async function GET() {
   // Only one digest crosses the database connection, including for large inboxes.
   const { rows } = await scoped(who.tenant, (tx) =>
     tx.execute<{ revision: string }>(sql`
-  select encode(sha256(convert_to(
-    coalesce((select string_agg(m.id::text || ':' || m.status || ':' || coalesce(s.received_digest,'') || ':' || coalesce(m.auto_settlement,'') || chr(10), '' order by m.id)
-      from ${messages} m left join ${settlements} s on s.thread=m.thread and s.tenant_id=m.tenant_id),'')
-    || coalesce((select string_agg('note:' || n.id::text || chr(10), '' order by n.id) from ${notes} n),'')
- || coalesce((select string_agg('draft:' || d.version::text || chr(10), '' order by d.version) from ${drafts} d where d.team_id=${who.team ?? null}),''),
-    'UTF8')), 'hex') as revision
- `),
+      select encode(sha256(convert_to(concat(
+        (select string_agg(
+          m.id::text || ':' || m.status || ':' ||
+          coalesce(s.received_digest, '') || ':' ||
+          coalesce(m.auto_settlement, '') || chr(10), '' order by m.id
+        )
+        from ${messages} m
+        left join ${settlements} s
+          on s.thread = m.thread and s.tenant_id = m.tenant_id),
+        (select string_agg('note:' || id::text || chr(10), '' order by id)
+          from ${notes}),
+        (select string_agg('draft:' || version::text || chr(10), '' order by version)
+          from ${drafts} where team_id = ${who.team ?? null}),
+        (select 'policy:' || version::text || chr(10) from decision_policies),
+        (select string_agg('metadata:' || version::text || chr(10), '' order by version)
+          from thread_decisions),
+        (select string_agg('team:' || id::text || ':' || name || chr(10), '' order by id)
+          from teams)
+      ), 'UTF8')), 'hex') as revision
+    `),
   );
   return new Response(rows[0].revision, { headers });
 }

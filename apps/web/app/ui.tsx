@@ -1,4 +1,6 @@
 "use client";
+import { ThreadDecisions, DecisionFilter } from "@/components/thread-decisions";
+import { type Catalog, matchesFilter } from "@/lib/decisions/types";
 import { ResizeHandle } from "@/components/resize-handle";
 import { useInboxPolling } from "./use-inbox-polling";
 import {
@@ -71,6 +73,7 @@ export function Gate({ person }: { person?: { name: string; email: string } }) {
 const emptyNotes: InternalNote[] = [];
 const emptyIds: string[] = [];
 export function Desk({
+  decisions,
   messages,
   mailbox,
   account,
@@ -86,6 +89,7 @@ export function Desk({
   demo = false,
   exit,
 }: {
+  decisions?: Catalog;
   messages: Message[];
   mailbox?: string;
   account?: { name: string; email: string };
@@ -136,6 +140,7 @@ export function Desk({
   const agentRef = useRef<import("@/components/reply-draft").AttachDraft>(null);
   const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
+  const [decisionFilter, setDecisionFilter] = useState("");
   const [channel, filter] = useState("");
   const channels = useMemo(
     () =>
@@ -152,10 +157,13 @@ export function Desk({
       channel ? groups.filter((ms) => mailboxOf(ms[0]) === channel) : groups,
     [groups, channel],
   );
-  const matched = useMemo(
-    () => searchThreads(filtered, query),
-    [filtered, query],
-  );
+  const matched = useMemo(() => {
+    const results = searchThreads(filtered, query);
+    if (!decisions || !decisionFilter) return results;
+    return results.filter(([latest]) =>
+      matchesFilter(decisions, latest.thread, decisionFilter),
+    );
+  }, [filtered, query, decisions, decisionFilter]);
   const { activeThreads, closed } = useMemo(() => {
     const activeThreads: Message[][] = [],
       closed: Message[][] = [];
@@ -303,6 +311,20 @@ export function Desk({
           </div>
         </header>
         <MailList
+          decisions={decisions}
+          decisionFilter={
+            decisions && (
+              <DecisionFilter
+                catalog={decisions}
+                value={decisionFilter}
+                change={(value) => {
+                  navigation.current++;
+                  select(undefined);
+                  setDecisionFilter(value);
+                }}
+              />
+            )
+          }
           query={query}
           search={(value) => {
             navigation.current++;
@@ -490,6 +512,15 @@ export function Desk({
               move={(step) => open(threads[position + step][0].thread)}
               back={back}
             />
+            {decisions && (
+              <ThreadDecisions
+                key={current.thread}
+                catalog={decisions}
+                thread={current.thread}
+                refresh={onRevision}
+                settle={() => changeState(thread)}
+              />
+            )}
             <History
               editor={account?.name}
               suggestion={suggestion}

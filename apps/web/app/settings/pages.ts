@@ -1,16 +1,17 @@
 export const pages = [
   {
     group: "Workspace",
-    id: "developer",
-    title: "Developer access",
-    description: "Manage API keys and connections to external assistants.",
+    id: "decisions",
+    title: "Inbox intelligence",
+    description:
+      "Choose what Jev suggests or applies when customer mail arrives.",
+    private: true,
   },
   {
     group: "Workspace",
-    id: "automations",
-    title: "Automations",
-    description: "Choose what happens when messages reach your inbox.",
-    private: true,
+    id: "developer",
+    title: "Developer access",
+    description: "Manage API keys and connections to external assistants.",
   },
   {
     group: "Workspace",
@@ -30,6 +31,14 @@ export const pages = [
     title: "Instructions",
     description:
       "Give the agent team-specific facts and examples of your writing style.",
+    private: true,
+  },
+  {
+    group: "Reply agent",
+    id: "drafting",
+    title: "Automatic drafts",
+    description:
+      "Prepare a reply for review when new mail arrives. Nothing is sent automatically.",
     private: true,
   },
   {

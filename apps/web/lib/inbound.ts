@@ -1,17 +1,120 @@
-import { start } from "workflow/api";
-import { checkConversation } from "./check-conversation";
-import { clearAssessment } from "./settlement";
-import { lockThread } from "./reply-drafts";
-import { enqueue } from "./automation-events";
-import { and, eq, or, sql } from "drizzle-orm";
-import { messages, runs } from "@/db/schema";
-import { scoped } from "./db";
-import { inbound } from "./validation";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
+import {
+  decisionJobs,
+  draftRuns,
+  draftSettings,
+  drafts,
+  messages,
+} from "@/db/schema";
+import { scoped, type Transaction } from "./db";
+import { lockPolicy, policyFor } from "./decisions/store";
+import { lockThread, unanswered } from "./reply-drafts";
+import { clearAssessment } from "./settlement";
+import type { inbound } from "./validation";
+
+type Source = { thread: string; source: string };
+export type InboxWork = {
+  assessment?: Source;
+  drafts: { id: string }[];
+};
+
+// Reconstruct work by provider ID after an interrupted import. Only IDs
+// cross the durable workflow boundary, never the email body.
+export async function pendingWork(
+  tx: Transaction,
+  providerId: string,
+): Promise<InboxWork | undefined> {
+  const [message] = await tx
+    .select({ source: messages.id, thread: messages.thread })
+    .from(messages)
+    .where(
+      and(eq(messages.providerId, providerId), eq(messages.status, "received")),
+    );
+  if (!message) return;
+
+  const [job] = await tx
+    .select({ status: decisionJobs.status })
+    .from(decisionJobs)
+    .where(eq(decisionJobs.source, message.source));
+  const pending = await tx
+    .select({ id: draftRuns.id })
+    .from(draftRuns)
+    .where(
+      and(eq(draftRuns.source, message.source), eq(draftRuns.status, "queued")),
+    );
+
+  return {
+    assessment: job?.status === "queued" ? message : undefined,
+    drafts: pending,
+  };
+}
+
+async function prepareDrafts(
+  tx: Transaction,
+  tenantId: string,
+  message: Source,
+) {
+  const { thread, source } = message;
+  if (!(await unanswered(tx, thread, source))) return;
+
+  await tx.delete(drafts).where(eq(drafts.thread, thread));
+  const enabled = await tx
+    .select({
+      settingsId: draftSettings.id,
+      teamId: draftSettings.teamId,
+      version: draftSettings.version,
+    })
+    .from(draftSettings)
+    .where(eq(draftSettings.enabled, true));
+
+  if (enabled.length) {
+    await tx
+      .insert(draftRuns)
+      .values(
+        enabled.map((settings) => ({ tenantId, ...message, ...settings })),
+      );
+  }
+}
+
+async function prepareDecisions(
+  tx: Transaction,
+  tenantId: string,
+  message: Source,
+) {
+  const { source, thread } = message;
+  const { config, version } = await policyFor(tx);
+  const [previous] = await tx
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.thread, thread), ne(messages.id, source)))
+    .limit(1);
+
+  if (previous) await clearAssessment(tx, thread);
+  const settle = !!previous && config.settle !== "off";
+  const topic =
+    config.topic !== "off" && config.tags.some((tag) => !tag.archived);
+  const route = config.team !== "off" && config.routes.length > 0;
+  if (!settle && !topic && !route && config.priority === "off") return;
+
+  if (settle) {
+    await tx
+      .update(messages)
+      .set({ autoSettlement: "checking" })
+      .where(eq(messages.id, source));
+  }
+
+  await tx.insert(decisionJobs).values({
+    ...message,
+    tenantId,
+    status: "queued",
+    policy: version,
+  });
+}
 
 /** Thread only within the same pair of mailboxes. Deduplicate in the same statement. */
 export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
-  const { jobs, followUp } = await scoped(tenant, async (database) => {
+  return scoped(tenant, async (database) => {
     const parent = database
       .select({ thread: messages.thread })
       .from(messages)
@@ -51,52 +154,14 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
         target: [messages.tenantId, messages.providerId],
       })
       .returning({ source: messages.id, thread: messages.thread });
-    let followUp;
+
     if (added) {
-      if (m.parent) {
-        await lockThread(database, tenant, added.thread);
-        const [previous] = await database
-          .select({ id: messages.id })
-          .from(messages)
-          .where(
-            and(
-              eq(messages.thread, added.thread),
-              sql`${messages.id} <> ${added.source}`,
-            ),
-          )
-          .limit(1);
-        if (previous) {
-          await clearAssessment(database, added.thread);
-          await database
-            .update(messages)
-            .set({ autoSettlement: "checking" })
-            .where(eq(messages.id, added.source));
-          followUp = added;
-        }
-      }
-      await enqueue(database, tenant, {
-        ...added,
-        trigger: "message.received",
-        channel: "resend",
-      });
+      await lockPolicy(database, tenant);
+      await lockThread(database, tenant, added.thread);
+      await prepareDecisions(database, tenant, added);
+      await prepareDrafts(database, tenant, added);
     }
-    const jobs = await database
-      .select({ id: runs.id })
-      .from(runs)
-      .innerJoin(messages, eq(messages.id, runs.source))
-      .where(and(eq(messages.providerId, m.id), eq(runs.status, "queued")));
-    return { jobs, followUp };
+
+    return pendingWork(database, m.id);
   });
-  if (followUp) {
-    try {
-      await start(checkConversation, [
-        tenant,
-        followUp.thread,
-        followUp.source,
-      ]);
-    } catch {
-      console.warn("Could not schedule settlement assessment");
-    }
-  }
-  return jobs;
 }

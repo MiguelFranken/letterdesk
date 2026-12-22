@@ -5,6 +5,7 @@ import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import Link from "next/link";
 import {
   Zap,
+  Tags,
   BookOpen,
   KeyRound,
   Users,
@@ -16,8 +17,9 @@ import {
 } from "lucide-react";
 import { pages } from "./pages";
 const icons = {
+  decisions: Tags,
   developer: KeyRound,
-  automations: Zap,
+  drafting: Zap,
   teams: Users,
   channels: Plug,
   agent: MousePointer2,
