@@ -8,11 +8,17 @@ export const router = api.router({
   threads: {
     list: api.threads.list.handler(async ({ context: { who }, input }) => {
       await authorize(who, "threads:read", "threads.list");
-      const page = await listThreads(who.tenant, input);
+      const page = await listThreads(
+        who.tenant,
+        input,
+        undefined,
+        who.actor.startsWith("web:"),
+      );
       return {
         ...page,
         items: page.items.map(
           ({
+            starter,
             id,
             subject,
             lastActivityAt,
@@ -20,6 +26,7 @@ export const router = api.router({
             state,
             needsReply,
           }) => ({
+            ...(starter ? { starter } : {}),
             id,
             subject,
             lastActivityAt,

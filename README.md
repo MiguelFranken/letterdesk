@@ -154,3 +154,32 @@ See [integration setup, scopes and examples](docs/api.md).
 Connect a private Vercel Blob store with `BLOB_READ_WRITE_TOKEN` to enable learning. Keep production storage separate from previews. Owners can review, add, edit and erase the shared text under Settings → Reply agent → Memory. Explicit instructions take precedence. At 12,000 characters, shorten the document to resume learning.
 
 After provider acceptance, inbox replies and their available draft (up to 12,000 characters each) go through AI Gateway for one optional reusable lesson. This incurs model usage. Unchanged suggestions, API sends, notes and demo activity are excluded. The comparison uses the draft available in the editor, so reopening a saved edit can change the baseline. The workflow carries encrypted draft context. Private Blob holds team text and up to 100 message IDs for deduplication. Review generated lessons for accuracy and personal information. A failed read leaves drafting available, and conflicting writes skip learning to protect newer edits.
+
+## iPhone with Expo Go
+
+Install or update [Expo Go](https://expo.dev/go) on your iPhone (SDK 58). Connect the Mac and iPhone to the same trusted Wi-Fi. From the repository root with Node 24 and pnpm 10 run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @letterdesk/mobile start
+```
+
+Keep Metro running. Scan the terminal QR code with the iPhone Camera, open Expo Go and allow local network access. If the phone cannot connect, check that the network allows devices to reach one another and that the firewall allows Node. No Expo CLI login, EAS project or cloud build is needed for this workflow.
+
+1. Choose **Explore a sample inbox**. Search for “voucher”, open the conversation, type a reply and go back. Reopen it and simulate sending. Check that the thread leaves Needs reply.
+2. Settle a thread, reopen it from Settled and pull down to refresh. Try saving a team draft on an unanswered thread. Exit sample to reset all changes.
+3. The normal start command and release builds use https://letterdesk-eight.vercel.app. Sign in with a verified workspace account, reload to check session restoration, then use the inbox menu → Account to sign out. **Send reply delivers real mail**. Save team draft creates a draft for review in the web inbox.
+
+From a conversation, swipe right or tap the menu button to open Inbox. Expand **Settled** at the bottom to reopen a conversation. Swipe left or tap the sparkles to open Agent. The sample and disposable inboxes offer a scripted preview. Live accounts use the workspace agent for questions and suggested replies. **Use in reply** puts a suggestion into the composer for review. The plus menu saves a team draft.
+
+On iOS 26, check the SwiftUI glass controls in light and dark mode. Scroll a long message behind the floating composer, expand the keyboard, and try both drawers with Reduce Motion enabled. Older iOS versions use bordered controls and a material blur behind the composer.
+
+### Test a local backend on iPhone
+
+With Docker running, use `pnpm dev:iphone` from the repository root instead of the normal start command. Scan the new QR and tap **Open local inbox**. This starts an isolated Portless LAN proxy, Next.js on loopback, a disposable Postgres 17 container and Metro. The database starts with two open conversations and one settled conversation. Open http://letterdesk.local:1356 in Safari to test mDNS or compare the web inbox. Use `iphone@example.org` and `local-inbox-only` on the local website. Try settling, reopening and saving a team draft. No sending channel is configured.
+
+Use only a trusted private network. The local development server uses HTTP and is accessible to other devices on the LAN. Use only disposable test data. The Wi-Fi network must support multicast DNS and allow ports 1356 and Metro’s selected port. Local and production sessions use separate Keychain entries. Stop with Ctrl+C to discard the container and its data. Run only one local iPhone stack at a time.
+
+The app uses the shared oRPC client and stores the signed session in iOS Keychain. Mail and unsaved replies stay in memory while signed in. Search filters loaded senders and subjects across open and settled mail. Load more conversations to extend it. Use the web app for registration, team and channel setup, private notes and reviewing saved drafts.
+
+Run `pnpm --filter @letterdesk/mobile test:unit` for offline tests and `pnpm --filter @letterdesk/mobile exec expo export --platform ios` to check the iOS bundle.

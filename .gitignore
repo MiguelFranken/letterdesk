@@ -14,3 +14,7 @@ coverage/
 
 .eve/
 .workflow/
+
+.expo/
+apps/mobile/dist/
+.portless/

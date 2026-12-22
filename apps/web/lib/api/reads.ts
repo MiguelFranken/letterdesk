@@ -23,11 +23,16 @@ function encode(time: string, id: string, offset = 0) {
   return Buffer.from(JSON.stringify([time, id, offset])).toString("base64url");
 }
 type Summary = Awaited<ReturnType<LetterdeskClient["threads"]["get"]>>;
-export async function listThreads(tenant: string, input: List, id?: string) {
+export async function listThreads(
+  tenant: string,
+  input: List,
+  id?: string,
+  includeStarter = false,
+) {
   const after = cursor(input.cursor),
     limit = input.limit ?? 20;
   const { rows } = await scoped(tenant, (tx) =>
-    tx.execute<Summary & { stamp: string }>(sql`
+    tx.execute<Summary & { stamp: string; starter?: string }>(sql`
  with grouped as (
  select thread as id,max(created_at) as activity,
  (array_agg(status order by created_at desc,id desc))[1] as "latestStatus",
@@ -39,7 +44,9 @@ export async function listThreads(tenant: string, input: List, id?: string) {
  select g.*,case when s.received_digest=g."receivedDigest" then 'settled' else 'open' end as state
  from grouped g left join workspace_settlements s on s.thread=g.id
  )
- select id,(select subject from workspace_messages where thread=states.id order by created_at desc,id desc limit 1) as subject,
+ select id,
+ ${includeStarter ? sql`(select sender from workspace_messages where thread=states.id and status='received' order by created_at,id limit 1) as starter,` : sql.raw("")}
+ (select subject from workspace_messages where thread=states.id order by created_at desc,id desc limit 1) as subject,
  to_char(activity at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as stamp,
  "latestStatus",state,"receivedDigest",state='open' and effective='received' as "needsReply"
  from states where true

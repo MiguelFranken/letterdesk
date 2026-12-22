@@ -9,6 +9,7 @@
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
     "dev": "turbo run dev",
+    "dev:iphone": "bash scripts/iphone.sh",
     "build": "turbo run build",
     "test": "turbo run test",
     "test:unit": "turbo run test:unit",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "portless": "0.15.6",
     "shadcn": "catalog:",
     "turbo": "catalog:"
   },

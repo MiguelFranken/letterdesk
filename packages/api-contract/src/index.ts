@@ -65,7 +65,12 @@ export const contract = {
           needsReply: z.boolean().optional(),
         }),
       )
-      .output(z.strictObject({ items: z.array(summary), nextCursor })),
+      .output(
+        z.strictObject({
+          items: z.array(summary.extend({ starter: z.string().optional() })),
+          nextCursor,
+        }),
+      ),
     get: base
       .meta(
         openapi({
