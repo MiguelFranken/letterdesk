@@ -1,3 +1,4 @@
+import { local, origin } from "./origin";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -141,17 +142,16 @@ function Welcome({
   enter: (value: Account) => void;
   notice: string;
 }) {
-  const [address, server] = useState(
-    process.env.EXPO_PUBLIC_LETTERDESK_ORIGIN ?? "",
+  const [email, user] = useState(__DEV__ && local ? "iphone@example.org" : "");
+  const [password, secret] = useState(
+    __DEV__ && local ? "local-inbox-only" : "",
   );
-  const [email, user] = useState("");
-  const [password, secret] = useState("");
   const [busy, wait] = useState(false);
   const [error, warn] = useState(notice);
   async function submit() {
     wait(true);
     try {
-      enter(await login(address, email.trim(), password));
+      enter(await login(email.trim(), password));
     } catch (e) {
       warn(e instanceof Error ? e.message : "Could not sign in.");
     } finally {
@@ -166,53 +166,49 @@ function Welcome({
       <Text style={s.tag}>TEAM INBOX</Text>
       <Text style={s.title}>Letterdesk</Text>
       <Text style={[s.meta, { marginBottom: 16 }]}>
-        Sign in with your verified workspace account. Only enter a server you
-        trust.
+        {local
+          ? "Local test inbox · " +
+            origin +
+            "\nUse only the disposable test account."
+          : "Sign in with your verified workspace account."}
       </Text>
-      {[
-        {
-          label: "Server URL",
-          placeholder: "https://mail.example.com",
-          value: address,
-          change: server,
-        },
-        {
-          label: "Email",
-          placeholder: "you@example.com",
-          value: email,
-          change: user,
-        },
-        {
-          label: "Password",
-          placeholder: "Password",
-          value: password,
-          change: secret,
-        },
-      ].map(({ label, placeholder, value, change }, i) => (
-        <View key={label} style={{ gap: 6 }}>
-          <Text style={s.meta}>{label}</Text>
-          <TextInput
-            style={s.field}
-            accessibilityLabel={label}
-            placeholder={placeholder}
-            placeholderTextColor={muted}
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardType={
-              i === 0 ? "url" : i === 1 ? "email-address" : "default"
-            }
-            secureTextEntry={i === 2}
-            value={value}
-            onChangeText={change}
-            editable={!busy}
-          />
-        </View>
-      ))}
+      {!local &&
+        [
+          {
+            label: "Email",
+            placeholder: "you@example.com",
+            value: email,
+            change: user,
+          },
+          {
+            label: "Password",
+            placeholder: "Password",
+            value: password,
+            change: secret,
+          },
+        ].map(({ label, placeholder, value, change }, i) => (
+          <View key={label} style={{ gap: 6 }}>
+            <Text style={s.meta}>{label}</Text>
+            <TextInput
+              style={s.field}
+              accessibilityLabel={label}
+              placeholder={placeholder}
+              placeholderTextColor={muted}
+              autoCorrect={false}
+              autoCapitalize="none"
+              keyboardType={i === 0 ? "email-address" : "default"}
+              secureTextEntry={i === 1}
+              value={value}
+              onChangeText={change}
+              editable={!busy}
+            />
+          </View>
+        ))}
       {!!error && <Text style={s.body}>{error}</Text>}
       <Button
         primary
-        label={busy ? "Signing in…" : "Sign in"}
-        disabled={busy || !address || !email.trim() || !password}
+        label={busy ? "Signing in…" : local ? "Open local inbox" : "Sign in"}
+        disabled={busy || !email.trim() || !password}
         onPress={submit}
       />
       <Button

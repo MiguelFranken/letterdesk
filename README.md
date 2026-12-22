@@ -158,8 +158,13 @@ Keep Metro running. Scan the terminal QR code with the iPhone Camera, open Expo 
 
 1. Choose **Explore a sample inbox**. Search for “voucher”, open the conversation, type a reply and go back. Reopen it and simulate sending. Check that the thread leaves Needs reply.
 2. Settle a thread, reopen it from Settled and pull down to refresh. Try saving a team draft on an unanswered thread. Exit sample to reset all changes.
-3. For live mail enter the exact HTTPS origin of a trusted Letterdesk deployment with /api/rpc and a verified account with workspace membership. Optionally set EXPO_PUBLIC_LETTERDESK_ORIGIN in apps/mobile/.env.local before starting Metro. Never put secrets in public Expo variables. The phone must reach this deployment independently of Metro. Localhost on iPhone points to the phone.
-4. Sign in, reload to check session restoration, then use Account to sign out. **Send reply delivers real mail**. Use a disposable workspace and recipient for testing. Save team draft creates a draft for review in the web inbox.
+3. The normal start command and release builds use https://letterdesk-eight.vercel.app. Sign in with a verified workspace account, reload to check session restoration, then use Account to sign out. **Send reply delivers real mail**. Save team draft creates a draft for review in the web inbox.
+
+### Test a local backend on iPhone
+
+With Docker running, use `pnpm dev:iphone` from the repository root instead of the normal start command. Scan the new QR and tap **Open local inbox**. This starts an isolated Portless LAN proxy, Next.js on loopback, a disposable Postgres 17 container with one conversation and Expo Go. Open http://letterdesk.local:1356 in Safari to test mDNS or compare the web inbox. Use `iphone@example.org` and `local-inbox-only` on the local website. Try settling, reopening and saving a team draft. No sending channel is configured.
+
+Use only a trusted private network. The local development server uses HTTP and is accessible to other devices on the LAN. Use only disposable test data. The Wi-Fi network must support multicast DNS and allow ports 1356 and Metro’s selected port. Local and production sessions use separate Keychain entries. Stop with Ctrl+C to discard the container and its data. Run only one local iPhone stack at a time.
 
 The app uses the shared oRPC client and stores the signed session in iOS Keychain. Mail and unsaved replies stay in memory while signed in. Search filters loaded subjects across open and settled mail. Load more conversations to extend it. Use the web app for registration, team and channel setup, private notes and reviewing saved drafts.
 
