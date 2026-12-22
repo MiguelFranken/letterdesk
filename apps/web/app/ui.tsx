@@ -460,61 +460,63 @@ export function Desk({
       <section
         aria-label="Conversation"
         className={cn(
-          "relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex",
-          agent && "max-md:[&>[data-composer]]:hidden",
+          "conversation-pane relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex",
+          agent && "max-md:[&_[data-composer]]:hidden",
           selected && current ? "flex" : "hidden",
         )}
       >
-        {current ? (
-          <>
-            <ConversationBar
-              details={
-                decisions && (
-                  <ThreadDecisions
-                    key={current.thread}
-                    catalog={decisions}
-                    thread={current.thread}
-                    refresh={onRevision}
-                    settle={() => changeState(thread)}
-                  />
-                )
-              }
-              agent={agent}
-              toggleAgent={() => setAgent(!agent)}
-              openSidebar={
-                collapsed
-                  ? () => {
-                      if (window.innerWidth < 1280) setAgent(false);
-                      collapse(false);
-                    }
-                  : undefined
-              }
-              settled={settled.has(current.thread)}
-              changeState={() => changeState(thread)}
-              busy={pending.has(current.thread) || cancelling}
-              deadline={scheduled?.autoSettlement}
-              cancel={() => {
-                if (scheduled)
-                  cancelTransition(async () => {
-                    try {
-                      if (
-                        !(await cancelAutoSettlement(
-                          scheduled.id,
-                          scheduled.autoSettlement,
-                        ))
-                      )
-                        notify("The conversation has already changed.");
-                      onRevision?.();
-                    } catch {
-                      notify("Could not stop automatic settlement. Try again.");
-                    }
-                  });
-              }}
-              position={position}
-              total={threads.length}
-              move={(step) => open(threads[position + step][0].thread)}
-              back={back}
-            />
+        {current && (
+          <ConversationBar
+            key={current.thread}
+            details={
+              decisions && (
+                <ThreadDecisions
+                  catalog={decisions}
+                  thread={current.thread}
+                  refresh={onRevision}
+                  settle={() => changeState(thread)}
+                />
+              )
+            }
+            agent={agent}
+            toggleAgent={() => setAgent(!agent)}
+            openSidebar={
+              collapsed
+                ? () => {
+                    if (window.innerWidth < 1280) setAgent(false);
+                    collapse(false);
+                  }
+                : undefined
+            }
+            settled={settled.has(current.thread)}
+            changeState={() => changeState(thread)}
+            busy={pending.has(current.thread) || cancelling}
+            deadline={scheduled?.autoSettlement}
+            cancel={() => {
+              if (scheduled)
+                cancelTransition(async () => {
+                  try {
+                    if (
+                      !(await cancelAutoSettlement(
+                        scheduled.id,
+                        scheduled.autoSettlement,
+                      ))
+                    )
+                      notify("The conversation has already changed.");
+                    onRevision?.();
+                  } catch {
+                    notify("Could not stop automatic settlement. Try again.");
+                  }
+                });
+            }}
+            position={position}
+            total={threads.length}
+            move={(step) => open(threads[position + step][0].thread)}
+            back={back}
+          />
+        )}
+        <div className="conversation-content flex min-h-0 min-w-0 flex-1 flex-col">
+          {current ? (
             <History
               editor={account?.name}
               suggestion={suggestion}
@@ -530,60 +532,60 @@ export function Desk({
               current={current}
               notes={threadNotes}
             />
-          </>
-        ) : (
-          <>
-            {collapsed && (
-              <Tool
-                label="Open sidebar"
-                icon={PanelLeftOpen}
-                className="absolute top-2 left-2 hidden md:inline-flex"
-                onClick={() => collapse(false)}
+          ) : (
+            <>
+              {collapsed && (
+                <Tool
+                  label="Open sidebar"
+                  icon={PanelLeftOpen}
+                  className="absolute top-2 left-2 hidden md:inline-flex"
+                  onClick={() => collapse(false)}
+                />
+              )}
+              <EmptyConversation
+                allSettled={
+                  groups.length > 0 &&
+                  !filtering &&
+                  !query &&
+                  !activeThreads.length
+                }
+                filtering={filtering}
+                query={query}
+                automatic={bridge || webhook}
+                connected={connected}
               />
-            )}
-            <EmptyConversation
-              allSettled={
-                groups.length > 0 &&
-                !filtering &&
-                !query &&
-                !activeThreads.length
+            </>
+          )}
+          <ThreadEditor
+            current={current}
+            demo={demo}
+            enabled={demo || (connected && current?.recipient === mailbox)}
+            note={note}
+            editing={(id) => {
+              navigation.current++;
+              select(id);
+            }}
+            save={async (entry) => {
+              if (demo) setDemoNotes((prev) => [entry, ...prev]);
+              else {
+                previewNote({ ...entry, author: "Saving…" });
+                await addNote({
+                  thread: entry.thread,
+                  body: entry.body,
+                  id: entry.id,
+                });
               }
-              filtering={filtering}
-              query={query}
-              automatic={bridge || webhook}
-              connected={connected}
-            />
-          </>
-        )}
-        <ThreadEditor
-          current={current}
-          demo={demo}
-          enabled={demo || (connected && current?.recipient === mailbox)}
-          note={note}
-          editing={(id) => {
-            navigation.current++;
-            select(id);
-          }}
-          save={async (entry) => {
-            if (demo) setDemoNotes((prev) => [entry, ...prev]);
-            else {
-              previewNote({ ...entry, author: "Saving…" });
-              await addNote({
-                thread: entry.thread,
-                body: entry.body,
-                id: entry.id,
-              });
-            }
-          }}
-          submit={async (message) => {
-            if (demo) setLocal((prev) => [message, ...prev]);
-            else {
-              previewReply(message);
-              await reply(message.thread, message.body, message.id);
-            }
-          }}
-          notify={notify}
-        />
+            }}
+            submit={async (message) => {
+              if (demo) setLocal((prev) => [message, ...prev]);
+              else {
+                previewReply(message);
+                await reply(message.thread, message.body, message.id);
+              }
+            }}
+            notify={notify}
+          />
+        </div>
       </section>
       {current && (
         <DraftPanel
@@ -654,7 +656,6 @@ function ThreadEditor({
   return (
     <Composer
       key={thread}
-      recipient={current.sender}
       draft={draft}
       enabled={enabled}
       demo={demo}

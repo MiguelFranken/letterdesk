@@ -1,7 +1,4 @@
-import { useState, useTransition } from "react";
-import { Lock, LoaderCircle } from "lucide-react";
-import { Button } from "@letterdesk/ui/components/button";
-import { Textarea } from "@letterdesk/ui/components/textarea";
+import { Lock } from "lucide-react";
 import { Timestamp } from "./workspace";
 import type { InternalNote } from "@/db/schema";
 
@@ -30,58 +27,3 @@ export type NoteEditor = {
   setBody: (body: string) => void;
   save: () => Promise<void>;
 };
-
-export function NoteForm({
-  editor,
-  busy,
-}: {
-  editor: NoteEditor;
-  busy: boolean;
-}) {
-  const [saving, save] = useTransition();
-  const [error, setError] = useState(false);
-  const disabled = busy || saving;
-  return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (disabled || !editor.body.trim()) return;
-        save(async () => {
-          setError(false);
-          try {
-            await editor.save();
-          } catch {
-            setError(true);
-          }
-        });
-      }}
-    >
-      <Textarea
-        className="min-h-12 px-1 py-1"
-        aria-label="Note text"
-        placeholder="Leave a note for your team…"
-        required
-        maxLength={10000}
-        disabled={disabled}
-        value={editor.body}
-        onChange={(e) => editor.setBody(e.target.value)}
-      />
-      <div className="flex items-center justify-between gap-2">
-        <span role="status" className="text-xs text-warning">
-          {error
-            ? "Couldn’t save note. Try again."
-            : "Only visible to your team"}
-        </span>
-        <Button type="submit" disabled={disabled || !editor.body.trim()}>
-          {saving ? (
-            <LoaderCircle className="motion-safe:animate-spin" />
-          ) : (
-            <Lock />
-          )}
-          Add note
-        </Button>
-      </div>
-    </form>
-  );
-}

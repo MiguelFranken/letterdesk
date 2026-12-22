@@ -141,7 +141,7 @@ See [the design system](DESIGN.md) for screen states, theme tokens, navigation a
 
 ## Internal notes
 
-Select **Internal note**, type your message and choose **Add note**. New notes use the signed-in author’s name. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
+Select **Internal note**, type your message and select the up arrow (**Add note**). New notes use the signed-in author’s name. Each conversation has separate in-memory reply and note drafts. Switching conversations defaults to Reply.
 
 Run `pnpm db:migrate` before updating. Private notes live in `workspace_notes`. Merge them only when rendering history. Keep replies, quoting, inbox previews, settlement and any Needs reply logic based solely on customer mail. Demo notes stay in memory.
 

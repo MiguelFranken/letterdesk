@@ -39,15 +39,43 @@ html:has([data-resizing="true"]) * {
   user-select: none !important;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+.conversation-pane {
+  container: conversation / inline-size;
+}
+
+.conversation-details {
+  align-self: flex-end;
+  width: min(18rem, 100% - 1.5rem);
+  margin: 0.75rem 0.75rem 0;
+  max-height: 28dvh;
+}
+
+@container conversation (min-width: 46rem) {
   .conversation-details {
-    transition:
-      transform 200ms ease-out,
-      opacity 160ms ease-out;
+    position: absolute;
+    top: var(--spacing-toolbar);
+    right: 0;
+    max-height: calc(100% - 5rem);
   }
 
-  .conversation-details[data-starting-style],
-  .conversation-details[data-ending-style] {
+  /* Use the existing gutter first, then shift the shared reading column. */
+  .conversation-details + .conversation-content {
+    margin-inline-end: clamp(0rem, 88rem - 100cqi, 19.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .conversation-content {
+    transition: margin-inline-end 200ms ease-out;
+  }
+
+  .conversation-details {
+    animation: reveal-details 200ms ease-out;
+  }
+}
+
+@keyframes reveal-details {
+  from {
     transform: translateX(calc(100% + 1.5rem));
     opacity: 0;
   }

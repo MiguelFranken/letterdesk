@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { Popover } from "@base-ui/react/popover";
-import { Check, ChevronDown, SquareMenu, Tag } from "lucide-react";
+import { Check, ChevronDown, Tag } from "lucide-react";
 import { Button } from "@letterdesk/ui/components/button";
 import { editDecision } from "@/app/decision-actions";
 import {
@@ -143,79 +142,55 @@ export function ThreadDecisions({
   }
 
   return (
-    <Popover.Root modal={false}>
-      <Popover.Trigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Conversation details"
-            aria-label="Conversation details"
-            className="aria-expanded:bg-selected aria-expanded:text-foreground"
-          />
-        }
-      >
-        <SquareMenu />
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner
-          side="bottom"
-          align="end"
-          sideOffset={12}
-          collisionPadding={8}
-          className="z-40"
-        >
-          <Popover.Popup className="conversation-details max-h-[var(--available-height)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl border border-input bg-elevated p-1.5 text-ui text-body shadow-xl outline-none">
-            <Popover.Title className="sr-only">
-              Conversation details
-            </Popover.Title>
-            {fields.map((field) => {
-              const item = data[field];
-              const suggestion = item?.suggestion;
-              if (field === "settle" && !suggestion) return null;
+    <section
+      id="conversation-details"
+      aria-label="Conversation details"
+      className="conversation-details shrink-0 overflow-y-auto rounded-2xl border border-input bg-elevated p-1.5 text-ui text-body shadow-lg"
+    >
+      {fields.map((field) => {
+        const item = data[field];
+        const suggestion = item?.suggestion;
+        if (field === "settle" && !suggestion) return null;
 
-              return (
-                <div key={field} className="border-b last-of-type:border-0">
-                  {field !== "settle" && (
-                    <ValuePicker
-                      field={field}
-                      catalog={catalog}
-                      value={item?.value}
-                      manual={item?.by === "manual"}
-                      busy={busy}
-                      choose={(value) => edit(field, "set", value)}
-                      reset={() => edit(field, "reset")}
-                    />
-                  )}
-                  {suggestion && (
-                    <>
-                      <Button
-                        disabled={busy}
-                        variant="outline"
-                        onClick={() => edit(field, "accept")}
-                      >
-                        {field !== "settle" && "Apply "}
-                        {display(catalog, field, suggestion.value)}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => edit(field, "dismiss")}
-                      >
-                        Dismiss
-                      </Button>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            <p role="status" className="text-xs not-empty:p-2">
-              {notice}
-            </p>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+        return (
+          <div key={field} className="border-b last-of-type:border-0">
+            {field !== "settle" && (
+              <ValuePicker
+                field={field}
+                catalog={catalog}
+                value={item?.value}
+                manual={item?.by === "manual"}
+                busy={busy}
+                choose={(value) => edit(field, "set", value)}
+                reset={() => edit(field, "reset")}
+              />
+            )}
+            {suggestion && (
+              <>
+                <Button
+                  disabled={busy}
+                  variant="outline"
+                  onClick={() => edit(field, "accept")}
+                >
+                  {field !== "settle" && "Apply "}
+                  {display(catalog, field, suggestion.value)}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => edit(field, "dismiss")}
+                >
+                  Dismiss
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      })}
+      <p role="status" className="text-xs not-empty:p-2">
+        {notice}
+      </p>
+    </section>
   );
 }
 

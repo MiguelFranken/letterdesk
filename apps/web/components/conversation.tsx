@@ -1,9 +1,9 @@
 import { SettlementTimer } from "./settlement-timer";
 import { X } from "lucide-react";
 import { ReplySuggestion } from "./reply-draft";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useState, useTransition } from "react";
 import type { InternalNote } from "@/db/schema";
-import { NoteEntry, NoteForm, type NoteEditor } from "./internal-note";
+import { NoteEntry, type NoteEditor } from "./internal-note";
 import {
   Message as ChatMessage,
   MessageContent,
@@ -20,6 +20,7 @@ import {
 import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
 import { cn } from "@letterdesk/ui/lib/utils";
 import {
+  SquareMenu,
   PanelLeftOpen,
   MousePointer2,
   RotateCcw,
@@ -71,80 +72,111 @@ export function ConversationBar({
   move: (step: number) => void;
   back: () => void;
 }) {
+  const [showDetails, setShowDetails] = useState(false);
+
+  useEffect(() => {
+    if (!showDetails) return;
+    function close(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector('[role="menu"]')) return;
+      setShowDetails(false);
+      document.getElementById("details-trigger")?.focus();
+    }
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [showDetails]);
+
   return (
-    <header className="flex min-h-toolbar shrink-0 items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
-      <Tool
-        label="Back"
-        icon={ArrowLeft}
-        onClick={back}
-        className="md:hidden"
-      />
-      {openSidebar && (
+    <>
+      <header className="flex min-h-toolbar shrink-0 items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
         <Tool
-          icon={PanelLeftOpen}
-          label="Open sidebar"
-          className="hidden md:inline-flex"
-          onClick={openSidebar}
+          label="Back"
+          icon={ArrowLeft}
+          onClick={back}
+          className="md:hidden"
         />
-      )}
-      <Mail
-        aria-hidden
-        size={16}
-        className="hidden text-muted-foreground md:block"
-      />
-      <span
-        className={cn("hidden font-medium text-body", !agent && "lg:inline")}
-      >
-        Conversation
-      </span>
-      <Button variant="ghost" onClick={changeState} disabled={busy}>
-        {settled ? <RotateCcw /> : <Check />}
-        {settled ? "Reopen" : "Settle"}
-        {!settled && deadline && <SettlementTimer deadline={deadline} />}
-      </Button>
-      {!settled && deadline && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Cancel automatic settlement"
-          title="Keep open"
-          onClick={cancel}
-          disabled={busy}
+        {openSidebar && (
+          <Tool
+            icon={PanelLeftOpen}
+            label="Open sidebar"
+            className="hidden md:inline-flex"
+            onClick={openSidebar}
+          />
+        )}
+        <Mail
+          aria-hidden
+          size={16}
+          className="hidden text-muted-foreground md:block"
+        />
+        <span
+          className={cn("hidden font-medium text-body", !agent && "lg:inline")}
         >
-          <X />
+          Conversation
+        </span>
+        <Button variant="ghost" onClick={changeState} disabled={busy}>
+          {settled ? <RotateCcw /> : <Check />}
+          {settled ? "Reopen" : "Settle"}
+          {!settled && deadline && <SettlementTimer deadline={deadline} />}
         </Button>
-      )}
-      <span className="ml-auto mr-1 max-sm:sr-only font-mono text-xs text-muted-foreground">
-        {position + 1} / {total}
-      </span>
-      <div className="ml-auto flex max-[410px]:[&_button]:w-8 sm:ml-0">
-        <Tool
-          label="Previous conversation"
-          onClick={() => move(-1)}
-          disabled={position <= 0}
-          icon={ChevronUp}
-        />
-        <Tool
-          label="Next conversation"
-          onClick={() => move(1)}
-          disabled={position >= total - 1}
-          icon={ChevronDown}
-        />
-      </div>
-      <Button
-        id="agent-trigger"
-        aria-label="Agent"
-        className="max-sm:size-11 max-sm:px-0"
-        aria-expanded={agent}
-        aria-controls="draft-panel"
-        variant="ghost"
-        onClick={toggleAgent}
-      >
-        <MousePointer2 />
-        <span className="max-sm:hidden">Agent</span>
-      </Button>
-      {details}
-    </header>
+        {!settled && deadline && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Cancel automatic settlement"
+            title="Keep open"
+            onClick={cancel}
+            disabled={busy}
+          >
+            <X />
+          </Button>
+        )}
+        <span className="ml-auto mr-1 max-sm:sr-only font-mono text-xs text-muted-foreground">
+          {position + 1} / {total}
+        </span>
+        <div className="ml-auto flex max-[410px]:[&_button]:w-8 sm:ml-0">
+          <Tool
+            label="Previous conversation"
+            onClick={() => move(-1)}
+            disabled={position <= 0}
+            icon={ChevronUp}
+          />
+          <Tool
+            label="Next conversation"
+            onClick={() => move(1)}
+            disabled={position >= total - 1}
+            icon={ChevronDown}
+          />
+        </div>
+        <Button
+          id="agent-trigger"
+          aria-label="Agent"
+          className="max-sm:size-11 max-sm:px-0"
+          aria-expanded={agent}
+          aria-controls="draft-panel"
+          variant="ghost"
+          onClick={toggleAgent}
+        >
+          <MousePointer2 />
+          <span className="max-sm:hidden">Agent</span>
+        </Button>
+        {details && (
+          <Button
+            id="details-trigger"
+            aria-label="Conversation details"
+            aria-controls="conversation-details"
+            aria-expanded={showDetails}
+            title="Conversation details"
+            variant="ghost"
+            size="icon"
+            className="aria-expanded:bg-selected aria-expanded:text-foreground"
+            onClick={() => setShowDetails(!showDetails)}
+          >
+            <SquareMenu />
+          </Button>
+        )}
+      </header>
+      {showDetails && details}
+    </>
   );
 }
 
@@ -338,7 +370,6 @@ export const History = memo(function History({
 
 export function Composer({
   internal,
-  recipient,
   draft,
   onDraft,
   send,
@@ -348,7 +379,6 @@ export function Composer({
   note,
 }: {
   internal: NoteEditor;
-  recipient: string;
   draft: string;
   onDraft: (value: string) => void;
   send: () => void;
@@ -358,100 +388,123 @@ export function Composer({
   note: string;
 }) {
   const [privateMode, setPrivateMode] = useState(false);
+  const [saving, save] = useTransition();
+  const [noteError, setNoteError] = useState(false);
+  const pending = busy || saving;
+  const canSubmit = privateMode
+    ? Boolean(internal.body.trim())
+    : enabled && Boolean(draft.trim());
+  const replyLabel = demo ? "Simulate reply" : "Send reply";
+  const submitLabel = privateMode ? "Add note" : replyLabel;
+  const status = demo ? "Demo only · nothing will be sent" : note;
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending || !canSubmit) return;
+    if (!privateMode) {
+      send();
+      return;
+    }
+    save(async () => {
+      setNoteError(false);
+      try {
+        await internal.save();
+      } catch {
+        setNoteError(true);
+      }
+    });
+  }
+
+  const input = "col-start-1 row-start-1 min-h-12 px-1 py-1";
+  const mode =
+    "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground pointer-coarse:h-9";
+
   return (
     <div
       data-composer=""
       className="shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12"
     >
-      <div
+      <form
+        onSubmit={submit}
         className={cn(
-          "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-3 motion-safe:transition-colors",
+          "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-2.5 motion-safe:transition-colors",
           privateMode
             ? "border-warning/30 bg-warning/5 focus-within:border-warning"
             : "border-input bg-elevated focus-within:border-ring",
         )}
       >
-        <div
-          role="group"
-          aria-label="Compose"
-          className="-mx-3 flex items-center gap-1 border-b px-3 pb-2"
-        >
-          <Button
-            type="button"
-            aria-pressed={!privateMode}
-            variant="ghost"
-            className="px-2 aria-pressed:bg-selected aria-pressed:text-foreground"
-            onClick={() => setPrivateMode(false)}
-          >
-            <Reply />
-            Reply
-          </Button>
-          <Button
-            type="button"
-            aria-pressed={privateMode}
-            variant="ghost"
-            className="px-2 aria-pressed:bg-warning/10 aria-pressed:text-warning"
-            onClick={() => setPrivateMode(true)}
-          >
-            <Lock />
-            Internal note
-          </Button>
-          {!privateMode && (
-            <span
-              className="ml-auto hidden min-w-0 truncate px-1 text-xs text-muted-foreground lg:block"
-              title={recipient}
-            >
-              To {recipient}
-            </span>
-          )}
+        {/* Both drafts size one grid row so toggling modes never resizes the composer. */}
+        <div className="grid shrink-0 grid-cols-1">
+          <Textarea
+            className={cn(input, privateMode && "invisible")}
+            aria-label="Reply"
+            disabled={pending || privateMode}
+            placeholder={enabled ? "Write a reply…" : "Replies are unavailable"}
+            value={draft}
+            maxLength={30000}
+            onChange={(event) => onDraft(event.target.value)}
+          />
+          <Textarea
+            className={cn(input, !privateMode && "invisible")}
+            aria-label="Note text"
+            disabled={pending || !privateMode}
+            placeholder="Write a private note for your team…"
+            value={internal.body}
+            maxLength={10000}
+            onChange={(event) => internal.setBody(event.target.value)}
+          />
         </div>
-        {privateMode ? (
-          <NoteForm editor={internal} busy={busy} />
-        ) : (
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (enabled && draft.trim() && !busy) send();
-            }}
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Compose"
+            className="flex items-center gap-0.5"
           >
-            <div className="flex items-center gap-2 text-ui text-muted-foreground lg:hidden">
-              <span className="shrink-0">To</span>
-              <span className="truncate text-body" title={recipient}>
-                {recipient}
-              </span>
-            </div>
-            <Textarea
-              className="min-h-9 px-1 py-1"
-              aria-label="Reply"
-              disabled={busy}
-              placeholder={
-                enabled ? "Write a reply…" : "Replies are unavailable"
-              }
-              value={draft}
-              maxLength={30000}
-              onChange={(e) => onDraft(e.target.value)}
-            />
-            <div className="flex items-center justify-between gap-2">
-              <span role="status" className="text-xs text-muted-foreground">
-                {demo ? "Demo only · nothing will be sent" : note}
-              </span>
-              <Button
-                type="submit"
-                size="icon"
-                aria-label={demo ? "Simulate reply" : "Send reply"}
-                disabled={busy || !draft.trim() || !enabled}
-              >
-                {busy ? (
-                  <LoaderCircle className="motion-safe:animate-spin" />
-                ) : (
-                  <ArrowUp />
-                )}
-              </Button>
-            </div>
-          </form>
-        )}
-      </div>
+            <button
+              type="button"
+              aria-pressed={!privateMode}
+              className={cn(
+                mode,
+                "aria-pressed:bg-selected aria-pressed:text-foreground",
+              )}
+              onClick={() => setPrivateMode(false)}
+            >
+              <Reply size={13} /> Reply
+            </button>
+            <button
+              type="button"
+              aria-pressed={privateMode}
+              title="Only visible to your team"
+              className={cn(
+                mode,
+                "aria-pressed:bg-warning/10 aria-pressed:text-warning",
+              )}
+              onClick={() => setPrivateMode(true)}
+            >
+              <Lock size={13} /> Internal note
+            </button>
+          </div>
+          <Button
+            type="submit"
+            size="icon"
+            title={submitLabel}
+            aria-label={submitLabel}
+            disabled={pending || !canSubmit}
+          >
+            {pending ? (
+              <LoaderCircle className="motion-safe:animate-spin" />
+            ) : (
+              <ArrowUp />
+            )}
+          </Button>
+        </div>
+        <span
+          role="status"
+          className="text-xs text-muted-foreground empty:hidden"
+        >
+          {noteError ? "Couldn’t save note. Try again." : status}
+        </span>
+      </form>
     </div>
   );
 }
