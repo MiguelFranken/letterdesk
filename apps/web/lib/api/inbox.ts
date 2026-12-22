@@ -69,7 +69,7 @@ export const inbox = os
             })
             .from(drafts)
             .where(eq(drafts.teamId, who.team)),
-          await catalog(database, who.team),
+          await catalog(database),
         ] as const;
       });
 

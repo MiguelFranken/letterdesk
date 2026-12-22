@@ -1,5 +1,5 @@
 import { DecisionBadges } from "./thread-decisions";
-import type { Catalog } from "@/lib/decisions/types";
+import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import { memo, useEffect, useRef } from "react";
 import {
   Collapsible,
@@ -15,7 +15,7 @@ import {
   Search,
   SearchX,
 } from "lucide-react";
-import { ChannelPicker } from "./channel-picker";
+import { FilterMenu, FilterChips } from "./inbox-filters";
 
 import { scheduledMessage, SettlementTimer } from "./settlement-timer";
 import { Timestamp } from "./workspace";
@@ -23,7 +23,6 @@ import type { Message } from "@/lib/mail";
 
 export function MailList({
   decisions,
-  decisionFilter,
   query,
   search,
   count,
@@ -37,13 +36,12 @@ export function MailList({
   select,
   actions,
   channels,
-  channel,
+  filters,
   filter,
   demo,
   status,
 }: {
   decisions?: Catalog;
-  decisionFilter?: React.ReactNode;
   query: string;
   search: (value: string) => void;
   count: number;
@@ -56,12 +54,13 @@ export function MailList({
   active?: string;
   select: (id: string) => void;
   channels: string[];
-  channel: string;
-  filter: (value: string) => void;
+  filters: InboxFilters;
+  filter: (value: InboxFilters) => void;
   demo: boolean;
   actions: React.ReactNode;
   status: string;
 }) {
+  const searching = query || Object.values(filters).some(Boolean);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     function focus(event: KeyboardEvent) {
@@ -86,17 +85,16 @@ export function MailList({
     const label = done ? "Reopen" : "Settle";
     const Icon = done ? RotateCcw : Check;
     return (
-      <div key={latest.thread} className="group/row relative mb-0.5">
+      <div key={latest.thread} className="group/row relative mb-1">
         <button
           type="button"
           id={"thread-" + latest.thread}
           aria-pressed={latest.thread === active}
           onClick={() => select(latest.thread)}
           className={cn(
-            "flex w-full flex-col gap-1 rounded-lg px-3 text-left text-ui group-hover/row:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-selected motion-safe:transition-colors motion-safe:duration-150",
-            done
-              ? "py-2.5 text-muted-foreground pointer-coarse:py-3"
-              : "py-2.5",
+            "flex w-full flex-col items-start rounded-xl px-3 py-3 text-left text-ui ring-1 ring-transparent ring-inset motion-safe:transition-colors motion-safe:duration-150",
+            "group-hover/row:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-selected aria-pressed:ring-border",
+            done && "text-muted-foreground",
           )}
         >
           <ThreadPreview ms={ms} done={done} />
@@ -141,31 +139,21 @@ export function MailList({
           />
           {!query && <kbd className="hidden text-xs md:inline">/</kbd>}
         </label>
-        <ChannelPicker
+        <FilterMenu
           demo={demo}
-          value={channel}
+          filters={filters}
+          catalog={decisions}
           channels={channels}
           onChange={filter}
         />
       </div>
-      {decisionFilter}
-      {channel && (
-        <button
-          type="button"
-          className="mx-4 mb-2 flex items-center gap-2 rounded-md bg-identity/10 px-2 py-1.5 text-xs text-identity"
-          aria-label={"Clear filter " + channel}
-          onClick={() => filter("")}
-        >
-          <span className="truncate">{channel}</span>
-          <span className="ml-auto">×</span>
-        </button>
-      )}
+      <FilterChips filters={filters} catalog={decisions} onChange={filter} />
       <h1 className="sr-only">Inbox {count}</h1>
       <nav
         aria-label="Conversations"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1"
       >
-        {threads.map((ms) => row(ms, false))}
+        {threads.map((ms) => row(ms, filters.status === "settled"))}
         {!threads.length && (
           <div
             role="status"
@@ -173,43 +161,45 @@ export function MailList({
           >
             {closed.length ? (
               <Check size={20} />
-            ) : query ? (
+            ) : searching ? (
               <SearchX size={20} />
             ) : (
               <Inbox size={20} />
             )}
             {closed.length
-              ? query
+              ? searching
                 ? "Matches in Settled"
                 : "All caught up"
-              : query
+              : searching
                 ? "No matches"
                 : "No conversations yet"}
           </div>
         )}
       </nav>
-      <Collapsible
-        open={expanded}
-        onOpenChange={setExpanded}
-        className="shrink-0 border-y"
-      >
-        <CollapsibleTrigger className="group flex h-11 w-full items-center gap-2 px-4 text-ui font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2">
-          Settled<span className="ml-auto tabular-nums">{closed.length}</span>
-          <ChevronRight
-            aria-hidden
-            size={15}
-            className="group-aria-expanded:rotate-90 motion-safe:transition-transform"
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2">
-          {expanded && closed.map((ms) => row(ms, true))}
-          {!closed.length && (
-            <p className="px-2 pb-4 text-ui text-muted-foreground">
-              No settled conversations
-            </p>
-          )}
-        </CollapsibleContent>
-      </Collapsible>
+      {!filters.status && (
+        <Collapsible
+          open={expanded}
+          onOpenChange={setExpanded}
+          className="shrink-0 border-y"
+        >
+          <CollapsibleTrigger className="group flex h-11 w-full items-center gap-2 px-4 text-ui font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2">
+            Settled<span className="ml-auto tabular-nums">{closed.length}</span>
+            <ChevronRight
+              aria-hidden
+              size={15}
+              className="group-aria-expanded:rotate-90 motion-safe:transition-transform"
+            />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2">
+            {expanded && closed.map((ms) => row(ms, true))}
+            {!closed.length && (
+              <p className="px-2 pb-4 text-ui text-muted-foreground">
+                No settled conversations
+              </p>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       {actions}
       <p
         className="shrink-0 text-xs leading-5 text-muted-foreground not-empty:border-t not-empty:px-4 not-empty:py-3"
@@ -234,12 +224,11 @@ const ThreadPreview = memo(function ThreadPreview({
   const sender = ms.find((m) => m.status === "received")?.sender;
   return (
     <>
-      {" "}
       <span className="flex w-full items-center gap-2">
-        <span className="grid size-4.5 shrink-0 place-items-center rounded bg-identity/10 text-xs font-medium text-identity uppercase">
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-identity/10 text-[11px] font-medium text-identity uppercase">
           {sender?.[0]}
         </span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-body group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
           {done ? latest.subject || "(No subject)" : sender}
         </span>
         <span className="group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
@@ -254,17 +243,17 @@ const ThreadPreview = memo(function ThreadPreview({
       </span>
       {!done && (
         <>
-          <span className="flex w-full items-center gap-2">
-            <span className="truncate text-sm font-heading">
+          <span className="mt-1.5 flex w-full items-center gap-2">
+            <span className="truncate text-sm leading-5 font-semibold tracking-tight">
               {latest.subject || "(No subject)"}
             </span>
             {ms.length > 1 && (
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="shrink-0 rounded bg-foreground/5 px-1 text-[11px] leading-4 text-muted-foreground tabular-nums">
                 {ms.length}
               </span>
             )}
           </span>
-          <span className="w-full truncate text-xs leading-5 text-muted-foreground">
+          <span className="mt-0.5 w-full truncate text-ui leading-[18px] text-muted-foreground">
             {latest.body.slice(0, 200)}
           </span>
         </>

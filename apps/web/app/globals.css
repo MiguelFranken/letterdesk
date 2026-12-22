@@ -38,3 +38,17 @@ html:has([data-resizing="true"]) * {
   cursor: col-resize !important;
   user-select: none !important;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .conversation-details {
+    transition:
+      transform 200ms ease-out,
+      opacity 160ms ease-out;
+  }
+
+  .conversation-details[data-starting-style],
+  .conversation-details[data-ending-style] {
+    transform: translateX(calc(100% + 1.5rem));
+    opacity: 0;
+  }
+}

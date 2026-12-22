@@ -17,7 +17,6 @@ export function inboxRevision(
   decisions?: {
     version: string | null;
     records: Record<string, { version: string }>;
-    teams: { id: string; name: string }[];
   },
 ) {
   const digest = createHash("sha256");
@@ -37,8 +36,6 @@ export function inboxRevision(
       .map((r) => r.version)
       .sort())
       digest.update("metadata:" + v + "\n");
-    for (const team of decisions.teams.map((t) => t.id + ":" + t.name).sort())
-      digest.update("team:" + team + "\n");
   }
   return digest.digest("hex");
 }

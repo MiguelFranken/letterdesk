@@ -11,11 +11,9 @@ import { fields } from "@/lib/decisions/types";
 const titles = {
   topic: "Tag conversations",
   priority: "Set priority",
-  team: "Assign a team",
   settle: "Settle conversations",
 };
 
-type Group = { id: string; name: string };
 type Tag = Policy["tags"][number];
 
 const control = "rounded-md border bg-background px-2 py-1.5 text-ui";
@@ -23,11 +21,9 @@ const control = "rounded-md border bg-background px-2 py-1.5 text-ui";
 export function DecisionSettings({
   config,
   version,
-  groups,
 }: {
   config: Policy;
   version: string | null;
-  groups: Group[];
 }) {
   const [policy, setPolicy] = useState(config);
   const [saved, setSaved] = useState(config);
@@ -76,15 +72,6 @@ export function DecisionSettings({
     update({ tags: [...policy.tags, tag] });
   }
 
-  function editRoute(id: string, remit: string | null) {
-    const routes = policy.routes.filter((route) => route.id !== id);
-    if (remit !== null) {
-      update({ routes: [...routes, { id, remit }] });
-      return;
-    }
-    update({ routes });
-  }
-
   function save() {
     start(async () => {
       try {
@@ -105,16 +92,11 @@ export function DecisionSettings({
   const descriptions = {
     topic: "Pick the tag that best matches the main request.",
     priority: "Flag time-sensitive requests based on deadlines and impact.",
-    team:
-      groups.length === 1
-        ? "Use " + groups[0].name + " for incoming requests."
-        : "Match requests to the team that handles them.",
     settle:
       policy.settle === "automatic"
         ? "Settle resolved follow-ups after 60 seconds. You can cancel during the countdown."
         : "Check whether a follow-up still needs a reply.",
   };
-  const showTeams = groups.length > 1 && policy.team !== "off";
   const changed = JSON.stringify(policy) !== JSON.stringify(saved);
 
   return (
@@ -157,45 +139,6 @@ export function DecisionSettings({
             </label>
           )}
         </div>
-
-        {showTeams && (
-          <section className="space-y-3">
-            <h2 className="font-heading text-lg">Teams</h2>
-            <p className="text-muted-foreground">
-              Choose who handles incoming requests. If you select one team, it
-              handles all requests.
-            </p>
-            {groups.map((group) => {
-              const route = policy.routes.find((item) => item.id === group.id);
-              return (
-                <div key={group.id} className="space-y-2 rounded-lg border p-3">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={!!route}
-                      onChange={(event) =>
-                        editRoute(group.id, event.target.checked ? "" : null)
-                      }
-                    />
-                    {group.name}
-                  </label>
-                  {route && (
-                    <Input
-                      required
-                      maxLength={300}
-                      aria-label={group.name + " responsibilities"}
-                      placeholder="Handles bookings, cancellations and schedule changes"
-                      value={route.remit}
-                      onChange={(event) =>
-                        editRoute(group.id, event.target.value)
-                      }
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        )}
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">

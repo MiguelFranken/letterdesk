@@ -12,9 +12,9 @@ Self-hosted installations must run `pnpm db:migrate` before deploying this versi
 
 ## Inbox intelligence and automatic drafts
 
-Workspace owners can configure each decision under **Settings → Inbox intelligence**. Topic, priority and team routing start off. Choose suggestions for review or automatic updates. Define tags by describing when to use them. A single selected team handles conversations by default. With several teams, Jev uses their responsibilities to choose a team and leaves unclear cases unassigned. These decisions can run on the first message. Only follow-ups qualify for settlement.
+Workspace owners can configure each decision under **Settings → Inbox intelligence**. Topic and priority start off. Choose suggestions for review or automatic updates. Define tags by describing when to use them. Both can run on the first message. Only follow-ups qualify for settlement.
 
-Use **Details** on a thread to review suggestions or override a value. Manual values stay in place until you restore automation. Routing assigns responsibility within the shared inbox and does not change access. Editing the policy invalidates pending decisions and timers.
+Use **Conversation details** in the top-right toolbar to review suggestions or override a value. Manual values stay in place until you restore automation. Editing the policy invalidates pending decisions and timers.
 
 Under **Reply agent → Automatic drafts**, choose a team, enable drafting, set guidance and select allowed read-only connectors. Each enabled team gets a separate Luna draft for review. Drafting never sends email. Run history is available on the same page.
 
@@ -23,6 +23,8 @@ The inbound workflow persists work with each message. A bridge startup failure r
 Migration 0015 preserves draft settings and run history. During a rolling upgrade the previous release can use temporary compatibility views. Once the new release is serving traffic and old workflows have drained, run [finish-drafting.sql](apps/web/db/finish-drafting.sql) as the migration role. Rolling back to the old code afterwards requires restoring the views first.
 
 Run `pnpm --filter @letterdesk/web test:jev` with AI Gateway credentials to evaluate synthetic conversations against the live model. These paid requests are separate from regular CI.
+
+After upgrading from a version that assigned conversations to teams, run [finish-routing.sql](apps/web/db/finish-routing.sql) once the new inbox is live and previous workers have drained. It removes obsolete assignment fields from settings and thread metadata while preserving decision history.
 
 ## Run locally
 

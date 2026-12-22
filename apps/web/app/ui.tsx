@@ -1,6 +1,10 @@
 "use client";
-import { ThreadDecisions, DecisionFilter } from "@/components/thread-decisions";
-import { type Catalog, matchesFilter } from "@/lib/decisions/types";
+import { ThreadDecisions } from "@/components/thread-decisions";
+import {
+  type Catalog,
+  type InboxFilters,
+  matchesFilters,
+} from "@/lib/decisions/types";
 import { ResizeHandle } from "@/components/resize-handle";
 import { useInboxPolling } from "./use-inbox-polling";
 import {
@@ -140,8 +144,7 @@ export function Desk({
   const agentRef = useRef<import("@/components/reply-draft").AttachDraft>(null);
   const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
-  const [decisionFilter, setDecisionFilter] = useState("");
-  const [channel, filter] = useState("");
+  const [filters, setFilters] = useState<InboxFilters>({});
   const channels = useMemo(
     () =>
       Array.from(
@@ -152,25 +155,27 @@ export function Desk({
       ),
     [groups, mailbox],
   );
-  const filtered = useMemo(
-    () =>
-      channel ? groups.filter((ms) => mailboxOf(ms[0]) === channel) : groups,
-    [groups, channel],
-  );
+  const filtering = Object.values(filters).some(Boolean);
   const matched = useMemo(() => {
-    const results = searchThreads(filtered, query);
-    if (!decisions || !decisionFilter) return results;
+    const results = searchThreads(groups, query);
+    if (!filtering) return results;
     return results.filter(([latest]) =>
-      matchesFilter(decisions, latest.thread, decisionFilter),
+      matchesFilters(
+        filters,
+        mailboxOf(latest),
+        settled.has(latest.thread),
+        decisions?.records[latest.thread]?.data,
+      ),
     );
-  }, [filtered, query, decisions, decisionFilter]);
+  }, [groups, query, filtering, filters, settled, decisions]);
   const { activeThreads, closed } = useMemo(() => {
     const activeThreads: Message[][] = [],
       closed: Message[][] = [];
+    if (filters.status === "settled") return { activeThreads: matched, closed };
     for (const ms of matched)
       (settled.has(ms[0].thread) ? closed : activeThreads).push(ms);
     return { activeThreads, closed };
-  }, [matched, settled]);
+  }, [matched, settled, filters.status]);
   const showClosed = query ? searchExpanded && closed.length > 0 : expanded;
   const threads = showClosed ? [...activeThreads, ...closed] : activeThreads;
   const thread =
@@ -312,19 +317,6 @@ export function Desk({
         </header>
         <MailList
           decisions={decisions}
-          decisionFilter={
-            decisions && (
-              <DecisionFilter
-                catalog={decisions}
-                value={decisionFilter}
-                change={(value) => {
-                  navigation.current++;
-                  select(undefined);
-                  setDecisionFilter(value);
-                }}
-              />
-            )
-          }
           query={query}
           search={(value) => {
             navigation.current++;
@@ -333,11 +325,11 @@ export function Desk({
           }}
           count={activeThreads.length}
           channels={channels}
-          channel={channel}
+          filters={filters}
           demo={demo}
           filter={(value) => {
             navigation.current++;
-            filter(value);
+            setFilters(value);
             select(undefined);
           }}
           threads={activeThreads}
@@ -476,6 +468,17 @@ export function Desk({
         {current ? (
           <>
             <ConversationBar
+              details={
+                decisions && (
+                  <ThreadDecisions
+                    key={current.thread}
+                    catalog={decisions}
+                    thread={current.thread}
+                    refresh={onRevision}
+                    settle={() => changeState(thread)}
+                  />
+                )
+              }
               agent={agent}
               toggleAgent={() => setAgent(!agent)}
               openSidebar={
@@ -512,15 +515,6 @@ export function Desk({
               move={(step) => open(threads[position + step][0].thread)}
               back={back}
             />
-            {decisions && (
-              <ThreadDecisions
-                key={current.thread}
-                catalog={decisions}
-                thread={current.thread}
-                refresh={onRevision}
-                settle={() => changeState(thread)}
-              />
-            )}
             <History
               editor={account?.name}
               suggestion={suggestion}
@@ -549,8 +543,12 @@ export function Desk({
             )}
             <EmptyConversation
               allSettled={
-                filtered.length > 0 && !query && !activeThreads.length
+                groups.length > 0 &&
+                !filtering &&
+                !query &&
+                !activeThreads.length
               }
+              filtering={filtering}
               query={query}
               automatic={bridge || webhook}
               connected={connected}

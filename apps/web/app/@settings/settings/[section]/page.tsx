@@ -42,7 +42,7 @@ export default async function Settings({
 
       section === "teams" ? roster(who.tenant, who.owner) : null,
 
-      ["memory", "agent", "drafting", "decisions"].includes(section)
+      ["memory", "agent", "drafting"].includes(section)
         ? teamGroups(who.tenant)
         : null,
       section === "agent" && who.owner
@@ -81,9 +81,7 @@ export default async function Settings({
         <p className="mt-2 mb-6 text-ui text-muted-foreground">
           {page.description}
         </p>
-        {decisions && groups && (
-          <DecisionSettings {...decisions} groups={groups} />
-        )}
+        {decisions && <DecisionSettings {...decisions} />}
         {section === "developer" && <Developer />}
         {section === "teams" && people && <TeamSettings {...people} />}
         {drafting && groups && (

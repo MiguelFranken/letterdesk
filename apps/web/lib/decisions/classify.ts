@@ -1,12 +1,6 @@
 import type { Policy } from "./policy";
 import { decide, type DecisionState } from "eve/ai";
-import {
-  topicQuestion,
-  routingQuestion,
-  priority,
-  settlement,
-  type Choice,
-} from "./questions";
+import { topicQuestion, priority, settlement, type Choice } from "./questions";
 import { modelFor } from "../models";
 import { levels, type Metadata, type Field, type Value } from "./types";
 
@@ -122,15 +116,10 @@ export async function classify(
   await ask(questions, state, signal, result);
 
   const answers = result.answers;
-  function apply(
-    field: Field,
-    value: string,
-    by: Value["by"] = "ai",
-    review = false,
-  ) {
+  function apply(field: Field, value: string, review = false) {
     const old = data[field];
     if (old?.value === value) return;
-    const next = { value, by };
+    const next: Value = { value, by: "ai" };
     data[field] =
       review || policy[field] === "suggest"
         ? { ...old, suggestion: next }
@@ -146,26 +135,8 @@ export async function classify(
     apply(
       "priority",
       level,
-      "ai",
       prior >= 2 && levels.findIndex((l) => l === level) < prior,
     );
-  }
-
-  if (!closing && enabled("team") && policy.routes.length && !result.failed) {
-    if (policy.routes.length === 1) {
-      apply("team", policy.routes[0].id, "rule", !!data.team?.value);
-    } else {
-      await ask(
-        {
-          team: routingQuestion(policy.routes),
-        },
-        state,
-        signal,
-        result,
-      );
-      const route = policy.routes.find((_, i) => answers.team === "team" + i);
-      if (route) apply("team", route.id, "ai", !!data.team?.value);
-    }
   }
 
   if (result.failed) return { ...result, data: previous, close: false };
