@@ -120,6 +120,13 @@
       "when": 1798047388359,
       "tag": "0016_inbox_access_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798059546206,
+      "tag": "0017_instagram_routes",
+      "breakpoints": true
     }
   ]
 }

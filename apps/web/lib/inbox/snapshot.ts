@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 
+import { instagram, instagramAddress } from "@/lib/channels/instagram";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
@@ -16,7 +17,7 @@ import { catalog } from "../decisions/store";
 
 // One consistent view prevents a poll from observing half of an inbound commit.
 export async function inboxSnapshot(who: { tenant: string; team: string }) {
-  const [rows, privateNotes, channel, servers, suggestions, decisions] =
+  const [rows, privateNotes, channel, direct, servers, suggestions, decisions] =
     await scoped(
       who.tenant,
       async (database) => {
@@ -51,6 +52,7 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
           rows,
           privateNotes,
           await readChannel(who.tenant, database),
+          await instagram.readChannel(who.tenant, database),
           await database
             .select({
               id: mcpConnectors.id,
@@ -87,8 +89,11 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
 
   return {
     servers,
-    mailbox: channel?.config.address,
     channelMode: channel?.config.mode,
+    mailbox: channel?.enabled ? channel.config.address : undefined,
+    instagram: direct?.enabled
+      ? instagramAddress(direct.config.accountId)
+      : undefined,
     suggestions,
     decisions,
     revision: inboxRevision(rows, privateNotes, suggestions, decisions),
@@ -111,7 +116,7 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
       autoSettlement: m.autoSettlement,
       created_at: m.created_at.toISOString(),
     })),
-    connected: !!channel?.enabled,
+    connected: !!channel?.enabled || !!direct?.enabled,
     bridge: !!channel?.enabled && channel.config.mode === "bridge",
     webhook: !!channel?.enabled && channel.config.mode === "webhook",
   };

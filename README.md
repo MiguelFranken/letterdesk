@@ -1,6 +1,6 @@
 # Letterdesk
 
-A small, self-hosted email inbox built with Next.js, shadcn/ui (Base UI), Neon Postgres, Resend and Vercel Workflows. Try **Explore a sample inbox** without credentials. Sample replies stay in browser memory.
+A small, self-hosted email and Instagram inbox built with Next.js, shadcn/ui (Base UI), Neon Postgres, Resend and Vercel Workflows. Try **Explore a sample inbox** without credentials. Sample replies stay in browser memory.
 
 ## Settling conversations
 
@@ -112,7 +112,9 @@ In Settings, the owner sets a verified Resend sender and receiving mailbox, an A
 - **Resend webhook** requires a full-access key and the webhook signing secret. Subscribe to email.received at the receiving URL displayed in Settings.
 - **Manual import** uses a full-access key. Sync mail checks the newest 20 received messages for matching recipients.
 
-The workspace ID in a receiving URL only selects a configuration. Signature and mailbox checks determine whether to accept mail. Unqualified webhook URLs resolve only to the original workspace. Generic webhook and Instagram adapters are placeholders.
+The workspace ID in a receiving URL only selects a configuration. Signature and mailbox checks determine whether to accept mail. Unqualified webhook URLs resolve only to the original workspace. The generic webhook adapter is a placeholder.
+
+For Instagram direct messages, follow the [Instagram setup and verification guide](docs/instagram.md). Resend and Instagram can run independently in the same workspace.
 
 Add future adapters to apps/web/lib/channels/catalog.ts. Provide a server-side schema, field mapping, public summary and provider client following resend.ts. Use channelStore for versioned, authenticated encryption scoped to the tenant and adapter. Never pass the private config to client components or workflow arguments.
 
@@ -124,7 +126,7 @@ The handler acknowledges after Workflow accepts the event. Steps retrieve mail, 
 
 ## Scope
 
-One mailbox per workspace. No self-service onboarding, attachment downloads, bulk historical sync or Instagram yet. The inbox loads the full mailbox and is intended for small volumes. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
+One mailbox and one Instagram professional account per workspace. No attachment downloads or bulk historical sync. The inbox loads the full mailbox and is intended for small volumes. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
 
 MIT licensed.
 

@@ -2,13 +2,49 @@
 
 import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { start } from "workflow/api";
 
+import { disconnect } from "@/lib/channels/instagram";
+import {
+  beginLogin,
+  callbackPath,
+  lifetime,
+  loginCookie,
+  settingsPath,
+} from "@/lib/channels/instagram-login";
 import { active, resendAdapter, writeChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
 import { requireIdentity } from "@/lib/workspace/session";
 import { messages } from "@letterdesk/database/schema";
+
+export async function loginInstagram() {
+  const login = await beginLogin(await requireIdentity());
+  const jar = await cookies();
+  jar.set(loginCookie, login.cookie, {
+    path: callbackPath,
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    maxAge: lifetime,
+  });
+
+  redirect(login.url);
+}
+
+export async function disconnectInstagram(version: string) {
+  const who = await requireIdentity();
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
+
+  const status = await disconnect(who.tenant, version);
+  revalidatePath("/settings", "layout");
+  revalidatePath("/");
+  redirect(settingsPath + "&instagram=" + status);
+}
 
 export async function configure(form: FormData) {
   const who = await requireIdentity();

@@ -1,6 +1,7 @@
 import {
   X,
   SquareMenu,
+  MessageCircle,
   PanelLeftOpen,
   MousePointer2,
   RotateCcw,
@@ -19,6 +20,7 @@ import { IconButton } from "@letterdesk/ui/components/icon-button";
 import { SettlementTimer } from "./settlement-timer";
 
 const channels = {
+  instagram: { name: "Instagram", icon: MessageCircle },
   webhook: { name: "Resend webhook", icon: Webhook },
   bridge: { name: "Forwarding bridge", icon: Forward },
   manual: { name: "Manual import", icon: Mail },
@@ -46,7 +48,7 @@ export function ConversationBar({
   settled: boolean;
   changeState: () => void;
   busy: boolean;
-  channel?: Mode;
+  channel?: Mode | "instagram";
   back: () => void;
 }) {
   const { name, icon: ChannelIcon } = channel

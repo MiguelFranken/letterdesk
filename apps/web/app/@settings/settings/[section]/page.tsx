@@ -13,6 +13,7 @@ import {
   ResendSettings,
   PasswordSettings,
 } from "@/app/settings/connections/forms";
+import { InstagramSettings } from "@/app/settings/connections/instagram";
 import { pages } from "@/app/settings/pages";
 import { SettingsPanel, SettingsSection } from "@/app/settings/shared";
 import { SettingsScope } from "@/app/settings/use-autosave";
@@ -20,6 +21,9 @@ import { DecisionSettings } from "@/app/settings/workspace/decisions";
 import { TeamSettings } from "@/app/settings/workspace/team";
 import { ThemeToggle } from "@/components/workspace/controls";
 import { authUrl } from "@/lib/api/origin";
+import { catalog } from "@/lib/channels/catalog";
+import { instagram } from "@/lib/channels/instagram";
+import { available } from "@/lib/channels/instagram-login";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { policyFor } from "@/lib/decisions/store";
@@ -37,7 +41,7 @@ export default async function Settings({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ mcp?: string; channel?: string }>;
+  searchParams: Promise<{ mcp?: string; channel?: string; instagram?: string }>;
 }) {
   const who = await identity();
   if (!who) {
@@ -54,46 +58,56 @@ export default async function Settings({
     notFound();
   }
 
-  const [channel, people, groups, profiles, drafting, servers, decisions] =
-    await Promise.all([
-      section === "channels" && who.owner ? readChannel(who.tenant) : null,
+  const [
+    channel,
+    direct,
+    people,
+    groups,
+    profiles,
+    drafting,
+    servers,
+    decisions,
+  ] = await Promise.all([
+    section === "channels" && who.owner ? readChannel(who.tenant) : null,
 
-      section === "teams" ? roster(who.tenant, who.owner) : null,
+    section === "channels" && who.owner
+      ? instagram.readChannel(who.tenant)
+      : null,
+    section === "teams" ? roster(who.tenant, who.owner) : null,
 
-      ["memory", "agent", "drafting"].includes(section)
-        ? teamGroups(who.tenant)
-        : null,
-      section === "agent" && who.owner
-        ? scoped(who.tenant, (tx) => tx.select().from(agentProfiles))
-        : null,
+    ["memory", "agent", "drafting"].includes(section)
+      ? teamGroups(who.tenant)
+      : null,
+    section === "agent" && who.owner
+      ? scoped(who.tenant, (tx) => tx.select().from(agentProfiles))
+      : null,
 
-      section === "drafting" && who.owner
-        ? scoped(who.tenant, async (tx) => ({
-            configs: await tx.select().from(draftSettings),
-            history: (
-              await tx
-                .select()
-                .from(draftRuns)
-                .orderBy(desc(draftRuns.started))
-                .limit(100)
-            ).map((r) => ({
-              settingsId: r.settingsId,
-              status: r.status,
-              started: r.started.toISOString(),
-              finished: r.finished?.toISOString() ?? null,
-            })),
-          }))
-        : null,
-      section === "drafting" && who.owner ? list(who) : [],
-      section === "decisions" && who.owner
-        ? scoped(who.tenant, policyFor)
-        : null,
-    ]);
+    section === "drafting" && who.owner
+      ? scoped(who.tenant, async (tx) => ({
+          configs: await tx.select().from(draftSettings),
+          history: (
+            await tx
+              .select()
+              .from(draftRuns)
+              .orderBy(desc(draftRuns.started))
+              .limit(100)
+          ).map((r) => ({
+            settingsId: r.settingsId,
+            status: r.status,
+            started: r.started.toISOString(),
+            finished: r.finished?.toISOString() ?? null,
+          })),
+        }))
+      : null,
+    section === "drafting" && who.owner ? list(who) : [],
+    section === "decisions" && who.owner ? scoped(who.tenant, policyFor) : null,
+  ]);
 
-  const resend =
-    section === "channels" &&
-    who.owner &&
-    (await searchParams).channel === "resend";
+  const selected = (await searchParams).channel;
+  const detail =
+    section === "channels" && who.owner
+      ? catalog.find((item) => item.available && item.id === selected)
+      : undefined;
 
   return (
     <SettingsScope value={who.tenant + ":" + who.userId}>
@@ -102,7 +116,7 @@ export default async function Settings({
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
       >
         <div className="mx-auto max-w-3xl px-5 py-6 md:px-12 md:py-12">
-          {resend && (
+          {detail && (
             <Link
               href="/settings/channels"
               replace
@@ -113,12 +127,10 @@ export default async function Settings({
             </Link>
           )}
           <h1 className="text-2xl font-heading tracking-tight">
-            {resend ? "Resend" : page.title}
+            {detail?.name ?? page.title}
           </h1>
           <p className="mt-2 mb-6 text-ui text-muted-foreground">
-            {resend
-              ? "Receive email and send replies from one mailbox."
-              : page.description}
+            {detail?.description ?? page.description}
           </p>
           {decisions && <DecisionSettings {...decisions} />}
           {section === "developer" && <Developer />}
@@ -152,15 +164,29 @@ export default async function Settings({
               status={(await searchParams).mcp}
             />
           )}
-          {resend && (
+          {detail?.id === "resend" && (
             <ResendSettings
               channel={channel?.summary ?? null}
               base={authUrl()}
               tenant={who.tenant}
             />
           )}
-          {section === "channels" && !resend && (
-            <Channels owner={who.owner} enabled={channel?.enabled ?? false} />
+          {detail?.id === "instagram" && (
+            <InstagramSettings
+              channel={direct?.summary ?? null}
+              ready={available()}
+              status={(await searchParams).instagram}
+              workspace={who.workspace}
+            />
+          )}
+          {section === "channels" && !detail && (
+            <Channels
+              owner={who.owner}
+              enabled={{
+                resend: !!channel?.enabled,
+                instagram: !!direct?.enabled,
+              }}
+            />
           )}
           {section === "account" && (
             <div className="space-y-10 text-ui">

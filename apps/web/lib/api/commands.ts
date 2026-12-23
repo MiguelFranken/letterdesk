@@ -6,7 +6,8 @@ import { start } from "workflow/api";
 import { z } from "zod";
 
 import { configured } from "@/lib/agent/memory";
-import { active } from "@/lib/channels/resend";
+import { instagram, instagramAddress } from "@/lib/channels/instagram";
+import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import type { Transaction } from "@/lib/db";
 import { lockThread, unanswered, addReplyDraft } from "@/lib/drafts/store";
@@ -25,7 +26,6 @@ async function insertReply(
   thread: string,
   id: string,
   text: string,
-  config: { address: string },
   source?: string,
 ) {
   const input = replyInput.parse({ thread, text, id });
@@ -33,16 +33,14 @@ async function insertReply(
   const [m] = await tx
     .select({
       source: messages.id,
+      recipient: messages.recipient,
+      received: messages.created_at,
       sender: messages.sender,
       subject: messages.subject,
     })
     .from(messages)
     .where(
-      and(
-        eq(messages.thread, input.thread),
-        eq(messages.recipient, config.address),
-        eq(messages.status, "received"),
-      ),
+      and(eq(messages.thread, input.thread), eq(messages.status, "received")),
     )
     .orderBy(desc(messages.created_at), desc(messages.id))
     .limit(1);
@@ -55,15 +53,39 @@ async function insertReply(
     throw new ORPCError("CONFLICT");
   }
 
+  const direct = m.recipient.startsWith("instagram:");
+  const channel = direct
+    ? await instagram.readChannel(tenant, tx)
+    : await readChannel(tenant, tx);
+
+  if (!channel?.enabled) {
+    throw Error("Channel unavailable");
+  }
+
+  const address =
+    "accountId" in channel.config
+      ? instagramAddress(channel.config.accountId)
+      : channel.config.address;
+
+  if (address !== m.recipient) {
+    throw new ORPCError("NOT_FOUND", { message: "Unknown thread" });
+  }
+
+  if (direct && Date.now() - m.received.getTime() >= 86_400_000) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Instagram reply window closed",
+    });
+  }
+
   const queued = await tx
     .insert(messages)
     .values({
       tenantId: tenant,
       id: input.id,
       thread: input.thread,
-      sender: config.address,
+      sender: address,
       recipient: m.sender,
-      subject: subjectLine(m.subject),
+      subject: direct ? m.subject : subjectLine(m.subject),
       body: input.text,
       status: "pending",
     })
@@ -75,7 +97,7 @@ async function insertReply(
     await tx.delete(drafts).where(eq(drafts.thread, thread));
   }
 
-  return queued;
+  return queued.length ? channel.version : undefined;
 }
 
 async function dispatch(
@@ -107,13 +129,12 @@ export async function queueReply(
   source?: string,
   learning?: { team: string; draft?: string },
 ) {
-  const { config, version } = await active(tenant);
   const context =
     learning && configured()
       ? seal(tenant, "learn:" + id, learning)
       : undefined;
 
-  const inserted = await scoped(tenant, async (tx) => {
+  const version = await scoped(tenant, async (tx) => {
     await lockThread(tx, tenant, z.uuid().parse(thread));
     let text: string;
     if (typeof content === "string") {
@@ -139,10 +160,10 @@ export async function queueReply(
       text = saved.body;
     }
 
-    return insertReply(tx, tenant, thread, id, text, config, source);
+    return insertReply(tx, tenant, thread, id, text, source);
   });
 
-  if (inserted.length) {
+  if (version) {
     await dispatch(tenant, version, id, context);
   }
 }
@@ -162,7 +183,7 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
     .update(JSON.stringify([kind, team, thread, sourceId, text]))
     .digest("hex");
 
-  const connector = kind === "reply" ? await active(tenant) : null;
+  let deliveryVersion: string | undefined;
   const result = await scoped(tenant, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${actor + requestId},2))`,
@@ -184,24 +205,23 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
     }
 
     let saved: { id: string; version?: string };
-    if (connector) {
+    if (kind === "reply") {
       await lockThread(tx, tenant, thread);
       if (!(await unanswered(tx, thread, sourceId))) {
         throw new ORPCError("CONFLICT");
       }
 
       const id = crypto.randomUUID();
-      const queued = await insertReply(
+      deliveryVersion = await insertReply(
         tx,
         tenant,
         thread,
         id,
         text,
-        connector.config,
         sourceId,
       );
 
-      if (!queued.length) {
+      if (!deliveryVersion) {
         throw new ORPCError("CONFLICT");
       }
 
@@ -234,8 +254,8 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
     return { ...saved, fresh: true };
   });
 
-  if (connector && result.fresh) {
-    await dispatch(tenant, connector.version, result.id);
+  if (deliveryVersion && result.fresh) {
+    await dispatch(tenant, deliveryVersion, result.id);
   }
 
   return result;

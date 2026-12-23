@@ -10,7 +10,7 @@ export function Channels({
   enabled,
 }: {
   owner: boolean;
-  enabled: boolean;
+  enabled: Record<"instagram" | "resend", boolean>;
 }) {
   return (
     <SettingsPanel>
@@ -38,7 +38,7 @@ export function Channels({
         return (
           <Link
             key={item.id}
-            href="/settings/channels?channel=resend"
+            href={"/settings/channels?channel=" + item.id}
             replace
             scroll={false}
             className="flex items-center gap-3 rounded-t-xl p-4 hover:bg-selected"
@@ -46,12 +46,12 @@ export function Channels({
             {description}
             <span
               className={
-                enabled
+                enabled[item.id]
                   ? "text-xs text-identity"
                   : "text-xs text-muted-foreground"
               }
             >
-              {enabled ? "Active" : "Inactive"}
+              {enabled[item.id] ? "Active" : "Inactive"}
             </span>
             <ChevronRight className="size-4" />
           </Link>

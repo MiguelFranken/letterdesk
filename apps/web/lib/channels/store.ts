@@ -8,15 +8,14 @@ import type { Transaction } from "../db";
 import { unseal, seal } from "../workspace/vault";
 import type { catalog } from "./catalog";
 
-type Adapter<C, S> = {
+type Reader<C, S> = {
   kind: (typeof catalog)[number]["id"];
   validate: z.ZodType<C>;
-  fields: (input: FormData, saved?: C) => unknown;
   summary: (config: C, enabled: boolean, version: string) => S;
 };
 
 // Only the server chooses an adapter. No browser-supplied tenant or provider IDs.
-export function channelStore<C, S>(adapter: Adapter<C, S>) {
+export function channelReader<C, S>(adapter: Reader<C, S>) {
   const match = (tenant: string) =>
     and(eq(channels.tenantId, tenant), eq(channels.kind, adapter.kind));
 
@@ -51,6 +50,16 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
     return row;
   }
 
+  return { readChannel, active, match };
+}
+
+type Adapter<C, S> = Reader<C, S> & {
+  fields: (input: FormData, saved?: C) => unknown;
+};
+
+export function channelStore<C, S>(adapter: Adapter<C, S>) {
+  const { readChannel, active, match } = channelReader(adapter);
+
   async function writeChannel(tenant: string, input: FormData) {
     const current = await readChannel(tenant);
     if ((input.get("version") || "") !== (current?.version ?? "")) {
@@ -65,10 +74,12 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
       return false;
     }
 
+    const enabled = input.get("enabled") === "on";
+
     const values = {
       config: seal(tenant, adapter.kind, data.data),
       version: crypto.randomUUID(),
-      enabled: input.get("enabled") === "on",
+      enabled,
     };
 
     return scoped(tenant, async (tx) => {

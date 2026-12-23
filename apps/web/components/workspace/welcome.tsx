@@ -254,7 +254,7 @@ export function Welcome({
                   onClick={() => location.replace("/settings/channels")}
                 >
                   <Mail />
-                  Connect Resend
+                  Connect a channel
                 </Button>
                 <Button
                   size="lg"
