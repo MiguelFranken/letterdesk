@@ -122,7 +122,7 @@ export function DecisionSettings({
       <div className="space-y-2">
         <SettingsPanel>
           {fields.map((field) => (
-            <label
+            <div
               key={field}
               className="flex items-center justify-between gap-3 p-4"
             >
@@ -143,7 +143,7 @@ export function DecisionSettings({
                 ]}
                 onValueChange={(mode) => update({ [field]: mode })}
               />
-            </label>
+            </div>
           ))}
           {policy.priority !== "off" && (
             <label className="flex flex-wrap items-center justify-between gap-3 p-4">
