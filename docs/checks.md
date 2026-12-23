@@ -79,4 +79,4 @@ The initial preset run had 927 findings including three TS2307 diagnostics. Expl
 
 ## Deployments
 
-CI checks and the Next.js build run on separate runners. This adds a dependency install but overlaps the build with tests. Production migrations require both jobs. Vercel checks migration history and probes the runtime projection before publishing. A migration can therefore take longer than a code-only deployment. Compare time to ready separately from post-deployment cache uploads and inspect migration wait logs before changing cache settings.
+Vercel builds the app in parallel with GitHub validation. See [production releases](releases.md) for promotion, recovery and preview lifetime.

@@ -1,0 +1,50 @@
+name: Neon preview
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    environment: neon-previews
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only the trusted base commit can run with the project-scoped key.
+      # Never checkout PR code or consume PR artifacts in this workflow.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - name: Install trusted database tools
+        run: |
+          pnpm --filter @letterdesk/database install --frozen-lockfile --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/preview-tools" --ignore-scripts --no-audit --no-fund neonctl@9.23.0
+          echo "$RUNNER_TEMP/preview-tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Maintain one expiring database per PR
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT: ${{ github.event.action }}
+        run: |
+          test -n "$NEON_API_KEY"
+          if [ "$EVENT" = "closed" ]; then
+            pnpm db:preview "$PR_NUMBER" --close
+          else
+            pnpm db:preview "$PR_NUMBER"
+          fi
