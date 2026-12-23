@@ -33,7 +33,6 @@ import { ThreadDecisions } from "@/components/conversation/thread-decisions";
 import { MailList } from "@/components/inbox/mail-list";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
-import type { Mode } from "@/lib/channels/catalog";
 import { matchesFilters } from "@/lib/decisions/types";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { ReplyDraft } from "@/lib/drafts/store";
@@ -110,7 +109,7 @@ export function Desk({
   decisions,
   messages,
   mailbox,
-  channelMode,
+  channelNames,
   instagram,
   names,
   account,
@@ -130,7 +129,7 @@ export function Desk({
   decisions?: Catalog;
   messages: Array<Message>;
   mailbox?: string;
-  channelMode?: Mode;
+  channelNames?: { resend?: string | null; instagram?: string | null };
   instagram?: string;
   names?: Record<string, string>;
   account?: { name: string; email: string };
@@ -238,7 +237,7 @@ export function Desk({
   const current = thread.find((m) => m.status === "received");
   const channel = current?.recipient.startsWith("instagram:")
     ? "instagram"
-    : current?.recipient === mailbox && channelMode;
+    : "resend";
 
   const windowClosed = useInstagramExpiry(
     current?.recipient === instagram ? current?.created_at : undefined,
@@ -412,7 +411,7 @@ export function Desk({
           selected && current ? "hidden" : "flex",
         )}
       >
-        <ResizeHandle side="left" />
+        <ResizeHandle side="left" close={() => collapse(true)} />
         <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 border-b px-3 md:pl-4">
           <Brand />
           <div className="flex items-center gap-2">
@@ -637,7 +636,9 @@ export function Desk({
                 });
               }
             }}
-            channel={channel || undefined}
+            channel={channel}
+            displayName={channelNames?.[channel]}
+            subject={current.subject || "(No subject)"}
             back={back}
           />
         )}
@@ -683,17 +684,15 @@ export function Desk({
               />
             </>
           )}
-          {windowClosed && (
-            <p className="px-4 py-2 text-center text-xs text-muted-foreground">
-              Instagram’s 24-hour reply window has closed. You can reply again
-              after the next incoming message.
-            </p>
-          )}
           <ThreadEditor
             current={current}
             demo={!!demo}
             enabled={demo || canReply}
-            note={note}
+            note={
+              windowClosed
+                ? "Instagram’s 24-hour reply window has closed. You can reply again after the next incoming message."
+                : note
+            }
             editing={(id) => {
               navigation.current++;
               select(id);

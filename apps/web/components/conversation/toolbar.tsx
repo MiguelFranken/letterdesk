@@ -3,28 +3,22 @@ import {
   SquareMenu,
   MessageCircle,
   PanelLeftOpen,
-  MousePointer2,
+  Bot,
   RotateCcw,
   ArrowLeft,
   Webhook,
-  Forward,
   Check,
   Mail,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { Mode } from "@/lib/channels/catalog";
+import { catalog } from "@/lib/channels/catalog";
 import { Button } from "@letterdesk/ui/components/button";
 import { IconButton } from "@letterdesk/ui/components/icon-button";
 
 import { SettlementTimer } from "./settlement-timer";
 
-const channels = {
-  instagram: { name: "Instagram", icon: MessageCircle },
-  webhook: { name: "Resend webhook", icon: Webhook },
-  bridge: { name: "Forwarding bridge", icon: Forward },
-  manual: { name: "Manual import", icon: Mail },
-};
+const icons = { instagram: MessageCircle, webhook: Webhook, resend: Mail };
 
 export function ConversationBar({
   details,
@@ -37,6 +31,8 @@ export function ConversationBar({
   changeState,
   busy,
   channel,
+  displayName,
+  subject,
   back,
 }: {
   details?: React.ReactNode;
@@ -48,12 +44,14 @@ export function ConversationBar({
   settled: boolean;
   changeState: () => void;
   busy: boolean;
-  channel?: Mode | "instagram";
+  channel?: keyof typeof icons;
+  displayName?: string | null;
+  subject: string;
   back: () => void;
 }) {
-  const { name, icon: ChannelIcon } = channel
-    ? channels[channel]
-    : { name: "Email", icon: Mail };
+  const ChannelIcon = channel ? icons[channel] : Mail;
+  const name =
+    displayName || catalog.find((item) => item.id === channel)?.name || "Email";
 
   const [showDetails, setShowDetails] = useState(false);
 
@@ -82,7 +80,7 @@ export function ConversationBar({
 
   return (
     <>
-      <header className="flex min-h-toolbar shrink-0 items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
+      <header className="relative z-10 flex min-h-toolbar shrink-0 bg-background/80 backdrop-blur-md items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
         <IconButton
           label="Back"
           icon={ArrowLeft}
@@ -99,14 +97,22 @@ export function ConversationBar({
         )}
         <div
           className="mr-auto flex min-w-0 items-center gap-2 px-1 text-body"
-          title={name}
+          title={name + " • " + subject}
         >
           <ChannelIcon
             aria-hidden
             size={16}
             className="shrink-0 text-muted-foreground"
           />
-          <span className="truncate font-medium">{name}</span>
+          <span className="max-w-[45%] shrink-0 truncate font-medium">
+            {name}
+          </span>
+          <span aria-hidden className="text-xs text-muted-foreground">
+            •
+          </span>
+          <h2 id="subject" tabIndex={-1} className="truncate font-medium">
+            {subject}
+          </h2>
         </div>
         <Button variant="ghost" onClick={changeState} disabled={busy}>
           {settled ? <RotateCcw /> : <Check />}
@@ -134,7 +140,7 @@ export function ConversationBar({
           variant="ghost"
           onClick={toggleAgent}
         >
-          <MousePointer2 />
+          <Bot />
           <span className="max-sm:hidden">Agent</span>
         </Button>
         {details && (

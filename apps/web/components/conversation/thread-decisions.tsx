@@ -167,7 +167,7 @@ export function ThreadDecisions({
         return (
           <div
             key={field}
-            className="border-b py-1 first:pt-0 last-of-type:border-0 last-of-type:pb-0"
+            className="border-b py-0.5 first:pt-0 last-of-type:border-0 last-of-type:pb-0"
           >
             {field !== "settle" && (
               <ValuePicker
@@ -275,7 +275,7 @@ function ValuePicker({
       <Menu.Trigger
         aria-label={label + ", " + current?.label}
         disabled={busy}
-        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-selected aria-expanded:bg-selected"
+        className="flex min-h-9 pointer-coarse:min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-selected aria-expanded:bg-selected"
       >
         <span
           aria-hidden

@@ -7,9 +7,11 @@ import { SettingsPanel } from "../shared";
 
 export function Channels({
   owner,
+  names,
   enabled,
 }: {
   owner: boolean;
+  names: Record<"instagram" | "resend", string | null | undefined>;
   enabled: Record<"instagram" | "resend", boolean>;
 }) {
   return (
@@ -17,7 +19,18 @@ export function Channels({
       {catalog.map((item) => {
         const description = (
           <span className="min-w-0 flex-1">
-            <span className="block font-medium">{item.name}</span>
+            <span className="block truncate font-medium">
+              {item.name}
+              {item.available &&
+                enabled[item.id] &&
+                names[item.id] &&
+                names[item.id] !== item.name && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {names[item.id]}
+                  </span>
+                )}
+            </span>
             <span className="mt-1 block text-muted-foreground">
               {item.description}
             </span>
@@ -41,7 +54,7 @@ export function Channels({
             href={"/settings/channels?channel=" + item.id}
             replace
             scroll={false}
-            className="flex items-center gap-3 rounded-t-xl p-4 hover:bg-selected"
+            className="flex items-center gap-3 p-4 hover:bg-selected"
           >
             {description}
             <span

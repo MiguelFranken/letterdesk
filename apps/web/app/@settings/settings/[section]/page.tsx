@@ -7,6 +7,7 @@ import { Developer } from "@/app/settings/access/developer";
 import { DraftingSettings } from "@/app/settings/agent/drafting";
 import { MemorySettings } from "@/app/settings/agent/memory";
 import { AgentSettings } from "@/app/settings/agent/profile";
+import { ChannelName } from "@/app/settings/connections/channel-name";
 import { Channels } from "@/app/settings/connections/channels";
 import { Connectors } from "@/app/settings/connections/connectors";
 import {
@@ -109,6 +110,8 @@ export default async function Settings({
       ? catalog.find((item) => item.available && item.id === selected)
       : undefined;
 
+  const connection = detail?.id === "instagram" ? direct : channel;
+
   return (
     <SettingsScope value={who.tenant + ":" + who.userId}>
       <div
@@ -164,6 +167,14 @@ export default async function Settings({
               status={(await searchParams).mcp}
             />
           )}
+          {detail && connection?.enabled && (
+            <ChannelName
+              key={detail.id}
+              kind={detail.id}
+              name={connection.displayName}
+              fallback={detail.name}
+            />
+          )}
           {detail?.id === "resend" && (
             <ResendSettings
               channel={channel?.summary ?? null}
@@ -181,6 +192,10 @@ export default async function Settings({
           )}
           {section === "channels" && !detail && (
             <Channels
+              names={{
+                resend: channel?.displayName,
+                instagram: direct?.displayName,
+              }}
               owner={who.owner}
               enabled={{
                 resend: !!channel?.enabled,

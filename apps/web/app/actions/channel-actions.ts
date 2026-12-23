@@ -1,11 +1,12 @@
 "use server";
 
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { start } from "workflow/api";
 
+import { catalog } from "@/lib/channels/catalog";
 import { disconnect, refreshSubscription } from "@/lib/channels/instagram";
 import {
   beginLogin,
@@ -18,7 +19,7 @@ import { active, resendAdapter, writeChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
 import { requireIdentity } from "@/lib/workspace/session";
-import { messages } from "@letterdesk/database/schema";
+import { channels, messages } from "@letterdesk/database/schema";
 
 export async function loginInstagram() {
   const login = await beginLogin(await requireIdentity());
@@ -57,6 +58,51 @@ export async function disconnectInstagram(version: string) {
   revalidatePath("/settings", "layout");
   revalidatePath("/");
   redirect(settingsPath + "&instagram=" + status);
+}
+
+export async function renameChannel(
+  kind: string,
+  previous: string | null,
+  input: string,
+) {
+  const who = await requireIdentity();
+  const provider = catalog.find((item) => item.available && item.id === kind);
+  if (
+    !who.owner ||
+    !provider ||
+    typeof input !== "string" ||
+    input.length > 64
+  ) {
+    throw Error("Invalid channel name or permissions");
+  }
+
+  const displayName = input.trim() || null;
+  // Renaming must not rotate the version used by in-flight deliveries.
+  const [updated] = await scoped(who.tenant, (tx) =>
+    tx
+      .update(channels)
+      .set({ displayName })
+      .where(
+        and(
+          eq(channels.tenantId, who.tenant),
+          eq(channels.kind, provider.id),
+          eq(channels.enabled, true),
+          previous === null
+            ? isNull(channels.displayName)
+            : eq(channels.displayName, previous),
+        ),
+      )
+      .returning({ name: channels.displayName }),
+  );
+
+  if (!updated) {
+    throw Error("Channel changed");
+  }
+
+  revalidatePath("/settings", "layout");
+  revalidatePath("/");
+
+  return updated.name;
 }
 
 export async function configure(form: FormData) {

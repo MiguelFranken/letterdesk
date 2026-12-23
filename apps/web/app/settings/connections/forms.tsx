@@ -148,7 +148,7 @@ export function ResendSettings({
             />
           </label>
         </div>
-        <label htmlFor="resend-mode" className="grid gap-2">
+        <div className="grid gap-2">
           Receive messages
           <Select
             id="resend-mode"
@@ -163,7 +163,7 @@ export function ResendSettings({
             ]}
             onValueChange={(mode) => change({ mode, secret: "" })}
           />
-        </label>
+        </div>
         <p className="text-muted-foreground">
           {mode === "bridge"
             ? "Use a sending key for replies. Configure the forwarding service with the same signing secret."

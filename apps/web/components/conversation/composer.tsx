@@ -1,6 +1,7 @@
 import { Reply, ArrowUp, Lock, LoaderCircle } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { measureComposer } from "@/components/workspace/composer-overlay";
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 import { cn } from "@letterdesk/ui/lib/utils";
@@ -66,16 +67,17 @@ export function Composer({
 
   return (
     <div
+      ref={measureComposer}
       data-composer=""
-      className="shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12"
+      className="composer-overlay shrink-0 px-3 pb-3 sm:px-8 sm:pb-6 lg:px-12"
     >
       <form
         onSubmit={submit}
         className={cn(
-          "mx-auto flex max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-2.5 motion-safe:transition-colors",
+          "pointer-events-auto mx-auto flex backdrop-blur-md max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-2.5 motion-safe:transition-colors",
           privateMode
-            ? "border-warning/30 bg-warning/5 focus-within:border-warning"
-            : "border-input bg-elevated focus-within:border-ring",
+            ? "border-warning/30 bg-warning/20 focus-within:border-warning"
+            : "border-input bg-elevated/80 focus-within:border-ring",
         )}
       >
         {/* Both drafts size one grid row so toggling modes never resizes the composer. */}

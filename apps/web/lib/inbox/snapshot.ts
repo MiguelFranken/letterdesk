@@ -98,7 +98,10 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
   return {
     names,
     servers,
-    channelMode: channel?.config.mode,
+    channelNames: {
+      resend: channel?.displayName,
+      instagram: direct?.displayName,
+    },
     mailbox: channel?.enabled ? channel.config.address : undefined,
     instagram: direct?.enabled
       ? instagramAddress(direct.config.accountId)

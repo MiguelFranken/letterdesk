@@ -418,7 +418,7 @@ function ToolPermissions({
           </div>
           <div className="max-h-80 divide-y overflow-auto">
             {tools.map((t, i) => (
-              <label
+              <div
                 key={t.name}
                 className={
                   match(t.name)
@@ -442,7 +442,7 @@ function ToolPermissions({
                   items={t.readOnly ? permissions : writePermissions}
                   onValueChange={(mode) => setMode(i, mode)}
                 />
-              </label>
+              </div>
             ))}
             {!tools.some((t) => match(t.name)) && (
               <p className="py-2 text-ui text-muted-foreground">

@@ -12,6 +12,7 @@ import {
 import { useImperativeHandle, useEffect, useRef, useState } from "react";
 
 import { reviewDraft, confirmDraft } from "@/app/actions/review-actions";
+import { measureComposer } from "@/components/workspace/composer-overlay";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
 import { draftStream, readDraft } from "@/lib/agent/stream";
 import type { AgentBlock } from "@/lib/agent/stream";
@@ -85,7 +86,7 @@ export function DraftPanel({
         }
       }}
     >
-      <ResizeHandle side="right" />
+      <ResizeHandle side="right" close={dismiss} />
       {/* Keep the measured pane mounted while resetting per-message state. */}
       <DraftSession key={messageId} {...session} dismiss={dismiss} />
     </aside>
@@ -306,7 +307,7 @@ function DraftSession({
         ref={log}
         role="log"
         aria-label="Drafting conversation"
-        className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 leading-6"
+        className="composer-log min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 leading-6"
       >
         {!includeThread && showWelcome && (
           <p className="text-body">How can I help?</p>
@@ -511,101 +512,106 @@ function DraftSession({
           </p>
         )}
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(text);
-        }}
-        className="m-3 mt-0 rounded-xl border border-input bg-elevated p-3 focus-within:border-ring md:mb-6"
+      <div
+        ref={measureComposer}
+        className="composer-overlay shrink-0 px-3 pb-3 md:pb-6"
       >
-        {disconnected.length > 0 && (
-          <p className="mb-2 text-xs text-warning">
-            Ask a workspace owner to reconnect{" "}
-            {disconnected.map((s) => s.name).join(", ")}.
-          </p>
-        )}
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={locked}
-            aria-label={
-              includeThread ? "Remove thread context" : "Add thread context"
-            }
-            title={subject}
-            onClick={toggleThread}
-            className={cn(
-              "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium hover:border-ring [&_svg]:shrink-0",
-              includeThread
-                ? "bg-selected"
-                : "border-dashed text-muted-foreground",
-            )}
-          >
-            <MessagesSquare size={12} />
-            <span className="truncate">
-              {includeThread ? subject || "Thread" : "Add thread"}
-            </span>
-            {includeThread && <X size={12} />}
-          </button>
-          {attached && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask(text);
+          }}
+          className="pointer-events-auto max-h-[35dvh] overflow-y-auto rounded-xl border border-input bg-elevated/80 p-3 backdrop-blur-md focus-within:border-ring md:max-h-[60dvh]"
+        >
+          {disconnected.length > 0 && (
+            <p className="mb-2 text-xs text-warning">
+              Ask a workspace owner to reconnect{" "}
+              {disconnected.map((s) => s.name).join(", ")}.
+            </p>
+          )}
+          <div className="mb-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-full border bg-selected px-2 py-1 text-xs font-medium hover:border-ring"
               disabled={locked}
-              aria-label="Remove draft context"
-              onClick={() => {
-                setAttached(undefined);
-                setHistoryStart(turns.length);
-                setCard(undefined);
-                field.current?.focus();
-              }}
+              aria-label={
+                includeThread ? "Remove thread context" : "Add thread context"
+              }
+              title={subject}
+              onClick={toggleThread}
+              className={cn(
+                "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium hover:border-ring [&_svg]:shrink-0",
+                includeThread
+                  ? "bg-selected"
+                  : "border-dashed text-muted-foreground",
+              )}
             >
-              <PenLine size={12} /> Draft <X size={12} />
+              <MessagesSquare size={12} />
+              <span className="truncate">
+                {includeThread ? "Conversation" : "Add thread"}
+              </span>
+              {includeThread && <X size={12} />}
             </button>
-          )}
-          {stale && (
-            <span role="alert" className="text-xs text-warning">
-              Draft changed. Reattach it or remove the context.
-            </span>
-          )}
-        </div>
-        <Textarea
-          ref={field}
-          aria-label="Ask the agent"
-          maxLength={2000}
-          readOnly={locked}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              void ask(text);
+            {attached && (
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-full border bg-selected px-2 py-1 text-xs font-medium hover:border-ring"
+                disabled={locked}
+                aria-label="Remove draft context"
+                onClick={() => {
+                  setAttached(undefined);
+                  setHistoryStart(turns.length);
+                  setCard(undefined);
+                  field.current?.focus();
+                }}
+              >
+                <PenLine size={12} /> Draft <X size={12} />
+              </button>
+            )}
+            {stale && (
+              <span role="alert" className="text-xs text-warning">
+                Draft changed. Reattach it or remove the context.
+              </span>
+            )}
+          </div>
+          <Textarea
+            ref={field}
+            aria-label="Ask the agent"
+            maxLength={2000}
+            readOnly={locked}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                void ask(text);
+              }
+            }}
+            placeholder={
+              attached || card !== undefined
+                ? "Ask for a revision…"
+                : includeThread
+                  ? "Ask about this thread…"
+                  : "Ask AI…"
             }
-          }}
-          placeholder={
-            attached || card !== undefined
-              ? "Ask for a revision…"
-              : includeThread
-                ? "Ask about this thread…"
-                : "Ask AI…"
-          }
-          className="min-h-10 max-h-32 focus-visible:outline-none"
-        />
-        <div className="flex items-center justify-end">
-          <Button
-            type="submit"
-            size="icon"
-            className="rounded-full"
-            aria-label="Send to agent"
-            disabled={!text.trim() || locked || stale}
-          >
-            <ArrowUp />
-          </Button>
-        </div>
-      </form>
+            className="min-h-10 max-h-32 focus-visible:outline-none"
+          />
+          <div className="flex items-center justify-end">
+            <Button
+              type="submit"
+              size="icon"
+              className="rounded-full"
+              aria-label="Send to agent"
+              disabled={!text.trim() || locked || stale}
+            >
+              <ArrowUp />
+            </Button>
+          </div>
+        </form>
+      </div>
     </>
   );
 }
