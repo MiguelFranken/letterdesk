@@ -13,6 +13,8 @@ const configSchema = z.object({
   accountId: account,
   username: z.string().min(1),
   accessToken: z.union([token, z.literal("")]),
+  connectedAt: z.number().optional(),
+  recovery: z.object({ since: z.number(), checked: z.number() }).optional(),
 });
 
 type Config = z.infer<typeof configSchema>;
@@ -24,8 +26,8 @@ export function instagramAddress(id: string) {
 export const instagram = channelReader({
   kind: "instagram",
   validate: configSchema,
-  summary({ accountId, username }: Config, enabled, version) {
-    return { accountId, username, enabled, version };
+  summary({ accountId, username, recovery }: Config, enabled, version) {
+    return { accountId, username, enabled, version, recovering: !!recovery };
   },
 });
 
@@ -156,7 +158,7 @@ async function subscribe(config: Config) {
   }
 }
 
-function diagnosticFailure(error: unknown) {
+export function diagnosticFailure(error: unknown) {
   if (error instanceof GraphError && error.code) {
     return "graph" + error.code;
   }
@@ -262,7 +264,11 @@ export async function connect(
     const values = {
       enabled: true,
       version: crypto.randomUUID(),
-      config: seal(tenant, "instagram", data),
+      config: seal(tenant, "instagram", {
+        ...data,
+        connectedAt: Date.now(),
+        recovery: current?.enabled ? current.config.recovery : undefined,
+      }),
     };
 
     const saved = current
@@ -334,6 +340,121 @@ export async function disconnect(tenant: string, version: string) {
       return "revoked";
     }
   });
+}
+
+type Recovery = { version: string; enabled: boolean };
+
+// Claim one API read per account across tabs and team members. Updating only
+// the encrypted settings keeps pending replies tied to the same login version.
+export async function claimRecovery(tenant: string, change?: Recovery) {
+  return scoped(tenant, async (tx) => {
+    await tx
+      .select({ version: channels.version })
+      .from(channels)
+      .where(instagram.match(tenant))
+      .for("update");
+
+    const current = await instagram.readChannel(tenant, tx);
+    if (!current?.enabled || (change && change.version !== current.version)) {
+      return;
+    }
+
+    const { config, version } = current;
+    const now = Date.now();
+    const previous = config.recovery;
+    if (!change && (!previous || now - previous.checked < 60_000)) {
+      return;
+    }
+
+    const since =
+      previous?.since ?? Math.max(config.connectedAt ?? 0, now - 30 * 60_000);
+
+    const recovery =
+      change?.enabled === false ? undefined : { since, checked: now };
+
+    await tx
+      .update(channels)
+      .set({ config: seal(tenant, "instagram", { ...config, recovery }) })
+      .where(instagram.match(tenant));
+
+    if (recovery) {
+      return {
+        config,
+        version,
+        checked: now,
+        since: Math.max(since, now - 86_400_000),
+      };
+    }
+  });
+}
+
+export async function finishRecovery(
+  tenant: string,
+  version: string,
+  checked: number,
+) {
+  await scoped(tenant, async (tx) => {
+    await tx
+      .select({ version: channels.version })
+      .from(channels)
+      .where(instagram.match(tenant))
+      .for("update");
+
+    const current = await instagram.readChannel(tenant, tx);
+    const recovery = current?.config.recovery;
+    if (
+      !current?.enabled ||
+      current.version !== version ||
+      recovery?.checked !== checked
+    ) {
+      return;
+    }
+
+    // Overlap one interval to allow for delayed Graph visibility.
+    const since = Math.max(recovery.since, checked - 120_000);
+    const config = { ...current.config, recovery: { since, checked } };
+    await tx
+      .update(channels)
+      .set({ config: seal(tenant, "instagram", config) })
+      .where(instagram.match(tenant));
+  });
+}
+
+export async function recentConversations(config: Config, since: number) {
+  const params = new URLSearchParams({
+    platform: "instagram",
+    fields: "id,updated_time",
+    limit: "10",
+  });
+
+  const result = await request(
+    config.accountId + "/conversations?" + params,
+    z.object({
+      data: z.array(
+        z.object({ id: z.string().min(1), updated_time: z.string() }),
+      ),
+    }),
+    { headers: authorization(config.accessToken) },
+  );
+
+  return result.data.filter(
+    (thread) => Date.parse(thread.updated_time) >= since,
+  );
+}
+
+export async function conversationMessages(config: Config, id: string) {
+  const params = new URLSearchParams({
+    fields: "id,created_time,from,to,message",
+    limit: "20",
+  });
+
+  const result = await request(
+    encodeURIComponent(id) + "/messages?" + params,
+    z.object({ data: z.array(z.unknown()) }),
+    { headers: authorization(config.accessToken) },
+  );
+
+  return result.data;
 }
 
 export async function sendInstagram(

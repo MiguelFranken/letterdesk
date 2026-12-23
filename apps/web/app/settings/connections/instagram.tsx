@@ -4,12 +4,22 @@ import {
   disconnectInstagram,
   loginInstagram,
   refreshInstagram,
+  setInstagramRecovery,
 } from "@/app/actions/channel-actions";
 import { Button } from "@letterdesk/ui/components/button";
 
 import { SettingsPanel } from "../shared";
 
 const feedback = new Map([
+  [
+    "recovery-received",
+    "Checked recent incoming messages and saved missing texts.",
+  ],
+  [
+    "recovery-noText",
+    "No eligible incoming texts found in recent conversations.",
+  ],
+  ["recovery-quiet", "Meta returned no recent conversations."],
   [
     "connected",
     "Instagram connected. Send a test DM from another account to verify delivery.",
@@ -61,6 +71,12 @@ function checkResult(code: string) {
 }
 
 function connectionNotice(status: string) {
+  if (status.startsWith("recovery-")) {
+    return (
+      feedback.get(status) ?? checkResult(status.slice("recovery-".length))
+    );
+  }
+
   const results = status.split(".").map(checkResult);
   if (results.length !== 3 || !results.every(Boolean)) {
     return feedback.get(status);
@@ -82,7 +98,12 @@ export function InstagramSettings({
   workspace,
   status,
 }: {
-  channel: { username: string; enabled: boolean; version: string } | null;
+  channel: {
+    username: string;
+    enabled: boolean;
+    version: string;
+    recovering: boolean;
+  } | null;
   ready: boolean;
   workspace: string;
   status?: string;
@@ -133,6 +154,27 @@ export function InstagramSettings({
             </form>
           )}
         </div>
+        {connected && (
+          <div className="grid gap-3 border-t pt-4">
+            <h3 className="font-medium">Message recovery</h3>
+            <p className="text-muted-foreground">
+              Check for missed text messages every two minutes while the inbox
+              is open. Enabling this also checks the last 30 minutes. Workspace
+              automations apply.
+            </p>
+            <form
+              action={setInstagramRecovery.bind(
+                null,
+                channel.version,
+                !channel.recovering,
+              )}
+            >
+              <Button type="submit" variant="outline">
+                {channel.recovering ? "Disable recovery" : "Enable recovery"}
+              </Button>
+            </form>
+          </div>
+        )}
       </div>
     </SettingsPanel>
   );

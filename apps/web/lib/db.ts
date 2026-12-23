@@ -25,6 +25,18 @@ export function db() {
       idleTimeoutMillis: 5000,
       connectionTimeoutMillis: 10_000,
     });
+
+    // pg already evicts disconnected idle clients. Without an error listener
+    // their background errors terminate the worker, including unrelated requests.
+    pool.on("error", (error) => {
+      const code = "code" in error ? error.code : undefined;
+      console.warn("Idle PostgreSQL connection dropped", {
+        code:
+          typeof code === "string" && /^[A-Z0-9]{5}$/.test(code)
+            ? code
+            : "unknown",
+      });
+    });
   }
 
   return drizzle(pool);

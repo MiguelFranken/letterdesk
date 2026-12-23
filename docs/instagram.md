@@ -13,6 +13,8 @@ Each workspace can connect one professional Instagram account alongside Resend. 
 
 ## Operations
 
+Owners can enable Message recovery for delayed or missing webhooks. This checks up to ten recent conversations and twenty messages per conversation while the web inbox is visible, every two minutes. It imports incoming one-to-one texts only, using the same message IDs and automation as webhooks. The initial window is at most 30 minutes, limited to the connection date when available. Later checks look back at most 24 hours, with a two-minute overlap. High volume or a longer absence can leave gaps. No conversation control is requested.
+
 - Only new one-to-one messages are imported. Attachments have a placeholder. Sender labels use scoped Instagram IDs. Native outbound messages, edits, deletions and history are not synchronized.
 - Letterdesk sends plain text within the [standard 24-hour window](https://developers.facebook.com/docs/messenger-platform/send-messages/%23limits/) and checks it again at delivery. After an ambiguous failure, inspect Instagram before retrying manually. The workflow claims a send once to avoid duplicate DMs.
 - If verification fails, check the exact callback URL and verify token. For POST 401, check the signing secret and signature header. For accepted callbacks without messages, check the account and recipient IDs and event type.
