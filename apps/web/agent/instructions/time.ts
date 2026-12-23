@@ -1,4 +1,5 @@
 import { defineDynamic, defineInstructions } from "eve/instructions";
+
 export function localTime(now: Date, zone: unknown) {
   const timeZone = typeof zone === "string" ? zone : "UTC";
   try {
@@ -16,6 +17,7 @@ export function localTime(now: Date, zone: unknown) {
     return now.toISOString();
   }
 }
+
 export default defineDynamic((ctx) =>
   defineInstructions({
     content:

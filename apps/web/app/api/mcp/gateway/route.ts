@@ -1,31 +1,40 @@
 import { z } from "zod";
+
 import { internal, scopeSchema } from "@/lib/mcp/internal";
 import { invoke } from "@/lib/mcp/store";
+
 export const maxDuration = 60;
+
 // Stateless Streamable HTTP boundary. Eve never receives a provider credential.
 export async function POST(req: Request) {
   if (!internal(req)) return new Response(null, { status: 401 });
+
   const headers = { "Cache-Control": "no-store" };
   let id: unknown = null;
   try {
     const who = scopeSchema.parse(
       JSON.parse(req.headers.get("x-letterdesk-scope") ?? "null"),
     );
+
     const params = new URL(req.url).searchParams;
     const server = z.uuid().parse(params.get("id"));
     const version = z.uuid().parse(params.get("version"));
     if (who.server !== "all" && who.server !== server) throw Error();
+
     const rpc = await req.json();
     id = rpc.id;
     if (id === undefined) return new Response(null, { status: 202 });
+
     const reply = (result: unknown) =>
       Response.json({ jsonrpc: "2.0", id, result }, { headers });
+
     if (rpc.method === "initialize")
       return reply({
         protocolVersion: "2025-11-25",
         capabilities: { tools: {} },
         serverInfo: { name: "Letterdesk", version: "1" },
       });
+
     if (rpc.method !== "tools/list" && rpc.method !== "tools/call")
       return Response.json(
         {
@@ -35,6 +44,7 @@ export async function POST(req: Request) {
         },
         { headers },
       );
+
     const call =
       rpc.method === "tools/call"
         ? {
@@ -45,6 +55,7 @@ export async function POST(req: Request) {
             approved: req.headers.get("x-letterdesk-approved") === "yes",
           }
         : undefined;
+
     const result = await invoke(
       who,
       server,
@@ -52,7 +63,9 @@ export async function POST(req: Request) {
       call,
       who.run ? { ...who, run: who.run } : undefined,
     );
+
     if (!result) throw Error();
+
     return reply(
       call
         ? { content: [{ type: "text", text: result.output }] }

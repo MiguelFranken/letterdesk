@@ -1,5 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
+
 import { cn } from "@letterdesk/ui/lib/utils";
+
 const badgeVariants = cva(
   "inline-flex w-fit max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-4 font-medium tabular-nums [&_svg]:size-3 [&_svg]:shrink-0",
   {
@@ -15,6 +17,7 @@ const badgeVariants = cva(
     defaultVariants: { variant: "default" },
   },
 );
+
 export function Badge({
   variant,
   className,

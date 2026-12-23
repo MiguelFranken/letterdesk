@@ -1,12 +1,15 @@
 {
   "name": "letterdesk",
   "private": true,
+  "type": "module",
   "scripts": {
+    "eval": "pnpm --filter @letterdesk/web eval",
     "check": "turbo run lint format:check check-types",
+    "check-types": "tsc -p tsconfig.json",
     "typecheck": "turbo run check-types",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
-    "format": "oxfmt --write",
+    "format": "oxfmt --write && oxlint --fix -c oxlint.format.ts && oxfmt --write",
     "format:check": "oxfmt --check",
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -26,7 +29,8 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "shadcn": "catalog:",
-    "turbo": "catalog:"
+    "turbo": "catalog:",
+    "typescript": "catalog:"
   },
   "packageManager": "pnpm@10.34.9"
 }

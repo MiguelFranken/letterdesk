@@ -1,14 +1,18 @@
 "use client";
-import { Button } from "@letterdesk/ui/components/button";
-import { Input } from "@letterdesk/ui/components/input";
+
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+
+import { Button } from "@letterdesk/ui/components/button";
+import { Input } from "@letterdesk/ui/components/input";
+
 const permissions: Record<string, string> = {
   "threads:read": "Read conversation subjects and status",
   "messages:read": "Read email content and addresses",
   "drafts:write": "Create unsent drafts for your team",
   offline_access: "Keep access when you are away",
 };
+
 export function Approval({
   login,
   workspace,
@@ -19,6 +23,7 @@ export function Approval({
   const query = useSearchParams();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+
   async function submit(data: FormData) {
     setBusy(true);
     try {
@@ -38,14 +43,17 @@ export function Approval({
           }),
         },
       );
+
       const body = await res.json();
       if (!res.ok || !body.url) throw Error();
+
       location.assign(body.url);
     } catch {
       setError(true);
       setBusy(false);
     }
   }
+
   return (
     <form className="space-y-4" action={submit}>
       {login ? (

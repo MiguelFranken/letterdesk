@@ -12,12 +12,21 @@ The single App Router page selects the workspace gate or authenticated mailbox. 
 | Composer       | Per-thread draft, empty, read-only configuration, busy, simulated send, actual reply                |
 | Delivery       | Received, pending, sent, unconfirmed, polling, idle and retry                                       |
 
+## Design system boundaries
+
+Import `@letterdesk/ui/theme.css` once. The entry point includes semantic tokens, shared focus and interaction defaults, and Tailwind sources for both component layers. Application layout dimensions and documentation theme mappings stay in web.
+
+- Use `@letterdesk/ui/components/*` for individual controls and display primitives. Give icon actions a label. Avatars are decorative by default and accept a label when they convey information independently.
+- Use `@letterdesk/ui/patterns/<area>/*` for composed behavior such as clipboard feedback, conversation presentation and the Markdown editor. Import individual modules so the editor stays out of consumers that only need a button. Existing flat import paths for moved components remain available.
+- Keep provider-specific behavior, account state, mail delivery, resizing preferences, permissions and tool execution in the app. Pass display values, children, labels and callbacks into the UI package. Shared modules should be usable without Next.js, Eve or the database.
+- Add a public import test in `packages/ui/tests` for a new pattern. Check accessible names, keyboard interaction, focus, pending and error behavior, narrow screens and both themes.
+
 ## Conventions
 
 - Use the semantic palette in `packages/ui/src/theme.css`. The sidebar and reader share one edge-to-edge background. Align both toolbars over a continuous thin rule. Use a single vertical divider between visible panes and subtle horizontal rules under search and composer controls. Use elevated for inputs and the composer. Muted is hover and selected is a persistent selection. Use body for mail and muted-foreground for metadata. Preserve text or icons alongside state colors.
 - Use Tailwind's 4px spacing scale. Toolbar is 48px, mailbox width scales from 19 to 24rem, reading measure caps at 48rem. At md the list and detail appear together. On smaller screens they occupy the same space in sequence.
 - Inter Variable supplies controls, labels and reading text. Use text-ui for 13px controls, text-reading for 15px prose and font-heading for variable weight 540. Reserve JetBrains Mono for keyboard hints and positional counters.
-- Reuse the Base UI button and input wrappers in `@letterdesk/ui/components`. Workspace owns identity, theme, icon actions, avatars and timestamps. MailList owns search and row presentation. ConversationBar, History, Composer and EmptyConversation own the reader. apps/web/app/ui.tsx coordinates actions and drafts.
+- Reuse the Base UI button and input wrappers in `@letterdesk/ui/components`. Workspace owns branding and theme selection. Shared icon actions, avatars and timestamps live in the UI package. MailList owns search and row presentation. ConversationBar, History, Composer and EmptyConversation own the reader. apps/web/components/inbox/desk.tsx coordinates actions and drafts.
 - Dark is the first-run theme. The theme button persists the choice in this browser. Respect reduced motion, avoid moving rows on hover and retain visible focus indicators. Slash focuses search outside text fields. Escape clears search. Back restores focus to the originating row. Enter in a reply inserts a newline.
 - Test both themes with the sample inbox. Check narrow screens, long drafts, failed sends, keyboard-only navigation, and refresh while editing. Never send live mail for a visual check.
 

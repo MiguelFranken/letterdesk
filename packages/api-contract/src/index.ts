@@ -2,40 +2,21 @@ import { oc, type RouterContractClient } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-export const scopes = [
-  "threads:read",
-  "messages:read",
-  "drafts:write",
-  "messages:send",
-  "threads:write",
-] as const;
-export type Scope = (typeof scopes)[number];
-export const agentScopes = scopes.slice(0, 3);
-const id = z.uuid();
-const status = z.enum(["received", "pending", "sent", "failed"]);
-const state = z.enum(["open", "settled"]);
-const digest = z.string().regex(/^[a-f0-9]{64}$/);
-const summary = z.strictObject({
+import {
   id,
-  subject: z.string(),
-  lastActivityAt: z.iso.datetime(),
-  latestStatus: status,
+  status,
   state,
-  needsReply: z.boolean(),
-});
-const parent = { threadId: id };
-const page = {
-  cursor: z.string().max(512).optional(),
-  limit: z.number().int().min(1).max(50).default(20),
-};
-const nextCursor = z.string().nullable();
-export const replyText = z.string().trim().min(1).max(30000);
-const write = z.strictObject({
-  ...parent,
-  sourceId: id,
-  text: replyText,
-  requestId: id.describe("Reuse this UUID when retrying the same request"),
-});
+  digest,
+  summary,
+  parent,
+  page,
+  nextCursor,
+  write,
+} from "./schemas";
+
+export { scopes, agentScopes, type Scope } from "./scopes";
+export { replyText } from "./schemas";
+
 const base = oc.errors({
   UNAUTHORIZED: {},
   FORBIDDEN: {},
@@ -45,6 +26,7 @@ const base = oc.errors({
   TOO_MANY_REQUESTS: {},
   SERVICE_UNAVAILABLE: {},
 });
+
 export const contract = {
   threads: {
     list: base
@@ -162,4 +144,5 @@ export const contract = {
       .output(z.strictObject({ id, version: id })),
   },
 };
+
 export type LetterdeskClient = RouterContractClient<typeof contract>;

@@ -9,6 +9,7 @@ export function pendingMigrations(
     if (i && migration.folderMillis <= expected[i - 1].folderMillis)
       throw Error("Migration timestamps must increase");
   }
+
   for (const [i, row] of applied.entries()) {
     if (
       expected[i]?.folderMillis !== Number(row.created_at) ||
@@ -16,6 +17,7 @@ export function pendingMigrations(
     )
       throw Error("Database migration history diverges at index " + i);
   }
+
   return expected.length - applied.length;
 }
 
@@ -23,5 +25,6 @@ export async function checkHistory(client: Client) {
   const { rows } = await client.query(
     "select created_at, hash from drizzle.__drizzle_migrations order by created_at",
   );
+
   return pendingMigrations(rows);
 }

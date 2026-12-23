@@ -1,4 +1,3 @@
-import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListItemNode, ListNode } from "@lexical/list";
 import {
   $convertFromMarkdownString,
@@ -10,6 +9,7 @@ import {
   TEXT_FORMAT_TRANSFORMERS,
   type Transformer,
 } from "@lexical/markdown";
+import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 
 export const nodes = [HeadingNode, QuoteNode, ListNode, ListItemNode];
 export const transformers: Transformer[] = [
@@ -21,10 +21,13 @@ export const transformers: Transformer[] = [
   // Markdown has no standard underline. Keep emphasis readable in the agent prompt.
   { type: "text-format", tag: "++", format: ["underline"] },
 ];
+
 const options = { shouldPreserveNewLines: true };
+
 export function $loadMarkdown(value: string) {
   $convertFromMarkdownString(value, transformers, undefined, options);
 }
+
 export function $saveMarkdown() {
   return $convertToMarkdownString(transformers, undefined, options);
 }

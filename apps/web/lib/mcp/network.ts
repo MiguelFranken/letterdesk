@@ -1,4 +1,5 @@
 import { lookup } from "node:dns";
+
 import ipaddr from "ipaddr.js";
 import {
   Agent,
@@ -18,6 +19,7 @@ export function publicUrl(value: string | URL) {
     ipaddr.isValid(url.hostname.replace(/^\[|\]$/g, ""))
   )
     throw Error("Use a public HTTPS hostname");
+
   return url;
 }
 
@@ -25,6 +27,7 @@ export function publicUrl(value: string | URL) {
 export function isPublic(address: string) {
   return ipaddr.parse(address).range() === "unicast";
 }
+
 const dispatcher = new Agent({
   connect: {
     lookup(host, options, callback) {
@@ -35,6 +38,7 @@ const dispatcher = new Agent({
           addresses.some((a) => !isPublic(a.address))
         )
           return callback(error ?? Error("Non-public address"), "", 4);
+
         if (options.all) callback(null, addresses);
         else callback(null, addresses[0].address, addresses[0].family);
       });
@@ -42,6 +46,7 @@ const dispatcher = new Agent({
   },
   maxResponseSize: 1048576,
 });
+
 export async function remoteFetch(input: string | URL, init?: RequestInit) {
   const url = publicUrl(input);
   const timeout = AbortSignal.timeout(12000);
@@ -52,6 +57,7 @@ export async function remoteFetch(input: string | URL, init?: RequestInit) {
     cache: "no-store" as const,
     signal: init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
   };
+
   return secureFetch(
     url,
     options as RemoteInit,
@@ -65,5 +71,6 @@ export async function checkDestination(value: string) {
   const addresses = await lookup(url.hostname, { all: true });
   if (!addresses.length || addresses.some((a) => !isPublic(a.address)))
     throw Error("Non-public destination");
+
   return url;
 }

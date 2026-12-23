@@ -22,7 +22,11 @@ The inbound workflow persists work with each message. A bridge startup failure r
 
 Migration 0015 preserves draft settings and run history. During a rolling upgrade the previous release can use temporary compatibility views. Once the new release is serving traffic and old workflows have drained, run [finish-drafting.sql](apps/web/db/finish-drafting.sql) as the migration role. Rolling back to the old code afterwards requires restoring the views first.
 
-Run `pnpm --filter @letterdesk/web test:jev` with AI Gateway credentials to evaluate synthetic conversations against the live model. These paid requests are separate from regular CI.
+### Local model evaluations
+
+Run `pnpm run eval` from the repository root with `AI_GATEWAY_API_KEY` or a fresh `VERCEL_OIDC_TOKEN` in your shell or `apps/web/.env.local`. To refresh development credentials in a linked checkout, use `vercel env pull apps/web/.env.local --environment=development` after backing up any local overrides. Use `pnpm --filter @letterdesk/web test:jev` or `pnpm --filter @letterdesk/web test:agent` for one suite.
+
+Each full run makes nine paid model calls before any retries. The live Vitest config refuses CI and Vercel environments. Ordinary tests and coverage exclude these files. All examples in `apps/web/tests/live` are synthetic. Jev uses the production classifier. Writing tests exercise the production model, instructions and reply schema through the AI SDK without executing tools, starting an Eve session or accessing a mailbox. Use integration tests for session authorization and persistence.
 
 After upgrading from a version that assigned conversations to teams, run [finish-routing.sql](apps/web/db/finish-routing.sql) once the new inbox is live and previous workers have drained. It removes obsolete assignment fields from settings and thread metadata while preserving decision history.
 
@@ -68,7 +72,8 @@ Vercel builds independently. Production waits up to ten minutes after compilatio
 
 - Run `pnpm exec shadcn add <component> --cwd packages/ui --dry-run` to preview a primitive. Remove `--dry-run` to install it.
 - Use `pnpm --filter @letterdesk/ui add <dependency>` for UI dependencies and `pnpm --filter @letterdesk/ui check-types` to check the package alone.
-- Run `pnpm check` for cached lint, formatting and both TypeScript checks. Use `pnpm dev` for development and `pnpm build` for a cached production build.
+- See [architecture and database review](docs/architecture.md) for module ownership, event handlers and query measurements.
+- Run `pnpm format` to apply Oxc fixes and `pnpm check` for lint, formatting and TypeScript checks. Use `pnpm dev` for development and `pnpm build` for a cached production build.
 - Run `pnpm test:coverage` for a fresh test run including disposable PostgreSQL. Integration and coverage tasks bypass Turbo caching.
 
 ## Code quality
@@ -133,7 +138,7 @@ Send JSON containing string fields id (provider email ID), recipient, sender (bo
 
 ## Inbox updates
 
-An active authenticated tab checks a private revision endpoint every 30 seconds in webhook or bridge mode. The check reads message IDs and statuses and returns one digest. New mail and delivery changes trigger a refresh. This approach targets small mailboxes. A pending send or import uses a four-second interval for up to 30 seconds. Checks stop while hidden or after five idle minutes and resume on activity or focus. An open tab never polls Resend directly. Your sender still needs to forward incoming messages to the configured endpoint.
+An active authenticated tab checks a private revision endpoint every five seconds in webhook or bridge mode. The check reads message IDs and statuses and returns one digest. New mail and delivery changes trigger a refresh. This approach targets small mailboxes. A pending send or import uses a two-second interval for up to 30 seconds. Checks stop while hidden or after five idle minutes and resume on activity or focus. An open tab never polls Resend directly. Your sender still needs to forward incoming messages to the configured endpoint.
 
 ## Interface
 

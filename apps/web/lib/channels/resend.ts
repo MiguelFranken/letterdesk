@@ -1,7 +1,8 @@
-import { z } from "zod";
 import { Resend } from "resend";
-import { channelStore } from "./store";
+import { z } from "zod";
+
 import type { Channel } from "./catalog";
+import { channelStore } from "./store";
 
 export const legacyTenant = "00000000-0000-4000-8000-000000000001";
 export const configSchema = z
@@ -18,6 +19,7 @@ export const configSchema = z
         ? c.secret.length >= 32
         : /^whsec_[A-Za-z0-9+/=_-]{12,}$/.test(c.secret),
   );
+
 export type Config = z.infer<typeof configSchema>;
 export const resendAdapter = {
   kind: "resend" as const,
@@ -25,6 +27,7 @@ export const resendAdapter = {
   validate: configSchema,
   fields: (input: FormData, saved?: Config) => {
     const mode = input.get("mode");
+
     return {
       mode,
       address: input.get("address"),
@@ -44,4 +47,5 @@ export const resendAdapter = {
     hasSecret: !!config.secret,
   }),
 };
+
 export const { readChannel, active, saveChannel } = channelStore(resendAdapter);

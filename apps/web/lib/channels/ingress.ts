@@ -1,19 +1,25 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { z } from "zod";
+
+import { inbound } from "../inbox/validation";
 import {
   legacyTenant,
   readChannel,
   resendAdapter,
   type Config,
 } from "./resend";
-import { inbound } from "../validation";
+
 export async function receiver(req: Request, mode: "bridge" | "webhook") {
   const id = new URL(req.url).searchParams.get("workspace") ?? legacyTenant;
   if (!z.uuid().safeParse(id).success) return null;
+
   const channel = await readChannel(id);
   if (!channel?.enabled || channel.config.mode !== mode) return null;
+
   return { tenant: id, version: channel.version, config: channel.config };
 }
+
 export async function verifyBridge(request: Request, config: Config) {
   const time = request.headers.get("x-bridge-time") ?? "";
   const signature = request.headers.get("x-bridge-signature") ?? "";
@@ -23,19 +29,24 @@ export async function verifyBridge(request: Request, config: Config) {
     !/^[a-f0-9]{64}$/.test(signature)
   )
     return 401;
+
   const raw = await request.text();
   const digest = createHmac("sha256", config.secret)
     .update(time + "." + raw)
     .digest();
+
   if (!timingSafeEqual(digest, Buffer.from(signature, "hex"))) return 401;
+
   try {
     const parsed = inbound.safeParse(JSON.parse(raw));
     if (!parsed.success) return 422;
+
     return config.address === parsed.data.recipient ? parsed.data : 403;
   } catch {
     return 422;
   }
 }
+
 export async function verifyEvent(request: Request, config: Config) {
   return resendAdapter.client(config).webhooks.verify({
     payload: await request.text(),

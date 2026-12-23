@@ -1,1 +1,1 @@
-export { PanelPlaceholder as default } from "@/app/placeholders";
+export { PanelPlaceholder as default } from "@/components/workspace/placeholders";

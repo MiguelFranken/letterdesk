@@ -1,5 +1,7 @@
 import { defineDynamic, defineMcpClientConnection } from "eve/connections";
+
 import { context } from "../lib/context.js";
+
 type Connection = {
   id: string;
   name: string;
@@ -20,18 +22,22 @@ export default defineDynamic(async (ctx) => {
     !JSON.parse(scope).server
   )
     return null;
+
   const servers: Connection[] = await ctx.memo(
     ["connectors", ctx.session.id, scope],
     () => context(scope, { catalog: true }),
   );
+
   const entries = servers.flatMap((server) => {
     const tools = server.tools.filter((t) => t.mode !== "off");
     if (!tools.length) return [];
+
     // Eve connection slugs allow lowercase letters, digits and dashes.
     const namespace = "mcp-" + server.id.replaceAll("-", "");
     const url = new URL("/api/mcp/gateway", process.env.BETTER_AUTH_URL);
     url.searchParams.set("id", server.id);
     url.searchParams.set("version", server.version);
+
     return [
       [
         namespace,
@@ -59,6 +65,7 @@ export default defineDynamic(async (ctx) => {
             response: ({ request, response }) => {
               const caller = request.principal;
               const actor = response.principal;
+
               return caller?.principalType === "user" &&
                 actor.principalType === "user" &&
                 caller.authenticator === actor.authenticator &&
@@ -76,7 +83,9 @@ export default defineDynamic(async (ctx) => {
               const t = tools.find(
                 (t) => namespace + "__" + t.name === toolName,
               );
+
               if (!t) return "denied";
+
               return (t.mode === "chat" && !JSON.parse(scope).run) ||
                 (t.mode === "allow" && t.readOnly)
                 ? "not-applicable"
@@ -93,5 +102,6 @@ export default defineDynamic(async (ctx) => {
       ] as const,
     ];
   });
+
   return entries.length ? Object.fromEntries(entries) : null;
 });

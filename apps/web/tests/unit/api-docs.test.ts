@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { generateSpec } from "@/lib/openapi";
+
+import { generateSpec } from "@/lib/docs/openapi";
+
 import navigation from "../../content/docs/api/meta.json";
 
 test("the developer guide links to every public operation with the published request and response schemas", async () => {
@@ -11,6 +13,7 @@ test("the developer guide links to every public operation with the published req
       op ? [op.operationId] : [],
     ),
   );
+
   expect(ids.sort()).toEqual(
     navigation.pages.filter((id) => id !== "...").sort(),
   );

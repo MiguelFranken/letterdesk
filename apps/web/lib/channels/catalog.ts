@@ -18,6 +18,7 @@ export const catalog = [
     description: "Read and reply to direct messages.",
   },
 ] as const;
+
 export type Mode = "bridge" | "webhook" | "manual";
 export type Channel = {
   enabled: boolean;

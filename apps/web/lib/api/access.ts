@@ -1,6 +1,6 @@
-import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
-import { and, eq, gt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
+import { and, eq, gt, sql } from "drizzle-orm";
+
 import {
   apiEvents,
   apiKeys,
@@ -8,18 +8,22 @@ import {
   oauthConsent,
   oauthRefreshToken,
 } from "@/db/schema";
+import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
 import { db, scoped } from "@/lib/db";
-import { membershipFor, tokenHash } from "@/lib/session";
+import { membershipFor, tokenHash } from "@/lib/workspace/session";
 import { agentScopes, type Scope } from "@letterdesk/api-contract";
+
 export type Actor = {
   tenant: string;
   team: string;
   actor: string;
   scopes: readonly string[];
 };
+
 export function resource() {
   return new URL("/api/mcp", apiOrigin()).href;
 }
+
 export async function authenticate(
   req: Request,
   mcp = false,
@@ -27,7 +31,9 @@ export async function authenticate(
   const token = req.headers
     .get("authorization")
     ?.match(/^Bearer (\S{1,2048})$/i)?.[1];
+
   if (unconfiguredPreview() || !token) return null;
+
   const hash = tokenHash(token);
   if (mcp) {
     const [grant] = await db()
@@ -39,17 +45,20 @@ export async function authenticate(
           gt(oauthAccessToken.expiresAt, new Date()),
         ),
       );
+
     if (
       !grant?.userId ||
       grant.revoked ||
       !grant.resources?.includes(resource())
     )
       return null;
+
     const member = await membershipFor(grant.userId);
     if (!member || grant.referenceId !== member.tenant + ":" + member.team)
       return null;
+
     const [consent] = await db()
-      .select()
+      .select({ scopes: oauthConsent.scopes })
       .from(oauthConsent)
       .where(
         and(
@@ -58,7 +67,9 @@ export async function authenticate(
           eq(oauthConsent.referenceId, grant.referenceId),
         ),
       );
+
     if (!consent) return null;
+
     return {
       ...member,
       actor: "mcp:" + grant.userId + ":" + grant.clientId,
@@ -67,14 +78,18 @@ export async function authenticate(
       ),
     };
   }
+
   const [key] = await db().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.key_hash',${hash},true)`);
+
     return tx
       .select()
       .from(apiKeys)
       .where(and(eq(apiKeys.hash, hash), gt(apiKeys.expires, new Date())));
   });
+
   if (!key) return null;
+
   const member = await membershipFor(key.userId);
   if (
     !member?.owner ||
@@ -82,20 +97,35 @@ export async function authenticate(
     member.team !== key.teamId
   )
     return null;
-  await scoped(member.tenant, (tx) =>
-    tx
-      .update(apiKeys)
-      .set({ lastUsed: new Date() })
-      .where(eq(apiKeys.id, key.id)),
-  );
+
+  // The key list displays a UTC date. Avoid a write transaction per request.
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  if (!key.lastUsed || key.lastUsed < today) {
+    await scoped(member.tenant, (tx) =>
+      tx
+        .update(apiKeys)
+        .set({ lastUsed: sql`now()` })
+        .where(
+          and(
+            eq(apiKeys.id, key.id),
+            sql`(${apiKeys.lastUsed} is null or ${apiKeys.lastUsed} < ${today.toISOString()}::timestamptz)`,
+          ),
+        ),
+    );
+  }
+
   return { ...member, actor: "key:" + key.id, scopes: key.scopes };
 }
+
 export async function authorize(who: Actor, scope: Scope, operation: string) {
   if (!who.scopes.includes(scope)) throw new ORPCError("FORBIDDEN");
+
   await scoped(who.tenant, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${who.actor},1))`,
     );
+
     const [row] = await tx
       .select({ count: sql<number>`count(*)::int` })
       .from(apiEvents)
@@ -105,12 +135,15 @@ export async function authorize(who: Actor, scope: Scope, operation: string) {
           sql`at > now()-interval '1 minute'`,
         ),
       );
+
     if (row.count >= 120) throw new ORPCError("TOO_MANY_REQUESTS");
+
     await tx
       .insert(apiEvents)
       .values({ tenantId: who.tenant, actor: who.actor, operation });
   });
 }
+
 export async function disconnect(userId: string, clientId: string) {
   await db().transaction(async (tx) => {
     for (const t of [oauthAccessToken, oauthRefreshToken, oauthConsent])

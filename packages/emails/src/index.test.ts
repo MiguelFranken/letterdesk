@@ -1,4 +1,5 @@
 import { test, assert } from "vitest";
+
 import { renderMail, renderReply } from "./index";
 
 test("React Email renders HTML and plain text with trusted links", async () => {
@@ -9,6 +10,7 @@ test("React Email renders HTML and plain text with trusted links", async () => {
     { kind: "invite", code: "one-time", team: "<script>test</script>" },
     base,
   );
+
   assert.match(invite.text, /one-time/);
   assert.match(invite.html, /https:\/\/example.org\/#invite=one-time/);
   assert.notMatch(invite.html, /<script>/);

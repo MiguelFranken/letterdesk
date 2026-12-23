@@ -7,6 +7,7 @@ import {
   bigint,
   index,
 } from "drizzle-orm/pg-core";
+
 const dates = () => ({
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -15,6 +16,7 @@ const dates = () => ({
     .defaultNow()
     .notNull(),
 });
+
 export const user = pgTable("auth_user", {
   id: text().primaryKey(),
   name: text().notNull(),
@@ -23,10 +25,12 @@ export const user = pgTable("auth_user", {
   image: text(),
   ...dates(),
 });
+
 const userRef = () =>
   text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" });
+
 const expiry = () => timestamp("expires_at", { withTimezone: true }).notNull();
 export const session = pgTable(
   "auth_session",
@@ -41,6 +45,7 @@ export const session = pgTable(
   },
   (t) => [index("session_user").on(t.userId)],
 );
+
 export const account = pgTable(
   "auth_account",
   {
@@ -63,6 +68,7 @@ export const account = pgTable(
   },
   (t) => [index("account_user").on(t.userId)],
 );
+
 export const verification = pgTable("auth_verification", {
   id: text().primaryKey(),
   identifier: text().notNull(),
@@ -70,10 +76,12 @@ export const verification = pgTable("auth_verification", {
   expiresAt: expiry(),
   ...dates(),
 });
+
 export const rateLimit = pgTable("auth_rate_limit", {
   id: text().primaryKey(),
   key: text().unique().notNull(),
   count: integer().notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
 export * from "./oauth";

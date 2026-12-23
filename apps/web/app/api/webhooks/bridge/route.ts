@@ -1,14 +1,19 @@
 import { start } from "workflow/api";
-import { processInbox } from "@/lib/process";
+
 import { receiver, verifyBridge } from "@/lib/channels/ingress";
-import { saveIncoming } from "@/lib/inbound";
+import { saveIncoming } from "@/lib/inbox/events";
+import { processInbox } from "@/lib/process";
+
 export async function POST(request: Request) {
   if (!request.headers.has("x-bridge-signature"))
     return new Response(null, { status: 401 });
+
   const route = await receiver(request, "bridge");
   if (!route) return new Response(null, { status: 404 });
+
   const result = await verifyBridge(request, route.config);
   if (typeof result === "number") return new Response(null, { status: result });
+
   const work = await saveIncoming(route.tenant, result);
   if (work && (work.assessment || work.drafts.length)) {
     try {
@@ -21,5 +26,6 @@ export async function POST(request: Request) {
       });
     }
   }
+
   return new Response(null, { status: 204 });
 }

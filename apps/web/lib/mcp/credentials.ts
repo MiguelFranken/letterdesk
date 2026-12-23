@@ -1,18 +1,24 @@
-import { connect } from "@vercel/connect/eve";
 import { revokeToken } from "@vercel/connect";
-import { checkDestination } from "./network";
+import { connect } from "@vercel/connect/eve";
+
 import type { mcpConnectors } from "@/db/schema";
 
+import { checkDestination } from "./network";
+
 export type Server = typeof mcpConnectors.$inferSelect;
+
 function stage() {
   return (
     process.env.VERCEL_TARGET_ENV ?? process.env.VERCEL_ENV ?? "development"
   );
 }
+
 export function environment() {
   const origin = new URL(process.env.BETTER_AUTH_URL!).origin;
+
   return [process.env.VERCEL_PROJECT_ID ?? "local", stage(), origin].join(":");
 }
+
 export function subject(row: Server) {
   return {
     type: "user" as const,
@@ -20,12 +26,14 @@ export function subject(row: Server) {
     id: [stage(), row.tenantId, row.id].join(":"),
   };
 }
+
 interface Provider {
   start(callbackUrl: string): Promise<{ url: string; code?: string }>;
 
   access(): Promise<string>;
   revoke(): Promise<boolean>;
 }
+
 export function credentials(
   row: Server,
 
@@ -34,6 +42,7 @@ export function credentials(
   if (row.environment !== environment()) throw Error("Wrong deployment");
   if (row.provider !== "connect" || !row.providerUid)
     throw Error("Unsupported connector");
+
   const connector = row.providerUid;
   const binding = subject(row);
   const adapter = connect({
@@ -43,32 +52,40 @@ export function credentials(
     validate: true,
     createSubject: () => binding,
   });
+
   const ctx = {
     connection: { url: row.url },
     principal: { type: "user" as const, id: member, issuer: binding.issuer },
   };
+
   return {
     async start(callbackUrl) {
       const { challenge } = await adapter.startAuthorization({
         ...ctx,
         callbackUrl,
       });
+
       if (!challenge.url) throw Error("No consent URL");
+
       return { url: challenge.url, code: challenge.userCode };
     },
     async access() {
       const { token } = await adapter.getToken(ctx);
       if (!token) throw Error("No grant");
+
       return token;
     },
     async revoke() {
       await revokeToken(connector, { subject: binding });
+
       return true;
     },
   };
 }
+
 export async function destination(value: string) {
   const url = await checkDestination(value);
   if (url.search) throw Error("Remove query parameters");
+
   return url;
 }

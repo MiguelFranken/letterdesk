@@ -1,8 +1,5 @@
 "use client";
-import { Input } from "@letterdesk/ui/components/input";
-import { useState } from "react";
-import { useRouter, useSelectedLayoutSegment } from "next/navigation";
-import Link from "next/link";
+
 import {
   Zap,
   Tags,
@@ -15,7 +12,14 @@ import {
   UserRound,
   Search,
 } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
+import { useState } from "react";
+
+import { Input } from "@letterdesk/ui/components/input";
+
 import { pages } from "./pages";
+
 const icons = {
   decisions: Tags,
   developer: KeyRound,
@@ -27,6 +31,7 @@ const icons = {
   connectors: Server,
   account: UserRound,
 };
+
 export function SettingsNav({ owner }: { owner: boolean }) {
   const active = useSelectedLayoutSegment();
   const router = useRouter();
@@ -38,6 +43,7 @@ export function SettingsNav({ owner }: { owner: boolean }) {
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
+
   return (
     <nav
       aria-label="Settings"
@@ -82,6 +88,7 @@ export function SettingsNav({ owner }: { owner: boolean }) {
                 .filter((p) => p.group === group)
                 .map((p) => {
                   const Icon = icons[p.id];
+
                   return (
                     <Link
                       key={p.id}

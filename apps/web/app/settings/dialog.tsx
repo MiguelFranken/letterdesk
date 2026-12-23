@@ -1,15 +1,15 @@
 "use client";
 
+import { X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
+
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogTitle,
 } from "@letterdesk/ui/components/dialog";
-import { X } from "lucide-react";
-import { useRouter } from "next/navigation";
-
-import { useSyncExternalStore } from "react";
 
 const subscribe = () => () => {};
 const panel =
@@ -28,6 +28,7 @@ export default function SettingsDialog({
     () => true,
     () => false,
   );
+
   if (!hydrated)
     return (
       <div
@@ -37,6 +38,7 @@ export default function SettingsDialog({
         <div className={panel + " bg-background shadow-2xl"}>{children}</div>
       </div>
     );
+
   return (
     <Dialog
       open

@@ -1,27 +1,28 @@
-import { DecisionSettings } from "@/app/settings/decisions";
-import { policyFor } from "@/lib/decisions/store";
-import { MemorySettings } from "@/app/settings/memory";
-import { Developer } from "@/app/settings/developer";
 import { desc } from "drizzle-orm";
-import { draftSettings, draftRuns } from "@/db/schema";
-import { DraftingSettings } from "@/app/settings/drafting";
-import { Connectors } from "@/app/settings/connectors";
-import { list } from "@/lib/mcp/store";
-import { AgentSettings } from "@/app/settings/agent";
-import { agentProfiles } from "@/db/schema";
-import { scoped } from "@/lib/db";
-
-import { TeamSettings } from "@/app/settings/team";
-import { roster, teamGroups } from "@/lib/teams";
 import { redirect, notFound } from "next/navigation";
 
-import { identity } from "@/lib/session";
-import { readChannel } from "@/lib/channels/resend";
-import { catalog } from "@/lib/channels/catalog";
-import { ResendSettings, PasswordSettings } from "@/app/settings/forms";
-import { ThemeToggle } from "@/components/workspace";
-
+import { Developer } from "@/app/settings/access/developer";
+import { DraftingSettings } from "@/app/settings/agent/drafting";
+import { MemorySettings } from "@/app/settings/agent/memory";
+import { AgentSettings } from "@/app/settings/agent/profile";
+import { Connectors } from "@/app/settings/connections/connectors";
+import {
+  ResendSettings,
+  PasswordSettings,
+} from "@/app/settings/connections/forms";
 import { pages } from "@/app/settings/pages";
+import { DecisionSettings } from "@/app/settings/workspace/decisions";
+import { TeamSettings } from "@/app/settings/workspace/team";
+import { ThemeToggle } from "@/components/workspace/controls";
+import { draftSettings, draftRuns } from "@/db/schema";
+import { agentProfiles } from "@/db/schema";
+import { catalog } from "@/lib/channels/catalog";
+import { readChannel } from "@/lib/channels/resend";
+import { scoped } from "@/lib/db";
+import { policyFor } from "@/lib/decisions/store";
+import { list } from "@/lib/mcp/store";
+import { identity } from "@/lib/workspace/session";
+import { roster, teamGroups } from "@/lib/workspace/teams";
 
 export default async function Settings({
   params,
@@ -32,10 +33,13 @@ export default async function Settings({
 }) {
   const who = await identity();
   if (!who) redirect("/");
+
   const { section } = await params;
   if (section === "automations") redirect("/settings/drafting");
+
   const page = pages.find((p) => p.id === section);
   if (!page || ("private" in page && !who.owner)) notFound();
+
   const [channel, people, groups, profiles, drafting, servers, decisions] =
     await Promise.all([
       section === "channels" && who.owner ? readChannel(who.tenant) : null,
@@ -71,6 +75,7 @@ export default async function Settings({
         ? scoped(who.tenant, policyFor)
         : null,
     ]);
+
   return (
     <div
       key={section}

@@ -1,19 +1,22 @@
-import { configured } from "@/lib/team-memory";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { drafts, messages, apiReceipts } from "@/db/schema";
-import { clearAssessment } from "../settlement";
-import { scoped, type Transaction } from "@/lib/db";
-import { subjectLine } from "@/lib/mail";
-import { replyInput } from "@/lib/validation";
-import { active } from "@/lib/channels/resend";
-import { lockThread, unanswered, addReplyDraft } from "@/lib/reply-drafts";
-import { start } from "workflow/api";
-import { seal } from "@/lib/vault";
-import { deliver } from "@/lib/process";
-import { z } from "zod";
-import { ORPCError } from "@orpc/server";
-import type { Actor } from "./access";
 import { createHash } from "node:crypto";
+
+import { ORPCError } from "@orpc/server";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { start } from "workflow/api";
+import { z } from "zod";
+
+import { drafts, messages, apiReceipts } from "@/db/schema";
+import { configured } from "@/lib/agent/memory";
+import { active } from "@/lib/channels/resend";
+import { scoped, type Transaction } from "@/lib/db";
+import { lockThread, unanswered, addReplyDraft } from "@/lib/drafts/store";
+import { subjectLine } from "@/lib/inbox/mail";
+import { replyInput } from "@/lib/inbox/validation";
+import { deliver } from "@/lib/process";
+import { seal } from "@/lib/workspace/vault";
+
+import { clearAssessment } from "../inbox/settlement";
+import type { Actor } from "./access";
 
 async function insertReply(
   tx: Transaction,
@@ -42,8 +45,10 @@ async function insertReply(
     )
     .orderBy(desc(messages.created_at), desc(messages.id))
     .limit(1);
+
   if (!m) throw new ORPCError("NOT_FOUND", { message: "Unknown thread" });
   if (source && m.source !== source) throw new ORPCError("CONFLICT");
+
   const queued = await tx
     .insert(messages)
     .values({
@@ -58,6 +63,7 @@ async function insertReply(
     })
     .onConflictDoNothing()
     .returning({ id: messages.id });
+
   if (queued.length) {
     await clearAssessment(tx, thread);
     await tx.delete(drafts).where(eq(drafts.thread, thread));
@@ -65,6 +71,7 @@ async function insertReply(
 
   return queued;
 }
+
 async function dispatch(
   tenant: string,
   version: string,
@@ -85,6 +92,7 @@ async function dispatch(
     );
   }
 }
+
 export async function queueReply(
   tenant: string,
   thread: string,
@@ -98,6 +106,7 @@ export async function queueReply(
     learning && configured()
       ? seal(tenant, "learn:" + id, learning)
       : undefined;
+
   const inserted = await scoped(tenant, async (tx) => {
     await lockThread(tx, tenant, z.uuid().parse(thread));
     let text: string;
@@ -115,71 +124,88 @@ export async function queueReply(
           ),
         )
         .for("update");
+
       if (!saved || !(await unanswered(tx, thread, saved.source)))
         throw Error("Draft changed");
+
       text = saved.body;
     }
+
     return insertReply(tx, tenant, thread, id, text, config, source);
   });
+
   if (inserted.length) await dispatch(tenant, version, id, context);
 }
-export { settle } from "../settlement";
+
+export { settle } from "../inbox/settlement";
 type Write = {
   threadId: string;
   sourceId: string;
   requestId: string;
   text: string;
 };
+
 async function record(who: Actor, input: Write, kind: "draft" | "reply") {
   const { tenant, team, actor } = who;
   const { requestId, threadId: thread, sourceId, text } = input;
   const fingerprint = createHash("sha256")
     .update(JSON.stringify([kind, team, thread, sourceId, text]))
     .digest("hex");
+
   const connector = kind === "reply" ? await active(tenant) : null;
   const result = await scoped(tenant, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${actor + requestId},2))`,
     );
+
     const [old] = await tx
       .select()
       .from(apiReceipts)
       .where(
         and(eq(apiReceipts.actor, actor), eq(apiReceipts.requestId, requestId)),
       );
+
     if (old) {
       if (old.fingerprint !== fingerprint) throw new ORPCError("CONFLICT");
+
       return { ...old.result, fresh: false };
     }
-    await lockThread(tx, tenant, thread);
+
     let saved: { id: string; version?: string };
     if (connector) {
+      await lockThread(tx, tenant, thread);
       if (!(await unanswered(tx, thread, sourceId)))
         throw new ORPCError("CONFLICT");
+
       const id = crypto.randomUUID();
-      if (
-        !(
-          await insertReply(
-            tx,
-            tenant,
-            thread,
-            id,
-            text,
-            connector.config,
-            sourceId,
-          )
-        ).length
-      )
-        throw new ORPCError("CONFLICT");
+      const queued = await insertReply(
+        tx,
+        tenant,
+        thread,
+        id,
+        text,
+        connector.config,
+        sourceId,
+      );
+
+      if (!queued.length) throw new ORPCError("CONFLICT");
+
       saved = { id };
     } else {
-      if (!(await addReplyDraft(tx, tenant, team, thread, sourceId, text)))
-        throw new ORPCError("CONFLICT");
-      [saved] = await tx
-        .select({ id: drafts.id, version: drafts.version })
-        .from(drafts)
-        .where(and(eq(drafts.teamId, team), eq(drafts.thread, thread)));
+      const draft = await addReplyDraft(
+        tx,
+        tenant,
+        team,
+        thread,
+        sourceId,
+        text,
+      );
+
+      if (!draft) throw new ORPCError("CONFLICT");
+
+      saved = draft;
     }
+
     await tx.insert(apiReceipts).values({
       tenantId: tenant,
       actor,
@@ -187,16 +213,22 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
       fingerprint,
       result: saved,
     });
+
     return { ...saved, fresh: true };
   });
+
   if (connector && result.fresh)
     await dispatch(tenant, connector.version, result.id);
+
   return result;
 }
+
 export async function suggest(who: Actor, input: Write) {
   const { id, version } = await record(who, input, "draft");
+
   return { id, version: version! };
 }
+
 export async function send(who: Actor, input: Write) {
   const { id } = await record(who, input, "reply");
   const [message] = await scoped(who.tenant, (tx) =>
@@ -205,7 +237,9 @@ export async function send(who: Actor, input: Write) {
       .from(messages)
       .where(eq(messages.id, id)),
   );
+
   if (message.status === "failed")
     throw new ORPCError("SERVICE_UNAVAILABLE", { message: "Delivery failed" });
+
   return message;
 }
