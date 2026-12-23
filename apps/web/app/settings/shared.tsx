@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Select } from "@letterdesk/ui/components/select";
+
 export function SettingsPanel({ children }: { children: ReactNode }) {
   return (
     <div className="divide-y overflow-hidden rounded-xl border bg-panel text-ui">
@@ -42,17 +44,12 @@ export function TeamSelect({
   onChange: (team: string) => void;
 }) {
   return (
-    <select
+    <Select
       aria-label="Team"
-      className="max-w-52 truncate rounded-md border bg-panel px-2 py-1 text-ui"
+      className="h-8 max-w-52 bg-panel px-2"
       value={team}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {groups.map((group) => (
-        <option key={group.id} value={group.id}>
-          {group.name}
-        </option>
-      ))}
-    </select>
+      items={groups.map((group) => ({ value: group.id, label: group.name }))}
+      onValueChange={onChange}
+    />
   );
 }

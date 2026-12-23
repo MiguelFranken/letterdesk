@@ -7,6 +7,7 @@ import { fields } from "@/lib/decisions/types";
 import type { Policy } from "@letterdesk/database/policy";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+import { Select } from "@letterdesk/ui/components/select";
 
 import { configureDecisions } from "../../actions/decision-actions";
 import { typingDelay } from "../autosave";
@@ -131,16 +132,17 @@ export function DecisionSettings({
                   {descriptions[field]}
                 </span>
               </span>
-              <select
-                className={control}
+              <Select
                 aria-label={titles[field]}
+                className="h-8 shrink-0 bg-background px-2"
                 value={policy[field]}
-                onChange={(event) => update({ [field]: event.target.value })}
-              >
-                <option value="off">Off</option>
-                <option value="suggest">Suggest</option>
-                <option value="automatic">Automatic</option>
-              </select>
+                items={[
+                  { value: "off", label: "Off" },
+                  { value: "suggest", label: "Suggest" },
+                  { value: "automatic", label: "Automatic" },
+                ]}
+                onValueChange={(mode) => update({ [field]: mode })}
+              />
             </label>
           ))}
           {policy.priority !== "off" && (
