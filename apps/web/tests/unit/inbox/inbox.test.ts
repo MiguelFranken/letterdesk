@@ -3,6 +3,7 @@ import { test, assert } from "vitest";
 import type { Message } from "@/lib/inbox/mail";
 import { avatarInitial, displayAddress } from "@/lib/inbox/mail";
 import {
+  confirmSettlement,
   groupThreads,
   mailboxOf,
   searchThreads,
@@ -74,4 +75,23 @@ test("confirmed messages replace pending previews without duplicates", () => {
   const sent = { ...outgoing, status: "sent" as const };
   assert.deepEqual(prependOnce([incoming], outgoing), [outgoing, incoming]);
   assert.deepEqual(prependOnce([sent, incoming], outgoing), [sent, incoming]);
+});
+
+test("settlement survives the gap between confirmation and hydration", () => {
+  const snapshot = { messages: [outgoing, incoming], settledIds: ["b"] };
+  const change = { thread: "a", settled: true, received: ["1"] };
+  const closed = confirmSettlement(snapshot, change);
+  assert.deepEqual(closed.settledIds, ["b", "a"]);
+  assert.strictEqual(confirmSettlement(closed, change), closed);
+  assert.deepEqual(
+    confirmSettlement(closed, { ...change, settled: false }),
+    snapshot,
+  );
+});
+
+test("late settlement cannot hide a new incoming message", () => {
+  const messages = [{ ...incoming, id: "2" }, incoming];
+  const snapshot = { messages, settledIds: [] };
+  const change = { thread: "a", settled: true, received: ["1"] };
+  assert.strictEqual(confirmSettlement(snapshot, change), snapshot);
 });

@@ -121,7 +121,7 @@ export function MailList({
           aria-label={label + " " + (latest.subject || "(No subject)")}
           disabled={pending.has(latest.thread)}
           onClick={() => changeState(ms)}
-          className="absolute top-0 right-1 flex h-11 items-center gap-1 px-2 text-ui font-medium text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100 motion-safe:transition-opacity"
+          className="absolute top-0 right-1 flex h-11 items-center gap-1 px-2 text-ui font-medium text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <Icon aria-hidden size={15} />
           {label}
