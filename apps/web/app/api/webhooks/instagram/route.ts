@@ -1,9 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 
 import { start } from "workflow/api";
-import { z } from "zod";
 
-import { instagram } from "@/lib/channels/instagram";
+import { destination, instagram } from "@/lib/channels/instagram";
 import {
   directMessages,
   verifySignature,
@@ -11,27 +10,14 @@ import {
 import { saveIncoming } from "@/lib/inbox/events";
 import { processInbox } from "@/lib/process";
 
-async function receiver(params: URLSearchParams) {
-  const tenant = params.get("workspace");
-  if (!tenant || !z.uuid().safeParse(tenant).success) {
-    return;
-  }
-
-  const channel = await instagram.readChannel(tenant);
-  if (channel?.enabled) {
-    return { tenant, config: channel.config };
-  }
-}
-
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const route = await receiver(params);
   const challenge = params.get("hub.challenge");
   const token = Buffer.from(params.get("hub.verify_token") ?? "");
-  const expected = Buffer.from(route?.config.verifyToken ?? "");
+  const expected = Buffer.from(process.env.META_VERIFY_TOKEN ?? "");
 
   if (
-    !route ||
+    expected.length < 16 ||
     params.get("hub.mode") !== "subscribe" ||
     !challenge ||
     token.length !== expected.length ||
@@ -49,28 +35,38 @@ export async function POST(request: Request) {
     return new Response(null, { status: 401 });
   }
 
-  const route = await receiver(new URL(request.url).searchParams);
-  if (!route) {
-    return new Response(null, { status: 404 });
+  const secret = process.env.META_APP_SECRET;
+  if (!secret) {
+    return new Response(null, { status: 503 });
   }
 
   const body = Buffer.from(await request.arrayBuffer());
-  if (!verifySignature(body, signature, route.config.appSecret)) {
+  if (!verifySignature(body, signature, secret)) {
     return new Response(null, { status: 401 });
   }
 
   let incoming;
   try {
-    incoming = directMessages(body, route.config.accountId);
+    incoming = directMessages(body);
   } catch {
     return new Response(null, { status: 400 });
   }
 
   for (const message of incoming) {
-    const work = await saveIncoming(route.tenant, message);
+    const tenant = await destination(message.accountId);
+    if (!tenant) {
+      continue;
+    }
+
+    const channel = await instagram.readChannel(tenant);
+    if (!channel?.enabled || channel.config.accountId !== message.accountId) {
+      continue;
+    }
+
+    const work = await saveIncoming(tenant, message);
     if (work && (work.assessment || work.drafts.length)) {
       try {
-        await start(processInbox, [route.tenant, work]);
+        await start(processInbox, [tenant, work]);
       } catch {
         return new Response(null, { status: 503 });
       }

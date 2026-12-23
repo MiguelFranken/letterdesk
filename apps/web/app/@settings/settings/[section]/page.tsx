@@ -23,6 +23,7 @@ import { ThemeToggle } from "@/components/workspace/controls";
 import { authUrl } from "@/lib/api/origin";
 import { catalog } from "@/lib/channels/catalog";
 import { instagram } from "@/lib/channels/instagram";
+import { available } from "@/lib/channels/instagram-login";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { policyFor } from "@/lib/decisions/store";
@@ -40,7 +41,7 @@ export default async function Settings({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ mcp?: string; channel?: string }>;
+  searchParams: Promise<{ mcp?: string; channel?: string; instagram?: string }>;
 }) {
   const who = await identity();
   if (!who) {
@@ -173,9 +174,9 @@ export default async function Settings({
           {detail?.id === "instagram" && (
             <InstagramSettings
               channel={direct?.summary ?? null}
-              endpoint={
-                authUrl() + "/api/webhooks/instagram?workspace=" + who.tenant
-              }
+              ready={available()}
+              status={(await searchParams).instagram}
+              workspace={who.workspace}
             />
           )}
           {section === "channels" && !detail && (

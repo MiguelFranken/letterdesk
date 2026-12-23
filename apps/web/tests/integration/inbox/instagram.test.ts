@@ -1,10 +1,16 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 
 import { expect, test, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/webhooks/instagram/route";
 import { queueReply } from "@/lib/api/commands";
-import { instagram } from "@/lib/channels/instagram";
+import {
+  connect,
+  destination,
+  disconnect,
+  instagram,
+} from "@/lib/channels/instagram";
+import { beginLogin, finishLogin } from "@/lib/channels/instagram-login";
 import { saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
@@ -18,10 +24,10 @@ vi.mock("workflow/api", () => ({ start }));
 
 const credentials = {
   accountId: "17841400000000001",
+  username: "letterdesk_test",
   accessToken: randomUUID(),
   appSecret: randomUUID(),
   verifyToken: randomUUID(),
-  enabled: "on",
 };
 
 function dm(mid: string, sender = "123", timestamp = Date.now() - 5000) {
@@ -34,26 +40,29 @@ function dm(mid: string, sender = "123", timestamp = Date.now() - 5000) {
 }
 
 async function setup() {
+  credentials.accountId = "178414" + randomInt(10_000_000_000, 99_999_999_999);
   const tenant = await createTenant();
+  vi.stubEnv("META_APP_SECRET", credentials.appSecret);
+  vi.stubEnv("META_VERIFY_TOKEN", credentials.verifyToken);
+  vi.stubEnv("META_APP_ID", "1234");
+  vi.stubEnv("META_LOGIN_CONFIG_ID", "5678");
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
+
   const api = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(Response.json({ user_id: credentials.accountId }));
+    .mockResolvedValueOnce(Response.json({ success: true }));
 
   vi.stubGlobal("fetch", api);
-  const form = new FormData();
-  for (const [key, value] of Object.entries(credentials)) {
-    form.set(key, value);
-  }
-
-  expect(await instagram.saveChannel(tenant, form)).toBe(true);
+  expect(await connect(tenant, null, credentials)).toBe(true);
   const { version, summary } = await instagram.active(tenant);
   expect(summary).toEqual({
     version,
     enabled: true,
     accountId: credentials.accountId,
+    username: credentials.username,
   });
 
-  const url = "https://example.org/api/webhooks/instagram?workspace=" + tenant;
+  const url = "https://example.org/api/webhooks/instagram";
   const rows = () => scoped(tenant, (tx) => tx.select().from(messages));
 
   function post(
@@ -83,7 +92,7 @@ async function setup() {
 test("Instagram validates the challenge, signature, destination and channel state", async () => {
   const { post, url, rows, tenant, version } = await setup();
   const challenge =
-    url + "&hub.mode=subscribe&hub.challenge=00123&hub.verify_token=";
+    url + "?hub.mode=subscribe&hub.challenge=00123&hub.verify_token=";
 
   expect((await GET(new Request(challenge + randomUUID()))).status).toBe(403);
   expect(
@@ -102,12 +111,11 @@ test("Instagram validates the challenge, signature, destination and channel stat
 
   expect(await rows()).toHaveLength(0);
 
-  const form = new FormData();
-  form.set("version", version);
-  form.set("accountId", credentials.accountId);
-  expect(await instagram.saveChannel(tenant, form)).toBe(true);
-  expect((await post([dm("a")])).status).toBe(404);
-  expect(await instagram.saveChannel(tenant, form)).toBe(false);
+  expect(await disconnect(tenant, version)).toBe("revoked");
+  expect(await destination(credentials.accountId)).toBeUndefined();
+  expect((await post([dm("a")])).status).toBe(200);
+  expect(await rows()).toHaveLength(0);
+  expect(await disconnect(tenant, version)).toBe("changed");
 });
 
 test("concurrent DMs share one thread per sender and retries deduplicate", async () => {
@@ -156,7 +164,7 @@ test("a workspace with Resend replies to Instagram only through Graph", async ()
   expect(api).toHaveBeenCalledTimes(2);
   const [url, options] = api.mock.calls[1];
   expect(url).toBe(
-    "https://graph.instagram.com/v25.0/" + credentials.accountId + "/messages",
+    "https://graph.facebook.com/v25.0/" + credentials.accountId + "/messages",
   );
 
   expect(options?.headers).toMatchObject({
@@ -203,16 +211,75 @@ test("an ambiguous Graph timeout is never automatically sent twice", async () =>
   expect((await rows()).find((m) => m.id === id)?.status).toBe("failed");
 });
 
-test("wrong account tokens cannot overwrite working credentials", async () => {
+test("OAuth binds login to one workspace, owner, state and channel version", async () => {
   const { tenant, api, version } = await setup();
-  const form = new FormData();
-  form.set("accountId", credentials.accountId);
-  form.set("accessToken", randomUUID());
-  form.set("version", version);
-  form.set("enabled", "on");
-  api.mockResolvedValueOnce(Response.json({ user_id: "999" }));
-  expect(await instagram.saveChannel(tenant, form)).toBe(false);
-  expect((await instagram.active(tenant)).version).toBe(version);
-  form.set("accountId", "999");
-  expect(await instagram.saveChannel(tenant, form)).toBe(false);
+  const who = { tenant, owner: true, userId: randomUUID() };
+  const { cookie, url } = await beginLogin(who);
+  const params = new URL(url).searchParams;
+  expect(params.get("config_id")).toBe("5678");
+  expect(params.get("redirect_uri")).toBe(
+    "https://example.org/api/instagram/callback",
+  );
+
+  expect(url).not.toContain(credentials.appSecret);
+  expect(await finishLogin(who, cookie, params)).toBe("failed");
+  params.set("code", "test");
+  const wrong = new URLSearchParams(params);
+  wrong.set("state", "wrong");
+  expect(await finishLogin(who, cookie, wrong)).toBe("failed");
+  expect(await finishLogin({ ...who, owner: false }, cookie, params)).toBe(
+    "failed",
+  );
+
+  await expect(
+    finishLogin({ ...who, tenant: randomUUID() }, cookie, params),
+  ).rejects.toThrow(/authenticate|auth tag/i);
+
+  await expect(
+    finishLogin({ ...who, userId: randomUUID() }, cookie, params),
+  ).rejects.toThrow(/authenticate|auth tag/i);
+
+  expect(api).toHaveBeenCalledTimes(1);
+
+  const profile = { id: credentials.accountId, username: credentials.username };
+  api
+    .mockResolvedValueOnce(
+      Response.json({ access_token: credentials.accessToken }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: [profile, profile] }));
+
+  expect(await finishLogin(who, cookie, params)).toBe("selection");
+  api
+    .mockResolvedValueOnce(
+      Response.json({ access_token: credentials.accessToken }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: [profile] }))
+    .mockResolvedValueOnce(Response.json({ success: true }));
+
+  expect(await finishLogin(who, cookie, params)).toBe("connected");
+  expect((await instagram.active(tenant)).version).not.toBe(version);
+  expect(await connect(tenant, version, credentials)).toBe(false);
+  expect(await destination(credentials.accountId)).toBe(tenant);
+});
+
+test("routing is exclusive and failed subscriptions leave no credentials", async () => {
+  const { tenant, version, api } = await setup();
+  const other = await createTenant();
+  await expect(connect(other, null, credentials)).rejects.toThrow(
+    /instagram_routes/,
+  );
+
+  expect(await instagram.readChannel(other)).toBeNull();
+  expect(await destination(credentials.accountId)).toBe(tenant);
+
+  api.mockResolvedValueOnce(Response.json({ success: true }));
+  expect(await disconnect(tenant, version)).toBe("disconnected");
+  expect((await instagram.readChannel(tenant))?.config.accessToken).toBe("");
+  api.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  await expect(connect(other, null, credentials)).rejects.toThrow(
+    "Instagram request failed",
+  );
+
+  expect(await instagram.readChannel(other)).toBeNull();
+  expect(await destination(credentials.accountId)).toBeUndefined();
 });

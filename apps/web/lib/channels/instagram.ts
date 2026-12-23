@@ -1,68 +1,46 @@
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { channelStore } from "./store";
+import { channels, instagramRoutes } from "@letterdesk/database/schema";
+
+import { db, scoped } from "../db";
+import { seal } from "../workspace/vault";
+import { channelReader } from "./store";
 
 const account = z.string().regex(/^\d{1,32}$/);
+const token = z.string().min(20).max(4096).regex(/^\S+$/);
 const configSchema = z.object({
   accountId: account,
-  accessToken: z.string().trim().min(20).max(4096).regex(/^\S+$/),
-  appSecret: z.string().trim().min(16).max(256),
-  verifyToken: z
-    .string()
-    .trim()
-    .regex(/^[\w-]{16,128}$/),
+  username: z.string().min(1),
+  accessToken: z.union([token, z.literal("")]),
 });
 
 type Config = z.infer<typeof configSchema>;
-export type InstagramSummary = Pick<Config, "accountId"> & {
-  enabled: boolean;
-  version: string;
-};
 
 export function instagramAddress(id: string) {
   return "instagram:" + id;
 }
 
-export const instagramAdapter = {
-  kind: "instagram" as const,
+export const instagram = channelReader({
+  kind: "instagram",
   validate: configSchema,
-  verify: verifyAccount,
-  fields(input: FormData, saved?: Config) {
-    const accountId = input.get("accountId");
-    const previous = accountId === saved?.accountId ? saved : undefined;
-
-    return {
-      accountId,
-      accessToken: input.get("accessToken") || previous?.accessToken,
-      appSecret: input.get("appSecret") || previous?.appSecret,
-      verifyToken: input.get("verifyToken") || previous?.verifyToken,
-    };
+  summary({ accountId, username }: Config, enabled, version) {
+    return { accountId, username, enabled, version };
   },
-  summary({ accountId }: Config, enabled: boolean, version: string) {
-    return { accountId, enabled, version };
-  },
-};
+});
 
-export const instagram = channelStore(instagramAdapter);
-
-const graph = "https://graph.instagram.com/v25.0/";
+const graph = "https://graph.facebook.com/v25.0/";
 
 async function request<T>(
-  config: Config,
   path: string,
   schema: z.ZodType<T>,
-  body?: unknown,
+  options: RequestInit,
 ) {
   const response = await fetch(graph + path, {
-    method: body ? "POST" : "GET",
-    headers: {
-      Authorization: "Bearer " + config.accessToken,
-      "Content-Type": "application/json",
-    },
-    body: body ? JSON.stringify(body) : undefined,
+    ...options,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!response.ok) {
@@ -72,14 +50,166 @@ async function request<T>(
   return schema.parse(await response.json());
 }
 
-async function verifyAccount(config: Config) {
-  const profile = await request(
-    config,
-    "me?fields=user_id",
-    z.object({ user_id: account }),
+function authorization(accessToken: string) {
+  return { Authorization: "Bearer " + token.parse(accessToken) };
+}
+
+export async function exchange(code: string, redirectUri: string) {
+  const result = await request(
+    "oauth/access_token",
+    z.object({ access_token: token }),
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id: account.parse(process.env.META_APP_ID),
+        client_secret: z.string().min(16).parse(process.env.META_APP_SECRET),
+        redirect_uri: redirectUri,
+        code,
+      }),
+    },
   );
 
-  return profile.user_id === config.accountId;
+  const profile = z.object({ id: account, username: z.string().min(1) });
+  const accounts = await request(
+    "me/assigned_instagram_accounts?fields=id,username&limit=2",
+    z.object({
+      data: z.array(profile),
+      paging: z.object({ next: z.string().optional() }).optional(),
+    }),
+    { headers: authorization(result.access_token) },
+  );
+
+  // Never pick an arbitrary account when a portfolio grants several.
+  if (accounts.data.length !== 1 || accounts.paging?.next) {
+    return null;
+  }
+
+  const [{ id, username }] = accounts.data;
+
+  return { accountId: id, username, accessToken: result.access_token };
+}
+
+export async function destination(accountId: string) {
+  return db().transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.instagram_account',${accountId},true)`,
+    );
+
+    const [route] = await tx
+      .select()
+      .from(instagramRoutes)
+      .where(eq(instagramRoutes.accountId, accountId));
+
+    return route?.tenantId;
+  });
+}
+
+async function subscription(config: Config, enabled: boolean) {
+  await request(
+    config.accountId + "/subscribed_apps",
+    z.object({ success: z.literal(true) }),
+    {
+      method: enabled ? "POST" : "DELETE",
+      headers: authorization(config.accessToken),
+      body: enabled
+        ? new URLSearchParams({ subscribed_fields: "messages" })
+        : undefined,
+    },
+  );
+}
+
+export async function connect(
+  tenant: string,
+  version: string | null,
+  config: Config,
+) {
+  const data = configSchema.parse(config);
+
+  return scoped(tenant, async (tx) => {
+    const current = await instagram.readChannel(tenant, tx);
+    if ((current?.version ?? null) !== version) {
+      return false;
+    }
+
+    if (current?.enabled && current.config.accountId !== data.accountId) {
+      return false;
+    }
+
+    const values = {
+      enabled: true,
+      version: crypto.randomUUID(),
+      config: seal(tenant, "instagram", data),
+    };
+
+    const saved = current
+      ? await tx
+          .update(channels)
+          .set(values)
+          .where(
+            and(instagram.match(tenant), eq(channels.version, current.version)),
+          )
+          .returning({ version: channels.version })
+      : await tx
+          .insert(channels)
+          .values({ ...values, tenantId: tenant, kind: "instagram" })
+          .onConflictDoNothing()
+          .returning({ version: channels.version });
+
+    if (!saved.length) {
+      return false;
+    }
+
+    // Reserve the account before subscribing. A conflict or failed subscription
+    // rolls back both the credentials and the global routing key.
+    if (!current?.enabled) {
+      await tx
+        .insert(instagramRoutes)
+        .values({ tenantId: tenant, accountId: data.accountId });
+    }
+
+    await subscription(data, true);
+
+    return true;
+  });
+}
+
+export async function disconnect(tenant: string, version: string) {
+  return scoped(tenant, async (tx) => {
+    const current = await instagram.readChannel(tenant, tx);
+    if (!current?.enabled || current.version !== version) {
+      return "changed";
+    }
+
+    const [saved] = await tx
+      .update(channels)
+      .set({
+        enabled: false,
+        version: crypto.randomUUID(),
+        config: seal(tenant, "instagram", {
+          ...current.config,
+          accessToken: "",
+        }),
+      })
+      .where(and(instagram.match(tenant), eq(channels.version, version)))
+      .returning({ id: channels.tenantId });
+
+    if (!saved) {
+      return "changed";
+    }
+
+    await tx
+      .delete(instagramRoutes)
+      .where(eq(instagramRoutes.tenantId, tenant));
+
+    try {
+      await subscription(current.config, false);
+
+      return "disconnected";
+    } catch {
+      // A revoked token must never prevent removal of local access.
+      return "revoked";
+    }
+  });
 }
 
 export async function sendInstagram(
@@ -93,10 +223,16 @@ export async function sendInstagram(
   }
 
   const message = await request(
-    config,
     config.accountId + "/messages",
     z.object({ message_id: z.string().min(1) }),
-    { recipient: { id }, message: { text } },
+    {
+      method: "POST",
+      headers: {
+        ...authorization(config.accessToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ recipient: { id }, message: { text } }),
+    },
   );
 
   return instagramAddress(config.accountId) + ":" + message.message_id;

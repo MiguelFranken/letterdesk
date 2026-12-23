@@ -43,14 +43,12 @@ export function verifySignature(
   return timingSafeEqual(expected, Buffer.from(signature.slice(7), "hex"));
 }
 
-export function directMessages(body: Buffer, accountId: string) {
+export function directMessages(body: Buffer) {
   const payload = envelope.parse(JSON.parse(body.toString("utf8")));
-  const messages: Array<z.infer<typeof inbound>> = [];
+  const messages: Array<z.infer<typeof inbound> & { accountId: string }> = [];
 
   for (const entry of payload.entry) {
-    if (entry.id !== accountId) {
-      continue;
-    }
+    const accountId = entry.id;
 
     for (const item of entry.messaging ?? []) {
       const parsed = event.safeParse(item);
@@ -77,6 +75,7 @@ export function directMessages(body: Buffer, accountId: string) {
       const text = parts.filter(Boolean).join("\n");
       if (text) {
         messages.push({
+          accountId,
           id: "instagram:" + accountId + ":" + message.mid,
           sender: instagramAddress(sender.id),
           recipient: instagramAddress(accountId),

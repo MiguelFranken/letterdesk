@@ -94,6 +94,23 @@ export const membership = pgTable(
   ],
 );
 
+// Only routing metadata is searchable before a webhook has a tenant.
+// The channel credentials remain behind the existing tenant boundary.
+export const instagramRoutes = pgTable(
+  "instagram_routes",
+  {
+    accountId: text("account_id").primaryKey(),
+    tenantId: tenantId().unique(),
+  },
+  (t) => [
+    tenantPolicy(),
+    pgPolicy("instagram_destination", {
+      for: "select",
+      using: sql`${t.accountId} = current_setting('app.instagram_account',true)`,
+    }),
+  ],
+);
+
 export const channels = pgTable(
   "channels",
   {

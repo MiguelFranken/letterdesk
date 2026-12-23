@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { Client } from "pg";
 
 import {
+  instagramRoutes,
   messages,
   settlements,
   decisionPolicies,
@@ -31,6 +32,7 @@ export async function verifyProjection(client: Client) {
   await drizzle(client)
     .select()
     .from(messages)
+    .leftJoin(instagramRoutes, sql`false`)
     .leftJoin(settlements, eq(messages.thread, settlements.thread))
     .leftJoin(decisionPolicies, sql`false`)
     .leftJoin(threadDecisions, sql`false`)
@@ -43,6 +45,7 @@ export async function verifyProjection(client: Client) {
 
 export async function verifyGrants(client: Client) {
   const tables = [
+    instagramRoutes,
     messages,
     settlements,
     decisionPolicies,

@@ -229,6 +229,10 @@ export function Desk({
     threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
 
   const current = thread.find((m) => m.status === "received");
+  const channel = current?.recipient.startsWith("instagram:")
+    ? "instagram"
+    : current?.recipient === mailbox && channelMode;
+
   const windowClosed = useInstagramExpiry(
     current?.recipient === instagram ? current?.created_at : undefined,
   );
@@ -625,7 +629,7 @@ export function Desk({
                 });
               }
             }}
-            channel={current.recipient === mailbox ? channelMode : undefined}
+            channel={channel || undefined}
             back={back}
           />
         )}
