@@ -88,6 +88,7 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
   return {
     servers,
     mailbox: channel?.config.address,
+    channelMode: channel?.config.mode,
     suggestions,
     decisions,
     revision: inboxRevision(rows, privateNotes, suggestions, decisions),

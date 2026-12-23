@@ -34,6 +34,7 @@ import { ThreadDecisions } from "@/components/conversation/thread-decisions";
 import { MailList } from "@/components/inbox/mail-list";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
+import type { Mode } from "@/lib/channels/catalog";
 import { matchesFilters } from "@/lib/decisions/types";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { ReplyDraft } from "@/lib/drafts/store";
@@ -84,6 +85,7 @@ export function Desk({
   decisions,
   messages,
   mailbox,
+  channelMode,
   account,
   connected,
   suggestions = [],
@@ -100,6 +102,7 @@ export function Desk({
   decisions?: Catalog;
   messages: Array<Message>;
   mailbox?: string;
+  channelMode?: Mode;
   account?: { name: string; email: string };
   connected: boolean;
   suggestions?: Array<ReplyDraft>;
@@ -324,7 +327,6 @@ export function Desk({
     });
   }
 
-  const position = threads.indexOf(thread);
   const returnTo = useRef<string | null>(null);
 
   function open(id: string) {
@@ -359,11 +361,11 @@ export function Desk({
   return (
     <main className="flex h-dvh overflow-hidden bg-background max-md:flex-col">
       <aside
+        data-collapsed={collapsed}
+        data-agent={agent && !!current}
         className={cn(
-          "relative w-full shrink-0 flex-col max-md:h-full max-md:!w-full md:max-w-[var(--pane-max,33vw)] md:flex md:w-mailbox md:border-r",
+          "mail-pane relative w-full shrink-0 flex-col max-md:h-full max-md:!w-full md:max-w-[var(--pane-max,33vw)] md:flex md:w-mailbox md:border-r",
           selected && current ? "hidden" : "flex",
-          collapsed && "md:hidden",
-          agent && current && "md:max-xl:hidden",
         )}
       >
         <ResizeHandle side="left" />
@@ -590,9 +592,7 @@ export function Desk({
                 });
               }
             }}
-            position={position}
-            total={threads.length}
-            move={(step) => open(threads[position + step][0].thread)}
+            channel={current.recipient === mailbox ? channelMode : undefined}
             back={back}
           />
         )}

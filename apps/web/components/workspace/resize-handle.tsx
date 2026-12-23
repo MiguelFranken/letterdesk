@@ -43,6 +43,8 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
 
       pane.style.setProperty("--pane-max", max + "px");
       if (pane.offsetWidth) {
+        // Slide the whole pane without reflowing its contents during a toggle.
+        pane.style.setProperty("--pane-width", pane.offsetWidth + "px");
         setBounds({ width: pane.offsetWidth, max });
       }
     };

@@ -31,7 +31,7 @@ export async function POST(req: Request) {
       process.env.LETTERDESK_DEMO_AGENT === "1"
     ) {
       return Response.json(
-        await snapshot("demo", "demo", z.string().parse(raw.thread)),
+        await snapshot("demo", "demo", z.string().nullable().parse(raw.thread)),
         { headers },
       );
     }

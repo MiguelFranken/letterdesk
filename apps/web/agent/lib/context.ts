@@ -4,6 +4,7 @@ export const agentScope = z.object({
   userId: z.string().optional(),
   tenant: z.string().optional(),
   server: z.string().optional(),
+  thread: z.string().nullable().optional(),
   run: z.string().optional(),
   hasDraft: z.boolean().optional(),
 });

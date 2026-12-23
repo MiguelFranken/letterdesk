@@ -5,18 +5,24 @@ import {
   MousePointer2,
   RotateCcw,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
+  Webhook,
+  Forward,
   Check,
   Mail,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import type { Mode } from "@/lib/channels/catalog";
 import { Button } from "@letterdesk/ui/components/button";
 import { IconButton } from "@letterdesk/ui/components/icon-button";
-import { cn } from "@letterdesk/ui/lib/utils";
 
 import { SettlementTimer } from "./settlement-timer";
+
+const channels = {
+  webhook: { name: "Resend webhook", icon: Webhook },
+  bridge: { name: "Forwarding bridge", icon: Forward },
+  manual: { name: "Manual import", icon: Mail },
+};
 
 export function ConversationBar({
   details,
@@ -28,9 +34,7 @@ export function ConversationBar({
   settled,
   changeState,
   busy,
-  position,
-  total,
-  move,
+  channel,
   back,
 }: {
   details?: React.ReactNode;
@@ -42,11 +46,13 @@ export function ConversationBar({
   settled: boolean;
   changeState: () => void;
   busy: boolean;
-  position: number;
-  total: number;
-  move: (step: number) => void;
+  channel?: Mode;
   back: () => void;
 }) {
+  const { name, icon: ChannelIcon } = channel
+    ? channels[channel]
+    : { name: "Email", icon: Mail };
+
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
@@ -89,16 +95,17 @@ export function ConversationBar({
             onClick={openSidebar}
           />
         )}
-        <Mail
-          aria-hidden
-          size={16}
-          className="hidden text-muted-foreground md:block"
-        />
-        <span
-          className={cn("hidden font-medium text-body", !agent && "lg:inline")}
+        <div
+          className="mr-auto flex min-w-0 items-center gap-2 px-1 text-body"
+          title={name}
         >
-          Conversation
-        </span>
+          <ChannelIcon
+            aria-hidden
+            size={16}
+            className="shrink-0 text-muted-foreground"
+          />
+          <span className="truncate font-medium">{name}</span>
+        </div>
         <Button variant="ghost" onClick={changeState} disabled={busy}>
           {settled ? <RotateCcw /> : <Check />}
           {settled ? "Reopen" : "Settle"}
@@ -116,23 +123,6 @@ export function ConversationBar({
             <X />
           </Button>
         )}
-        <span className="ml-auto mr-1 max-sm:sr-only font-mono text-xs text-muted-foreground">
-          {position + 1} / {total}
-        </span>
-        <div className="ml-auto flex max-[410px]:[&_button]:w-8 sm:ml-0">
-          <IconButton
-            label="Previous conversation"
-            onClick={() => move(-1)}
-            disabled={position <= 0}
-            icon={ChevronUp}
-          />
-          <IconButton
-            label="Next conversation"
-            onClick={() => move(1)}
-            disabled={position >= total - 1}
-            icon={ChevronDown}
-          />
-        </div>
         <Button
           id="agent-trigger"
           aria-label="Agent"
@@ -161,7 +151,11 @@ export function ConversationBar({
           </Button>
         )}
       </header>
-      {showDetails && details}
+      {details && (
+        <div className="conversation-details" inert={!showDetails}>
+          {details}
+        </div>
+      )}
     </>
   );
 }

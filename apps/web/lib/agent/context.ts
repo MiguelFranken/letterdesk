@@ -34,7 +34,7 @@ async function exchange(tx: Transaction, thread: string, full: boolean) {
 export async function snapshot(
   tenant: string,
   team: string,
-  thread: string,
+  thread: string | null,
   full = false,
 ) {
   const { rows, profile } =
@@ -43,7 +43,9 @@ export async function snapshot(
       : await scoped(
           tenant,
           async (tx) => {
-            const rows = await exchange(tx, thread, full);
+            const rows =
+              thread === null ? [] : await exchange(tx, thread, full);
+
             const [profile] = await tx
               .select({
                 voice: agentProfiles.voice,
@@ -57,7 +59,7 @@ export async function snapshot(
           "snapshot",
         );
 
-  if (!rows.some((m) => m.status === "received")) {
+  if (thread !== null && !rows.some((m) => m.status === "received")) {
     return null;
   }
 
