@@ -1,11 +1,7 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import {
-  channels,
-  instagramRoutes,
-  messages,
-} from "@letterdesk/database/schema";
+import { channels, instagramRoutes } from "@letterdesk/database/schema";
 
 import { db, scoped } from "../db";
 import { seal } from "../workspace/vault";
@@ -427,35 +423,40 @@ export async function finishRecovery(
 const participant = z.object({
   id: account,
   username: z.string().regex(/^[a-zA-Z0-9._]{1,30}$/),
+  profile_pic: z.string().nullish(),
 });
 
-export async function instagramHandles(tenant: string) {
-  const channel = await instagram.readChannel(tenant);
-  const names: Record<string, string> = {};
-  if (!channel?.enabled) {
-    return names;
-  }
+export async function lookupProfiles(config: Config, senders: Array<string>) {
+  const headers = authorization(config.accessToken);
+  const profiles = new Map<string, z.infer<typeof participant>>();
+  const missing = new Set(senders);
 
-  const { config } = channel;
-  const own = instagramAddress(config.accountId);
-  names[own] = "@" + config.username;
+  // The profile endpoint supplies pictures. Keep cold inbox loads bounded.
+  await Promise.all(
+    senders.slice(0, 5).map(async (sender) => {
+      const id = account.safeParse(sender.replace(/^instagram:/, "")).data;
+      if (!id || instagramAddress(id) !== sender) {
+        return;
+      }
 
-  // Only resolve senders already present in this workspace's connected inbox.
-  const senders = await scoped(tenant, (tx) =>
-    tx
-      .select({ sender: messages.sender })
-      .from(messages)
-      .where(and(eq(messages.status, "received"), eq(messages.recipient, own)))
-      .groupBy(messages.sender)
-      .orderBy(desc(sql`max(${messages.created_at})`)),
+      const profile = await request(
+        id + "?fields=id,username,profile_pic",
+        participant,
+        { headers },
+      ).catch(() => null);
+
+      if (profile?.id === id) {
+        profiles.set(sender, profile);
+        missing.delete(sender);
+      }
+    }),
   );
 
-  const missing = new Set(senders.map((row) => row.sender));
   if (!missing.size) {
-    return names;
+    return profiles;
   }
 
-  const headers = authorization(config.accessToken);
+  // Some accounts allow reading the handle only through participants.
   const conversations = await request(
     config.accountId +
       "/conversations?platform=instagram&fields=participants&limit=50",
@@ -472,31 +473,13 @@ export async function instagramHandles(tenant: string) {
   for (const thread of conversations?.data ?? []) {
     for (const entry of thread.participants?.data ?? []) {
       const profile = participant.safeParse(entry).data;
-      if (profile && missing.delete(instagramAddress(profile.id))) {
-        names[instagramAddress(profile.id)] = "@" + profile.username;
+      if (profile && missing.has(instagramAddress(profile.id))) {
+        profiles.set(instagramAddress(profile.id), profile);
       }
     }
   }
 
-  // Bound requests if Meta omits users from the participant list.
-  await Promise.all(
-    [...missing].slice(0, 5).map(async (sender) => {
-      const id = account.safeParse(sender.replace(/^instagram:/, "")).data;
-      if (!id || instagramAddress(id) !== sender) {
-        return;
-      }
-
-      const profile = await request(id + "?fields=id,username", participant, {
-        headers,
-      }).catch(() => null);
-
-      if (profile?.id === id) {
-        names[sender] = "@" + profile.username;
-      }
-    }),
-  );
-
-  return names;
+  return profiles;
 }
 
 export async function recentConversations(config: Config, since: number) {

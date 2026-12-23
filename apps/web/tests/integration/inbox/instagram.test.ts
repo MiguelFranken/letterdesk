@@ -9,7 +9,6 @@ import {
   destination,
   disconnect,
   instagram,
-  instagramHandles,
   refreshSubscription,
 } from "@/lib/channels/instagram";
 import { beginLogin, finishLogin } from "@/lib/channels/instagram-login";
@@ -248,32 +247,71 @@ test("recovery keeps its cursor on provider errors and advances on quiet inboxes
   expect(api).toHaveBeenCalledTimes(3);
 });
 
-test("profile labels include only connected inbox participants and preserve routing IDs", async () => {
+test("the first inbox response contains profiles and reloads need no Graph request", async () => {
   const { tenant, api, post, rows } = await setup();
+  const who = { tenant, team: randomUUID() };
+  const picture = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=123";
   await post([dm("first"), dm("second", "456")]);
-  const participants = [
-    { id: "123", username: "_test.user_" },
-    { id: "888", username: "other" },
-  ];
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
+  api.mockImplementation(async (url) => {
+    const id = typeof url === "string" && url.includes("/123?") ? "123" : "456";
 
-  api
-    .mockResolvedValueOnce(
-      Response.json({ data: [{ participants: { data: participants } }] }),
-    )
-    .mockResolvedValueOnce(Response.json({ id: "456", username: "second" }));
+    return Response.json({
+      id,
+      username: id === "123" ? "_test.user_" : "second",
+      profile_pic: id === "123" ? picture : "https://evil.example/track",
+    });
+  });
 
-  expect(await instagramHandles(tenant)).toEqual({
+  const first = await inboxSnapshot(who);
+  expect(first.names).toEqual({
     ["instagram:" + credentials.accountId]: "@letterdesk_test",
     "instagram:123": "@_test.user_",
     "instagram:456": "@second",
   });
+
+  expect(
+    first.messages.find((m) => m.sender === "instagram:123"),
+  ).toMatchObject({
+    senderLabel: "@_test.user_",
+    senderPicture: picture,
+  });
+
+  expect(
+    first.messages.find((m) => m.sender === "instagram:456")?.senderPicture,
+  ).toBeUndefined();
 
   expect((await rows()).map((row) => row.sender).sort()).toEqual([
     "instagram:123",
     "instagram:456",
   ]);
 
-  expect(await instagramHandles(await createTenant())).toEqual({});
+  api.mockReset();
+  expect((await inboxSnapshot(who)).messages).toEqual(first.messages);
+  expect(api).not.toHaveBeenCalled();
+  expect(
+    (await inboxSnapshot({ ...who, tenant: await createTenant() })).names,
+  ).toEqual({});
+});
+
+test("restricted profiles resolve through matching participants only", async () => {
+  const { tenant, api, post } = await setup();
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
+  await post([dm("first")]);
+  const participants = [
+    { id: "123", username: "test" },
+    { id: "888", username: "other" },
+  ];
+
+  api
+    .mockRejectedValueOnce(Error("restricted"))
+    .mockResolvedValueOnce(
+      Response.json({ data: [{ participants: { data: participants } }] }),
+    );
+
+  const snapshot = await inboxSnapshot({ tenant, team: randomUUID() });
+  expect(snapshot.messages[0].senderLabel).toBe("@test");
+  expect(snapshot.names["instagram:888"]).toBeUndefined();
 });
 
 test("concurrent DMs share one thread per sender and retries deduplicate", async () => {
@@ -309,6 +347,7 @@ test("a workspace with Resend replies to Instagram only through Graph", async ()
   expect(await saveChannel(tenant, mail)).toBe(true);
   await post([dm("a")]);
   vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
+  api.mockResolvedValueOnce(Response.json({ id: "123", username: "test" }));
   const snapshot = await inboxSnapshot({ tenant, team: randomUUID() });
   expect(snapshot.mailbox).toBe("test@example.org");
   expect(snapshot.instagram).toBe("instagram:" + credentials.accountId);
@@ -319,8 +358,8 @@ test("a workspace with Resend replies to Instagram only through Graph", async ()
   api.mockResolvedValueOnce(Response.json({ message_id: "sent-id" }));
   await deliver(tenant, version, id);
   await deliver(tenant, version, id);
-  expect(api).toHaveBeenCalledTimes(2);
-  const [url, options] = api.mock.calls[1];
+  expect(api).toHaveBeenCalledTimes(3);
+  const [url, options] = api.mock.calls[2];
   expect(url).toBe(
     "https://graph.facebook.com/v25.0/" + credentials.accountId + "/messages",
   );

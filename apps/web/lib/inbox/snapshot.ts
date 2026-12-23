@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 import { instagram, instagramAddress } from "@/lib/channels/instagram";
+import { inboxProfiles } from "@/lib/channels/instagram-profiles";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
@@ -14,6 +15,7 @@ import {
 } from "@letterdesk/database/schema";
 
 import { catalog } from "../decisions/store";
+import { displayAddress } from "./mail";
 
 // One consistent view prevents a poll from observing half of an inbound commit.
 export async function inboxSnapshot(who: { tenant: string; team: string }) {
@@ -87,7 +89,14 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
       "snapshot",
     );
 
+  const { names, pictures } = await inboxProfiles(
+    who.tenant,
+    direct?.enabled ? direct.config : undefined,
+    rows,
+  );
+
   return {
+    names,
     servers,
     channelMode: channel?.config.mode,
     recoverInstagram:
@@ -112,6 +121,9 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
       thread: m.thread,
       sender: m.sender,
       recipient: m.recipient,
+      senderLabel: displayAddress(m.sender, names),
+      recipientLabel: displayAddress(m.recipient, names),
+      senderPicture: pictures[m.sender],
       subject: m.subject,
       body: m.body,
       status: m.status,

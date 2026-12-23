@@ -36,7 +36,7 @@ test("Instagram handles are searchable and initials skip leading punctuation", (
   const groups = [[{ ...incoming, sender, senderLabel }]];
   assert.deepEqual(searchThreads(groups, "TEST.user"), groups);
   assert.equal(avatarInitial(senderLabel), "t");
-  assert.equal(displayAddress(sender), "Instagram · 5678");
+  assert.equal(displayAddress(sender), "Instagram user");
   assert.equal(displayAddress(incoming.sender), incoming.sender);
 });
 

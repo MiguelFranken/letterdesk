@@ -10,7 +10,7 @@ import { memo, useEffect, useRef } from "react";
 
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { Message } from "@/lib/inbox/mail";
-import { avatarInitial, displayAddress } from "@/lib/inbox/mail";
+import { displayAddress } from "@/lib/inbox/mail";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -25,6 +25,7 @@ import {
 } from "../conversation/settlement-timer";
 import { DecisionBadges } from "../conversation/thread-decisions";
 import { FilterMenu, FilterChips } from "./filters";
+import { ProfileAvatar } from "./profile-avatar";
 
 export function MailList({
   decisions,
@@ -256,7 +257,7 @@ const ThreadPreview = memo(function ThreadPreview({
     <>
       <span className="flex w-full items-center gap-2">
         <span className="grid size-5 shrink-0 place-items-center rounded-full bg-identity/10 text-[11px] font-medium text-identity uppercase">
-          {avatarInitial(sender)}
+          <ProfileAvatar label={sender} picture={incoming?.senderPicture} />
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-body group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
           {done ? settledTitle || "(No subject)" : sender}

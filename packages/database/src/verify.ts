@@ -4,6 +4,7 @@ import type { Client } from "pg";
 
 import {
   instagramRoutes,
+  instagramProfiles,
   messages,
   settlements,
   decisionPolicies,
@@ -33,6 +34,7 @@ export async function verifyProjection(client: Client) {
     .select()
     .from(messages)
     .leftJoin(instagramRoutes, sql`false`)
+    .leftJoin(instagramProfiles, sql`false`)
     .leftJoin(settlements, eq(messages.thread, settlements.thread))
     .leftJoin(decisionPolicies, sql`false`)
     .leftJoin(threadDecisions, sql`false`)
@@ -45,6 +47,7 @@ export async function verifyProjection(client: Client) {
 
 export async function verifyGrants(client: Client) {
   const tables = [
+    instagramProfiles,
     instagramRoutes,
     messages,
     settlements,

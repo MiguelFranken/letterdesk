@@ -127,6 +127,13 @@
       "when": 1798059546206,
       "tag": "0017_instagram_routes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798064918422,
+      "tag": "0018_instagram_profiles",
+      "breakpoints": true
     }
   ]
 }
