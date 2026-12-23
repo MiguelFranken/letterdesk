@@ -18,7 +18,9 @@ const preview = z.object({
   id: z.string().regex(/^br-/),
   name: z.string(),
   project_id: z.literal(project),
-  parent_id: z.literal(parent),
+  // Schema-only branches can be detached roots after the copy completes.
+  parent_id: z.literal(parent).nullish(),
+  created_at: z.string(),
   init_source: z.literal("parent-schema"),
   default: z.literal(false),
   expires_at: z.string(),
@@ -37,7 +39,7 @@ function neon(...args: Array<string>) {
     ).trim();
   } catch {
     throw Error(
-      "Neon command failed. Check CLI login and preview branch state.",
+      "Neon " + args[0] + " failed. Check CLI login and branch state.",
     );
   }
 }
@@ -45,10 +47,22 @@ function neon(...args: Array<string>) {
 async function prepare(id: string) {
   // A schema-only copy has tables but no migration ledger rows. Replay the
   // checked-in journal in an empty database without touching the parent.
-  neon("databases", "create", "--branch", id, "--name", database);
+  neon(
+    "databases",
+    "create",
+    "--branch",
+    id,
+    "--name",
+    database,
+    "--owner-name",
+    "letterdesk_owner",
+  );
+
   const connectionString = neon(
     "connection-string",
     id,
+    "--role-name",
+    "letterdesk_owner",
     "--database-name",
     database,
     "--ssl",
@@ -87,6 +101,18 @@ async function prepare(id: string) {
   }
 }
 
+function validateExpiry(branch: z.infer<typeof preview>) {
+  const created = Date.parse(branch.created_at);
+  const expires = Date.parse(branch.expires_at);
+  if (!(
+    expires > Date.now() &&
+    expires <= created + lifetime &&
+    expires <= Date.now() + lifetime
+  )) {
+    throw Error("Invalid Neon preview expiry");
+  }
+}
+
 async function main() {
   const [, , number, action] = process.argv;
   if (
@@ -113,11 +139,7 @@ async function main() {
       neon("branches", "delete", branch.id);
       console.log("Closed preview", branch.name);
     } else {
-      const remaining = Date.parse(branch.expires_at) - Date.now();
-      if (!(remaining > 0 && remaining <= lifetime)) {
-        throw Error("Existing branch is outside the preview lifetime");
-      }
-
+      validateExpiry(branch);
       console.log("Reusing preview", branch.name, "expires", branch.expires_at);
     }
 
@@ -150,11 +172,7 @@ async function main() {
   }
 
   try {
-    const expires = Date.parse(branch.expires_at);
-    if (!(expires > Date.now() && expires <= Date.now() + lifetime)) {
-      throw Error("Invalid Neon preview expiry");
-    }
-
+    validateExpiry(branch);
     await prepare(branch.id);
     console.log(
       "Verified preview",
@@ -171,10 +189,17 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error(
-    "Preview failed",
-    error instanceof Error ? error.message.split("\n")[0] : "",
-  );
+  if (error instanceof Error && error.name === "ZodError") {
+    console.error(
+      "Unexpected Neon response fields",
+      "Verify schema-only mode and expiration metadata",
+    );
+  } else {
+    console.error(
+      "Preview failed",
+      error instanceof Error ? error.message.split("\n")[0] : "",
+    );
+  }
 
   process.exitCode = 1;
 });
