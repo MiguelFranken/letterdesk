@@ -4,7 +4,7 @@ import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
 
-import { active, resendAdapter, saveChannel } from "@/lib/channels/resend";
+import { active, resendAdapter, writeChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
 import { requireIdentity } from "@/lib/workspace/session";
@@ -16,13 +16,13 @@ export async function configure(form: FormData) {
     throw Error("Forbidden");
   }
 
-  const ok = await saveChannel(who.tenant, form);
-  if (ok) {
+  const version = await writeChannel(who.tenant, form);
+  if (version) {
     revalidatePath("/settings", "layout");
     revalidatePath("/");
   }
 
-  return ok;
+  return version;
 }
 
 export async function sync() {

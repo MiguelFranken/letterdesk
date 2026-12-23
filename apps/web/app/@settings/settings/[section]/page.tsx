@@ -1,21 +1,25 @@
 import { desc } from "drizzle-orm";
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 
 import { Developer } from "@/app/settings/access/developer";
 import { DraftingSettings } from "@/app/settings/agent/drafting";
 import { MemorySettings } from "@/app/settings/agent/memory";
 import { AgentSettings } from "@/app/settings/agent/profile";
+import { Channels } from "@/app/settings/connections/channels";
 import { Connectors } from "@/app/settings/connections/connectors";
 import {
   ResendSettings,
   PasswordSettings,
 } from "@/app/settings/connections/forms";
 import { pages } from "@/app/settings/pages";
+import { SettingsPanel, SettingsSection } from "@/app/settings/shared";
+import { SettingsScope } from "@/app/settings/use-autosave";
 import { DecisionSettings } from "@/app/settings/workspace/decisions";
 import { TeamSettings } from "@/app/settings/workspace/team";
 import { ThemeToggle } from "@/components/workspace/controls";
 import { authUrl } from "@/lib/api/origin";
-import { catalog } from "@/lib/channels/catalog";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { policyFor } from "@/lib/decisions/store";
@@ -33,7 +37,7 @@ export default async function Settings({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ mcp?: string }>;
+  searchParams: Promise<{ mcp?: string; channel?: string }>;
 }) {
   const who = await identity();
   if (!who) {
@@ -86,103 +90,104 @@ export default async function Settings({
         : null,
     ]);
 
+  const resend =
+    section === "channels" &&
+    who.owner &&
+    (await searchParams).channel === "resend";
+
   return (
-    <div
-      key={section}
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
-    >
-      <div className="mx-auto max-w-3xl px-5 py-6 md:px-12 md:py-12">
-        <h1 className="text-2xl font-heading tracking-tight">{page.title}</h1>
-        <p className="mt-2 mb-6 text-ui text-muted-foreground">
-          {page.description}
-        </p>
-        {decisions && <DecisionSettings {...decisions} />}
-        {section === "developer" && <Developer />}
-        {section === "teams" && people && <TeamSettings {...people} />}
-        {drafting && groups && (
-          <DraftingSettings
-            {...drafting}
-            groups={groups}
-            initial={who.team}
-            servers={servers.map((s) => ({
-              id: s.id,
-              name: s.name,
-              reads: s.tools.filter((t) => t.mode === "allow" && t.readOnly)
-                .length,
-            }))}
-          />
-        )}
-        {section === "memory" && groups && (
-          <MemorySettings groups={groups} initial={who.team} />
-        )}
-        {profiles && groups && (
-          <AgentSettings
-            profiles={profiles}
-            groups={groups}
-            initial={who.team}
-          />
-        )}
-        {section === "connectors" && who.owner && (
-          <Connectors
-            servers={await list(who, true)}
-            status={(await searchParams).mcp}
-          />
-        )}
-        {section === "channels" && (
-          <div className="divide-y overflow-hidden rounded-xl border bg-panel">
-            {catalog.map((item) => (
-              <section key={item.id} className="p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-heading">{item.name}</h3>
-                  {!item.available ? (
-                    <span className="text-xs text-warning">
-                      Not yet implemented
-                    </span>
-                  ) : who.owner ? (
-                    <span
-                      className={
-                        channel?.enabled
-                          ? "text-xs text-identity"
-                          : "text-xs text-muted-foreground"
-                      }
-                    >
-                      {channel?.enabled ? "Active" : "Inactive"}
-                    </span>
-                  ) : null}
+    <SettingsScope value={who.tenant + ":" + who.userId}>
+      <div
+        key={section}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        <div className="mx-auto max-w-3xl px-5 py-6 md:px-12 md:py-12">
+          {resend && (
+            <Link
+              href="/settings/channels"
+              replace
+              scroll={false}
+              className="mb-4 inline-flex items-center gap-1 text-ui text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft size={16} /> Channels
+            </Link>
+          )}
+          <h1 className="text-2xl font-heading tracking-tight">
+            {resend ? "Resend" : page.title}
+          </h1>
+          <p className="mt-2 mb-6 text-ui text-muted-foreground">
+            {resend
+              ? "Receive email and send replies from one mailbox."
+              : page.description}
+          </p>
+          {decisions && <DecisionSettings {...decisions} />}
+          {section === "developer" && <Developer />}
+          {section === "teams" && people && <TeamSettings {...people} />}
+          {drafting && groups && (
+            <DraftingSettings
+              {...drafting}
+              groups={groups}
+              initial={who.team}
+              servers={servers.map((s) => ({
+                id: s.id,
+                name: s.name,
+                reads: s.tools.filter((t) => t.mode === "allow" && t.readOnly)
+                  .length,
+              }))}
+            />
+          )}
+          {section === "memory" && groups && (
+            <MemorySettings groups={groups} initial={who.team} />
+          )}
+          {profiles && groups && (
+            <AgentSettings
+              profiles={profiles}
+              groups={groups}
+              initial={who.team}
+            />
+          )}
+          {section === "connectors" && who.owner && (
+            <Connectors
+              servers={await list(who, true)}
+              status={(await searchParams).mcp}
+            />
+          )}
+          {resend && (
+            <ResendSettings
+              channel={channel?.summary ?? null}
+              base={authUrl()}
+              tenant={who.tenant}
+            />
+          )}
+          {section === "channels" && !resend && (
+            <Channels owner={who.owner} enabled={channel?.enabled ?? false} />
+          )}
+          {section === "account" && (
+            <div className="space-y-10 text-ui">
+              <SettingsPanel>
+                <div className="space-y-1 p-4 wrap-anywhere">
+                  <p className="font-medium">{who.email}</p>
+                  <p className="text-muted-foreground">
+                    {who.workspace} · {who.owner ? "Owner" : "Member"}
+                  </p>
                 </div>
-                <p className="mt-1 text-ui text-muted-foreground">
-                  {item.description}
-                </p>
-                {item.available &&
-                  (who.owner ? (
-                    <ResendSettings
-                      channel={channel?.summary ?? null}
-                      base={authUrl()}
-                      tenant={who.tenant}
-                    />
-                  ) : (
-                    <p className="mt-2 text-ui">
-                      Only workspace owners can manage channels.
+                <div className="flex items-center justify-between gap-3 p-4">
+                  <div>
+                    <p className="font-medium">Appearance</p>
+                    <p className="text-muted-foreground">
+                      Choose a theme for this browser.
                     </p>
-                  ))}
-              </section>
-            ))}
-          </div>
-        )}
-        {section === "account" && (
-          <>
-            <div className="flex items-center justify-between gap-3 border-y py-4">
-              <div className="min-w-0 wrap-anywhere">
-                <p>{who.workspace}</p>
-                <p className="text-ui text-muted-foreground">{who.email}</p>
-              </div>
-              <ThemeToggle />
+                  </div>
+                  <ThemeToggle />
+                </div>
+              </SettingsPanel>
+              <SettingsSection title="Security">
+                <PasswordSettings />
+              </SettingsSection>
             </div>
-            <h2 className="mt-8 mb-3 font-heading">Password</h2>
-            <PasswordSettings />
-          </>
-        )}
+          )}
+        </div>
       </div>
-    </div>
+    </SettingsScope>
   );
 }

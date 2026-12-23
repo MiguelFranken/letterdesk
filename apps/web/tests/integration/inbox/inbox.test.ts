@@ -183,8 +183,9 @@ test("only owners can reconfigure mail and manual sync queues unseen recipients 
   session.mockReturnValue({ tenant, owner: true });
   form.set("version", (await active(tenant)).version);
   form.set("mode", "manual");
-  expect(await configure(form)).toBe(true);
+  const written = await configure(form);
   const { version } = await active(tenant);
+  expect(written).toBe(version);
   const to = ["support@example.org"];
   const oldest = randomUUID();
   const newest = randomUUID();

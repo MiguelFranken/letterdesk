@@ -1,6 +1,8 @@
+import { ThemeProvider } from "next-themes";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
-import { ThemeProvider } from "next-themes";
+
+import { SettingsErrors } from "./settings/use-autosave";
 
 import "./globals.css";
 
@@ -27,6 +29,7 @@ export default function Layout({
         >
           {children}
           {settings}
+          <SettingsErrors />
         </ThemeProvider>
       </body>
     </html>

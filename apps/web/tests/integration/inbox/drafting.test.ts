@@ -114,7 +114,10 @@ async function setup() {
 test("a new team gets one draft, edits require a fresh member-bound confirmation and delivery is idempotent", async () => {
   const { tenant, owner, settings, mail, config } = await setup();
   const instructions = "## Follow-up\n\n- **Confirm** the location";
-  expect(await saveDraftSettings({ ...config, instructions })).toBe(true);
+  expect(await saveDraftSettings({ ...config, instructions })).toEqual(
+    expect.any(String),
+  );
+
   expect(settings.enabled).toBe(true);
   const [job] = await saveIncoming(tenant, mail);
   expect(await saveIncoming(tenant, mail)).toEqual([job]);
@@ -210,12 +213,15 @@ test("new mail supersedes older runs and drafts, opt-out and tenant boundaries a
   const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
   const other = await setup();
   await expect(discardDraft(d.id, d.version)).rejects.toThrow("Draft changed");
-  expect(await saveDraftSettings(config)).toBe(false);
+  expect(await saveDraftSettings(config)).toBeNull();
   session.mockReturnValue({ ...owner, owner: false });
   await expect(saveDraftSettings(config)).rejects.toThrow("Forbidden");
   session.mockReturnValue(owner);
   await discardDraft(d.id, d.version);
-  expect(await saveDraftSettings({ ...config, enabled: false })).toBe(true);
+  expect(await saveDraftSettings({ ...config, enabled: false })).toEqual(
+    expect.any(String),
+  );
+
   expect(await saveIncoming(tenant, { ...mail, id: randomUUID() })).toEqual([]);
   expect(other.settings.enabled).toBe(true);
 });
@@ -248,8 +254,8 @@ test("full thread snapshot and selected read tools are bound to an active run", 
     saveDraftSettings({ ...config, connectorIds: [randomUUID()] }),
   ).rejects.toThrow("Unknown server");
 
-  expect(await saveDraftSettings({ ...config, connectorIds: [a.id] })).toBe(
-    true,
+  expect(await saveDraftSettings({ ...config, connectorIds: [a.id] })).toEqual(
+    expect.any(String),
   );
 
   const [job] = await saveIncoming(tenant, mail);

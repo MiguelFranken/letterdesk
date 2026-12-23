@@ -40,10 +40,10 @@ export async function saveDraftSettings(input: z.infer<typeof draftInput>) {
       .update(draftSettings)
       .set({ ...data, version: crypto.randomUUID() })
       .where(and(eq(draftSettings.id, id), eq(draftSettings.version, version)))
-      .returning({ id: draftSettings.id });
+      .returning({ version: draftSettings.version });
   });
 
   revalidatePath("/settings", "layout");
 
-  return !!updated.length;
+  return updated[0]?.version ?? null;
 }

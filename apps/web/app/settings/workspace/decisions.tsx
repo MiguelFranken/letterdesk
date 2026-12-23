@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Plus } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import { fields } from "@/lib/decisions/types";
 import type { Policy } from "@letterdesk/database/policy";
@@ -9,6 +9,9 @@ import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 
 import { configureDecisions } from "../../actions/decision-actions";
+import { typingDelay } from "../autosave";
+import { SettingsPanel, SettingsSection } from "../shared";
+import { pendingWrites, useAutosave } from "../use-autosave";
 
 const titles = {
   topic: "Tag conversations",
@@ -20,6 +23,8 @@ type Tag = Policy["tags"][number];
 
 const control = "rounded-md border bg-background px-2 py-1.5 text-ui";
 
+const writes = pendingWrites<Policy>();
+
 export function DecisionSettings({
   config,
   version,
@@ -27,40 +32,65 @@ export function DecisionSettings({
   config: Policy;
   version: string | null;
 }) {
-  const [policy, setPolicy] = useState(config);
-  const [saved, setSaved] = useState(config);
-  const [revision, setRevision] = useState(version);
-  const [notice, setNotice] = useState("");
-  const [busy, start] = useTransition();
+  const {
+    value: policy,
+    saved,
+    update: change,
+  } = useAutosave(
+    writes,
+    "decisions",
+    { value: config, version },
+    async (next, previous) => {
+      const result = await configureDecisions(next, previous.version);
+      if (!result.version) {
+        throw Error(result.error);
+      }
 
-  function update(patch: Partial<Policy>) {
-    setNotice("");
-    setPolicy({ ...policy, ...patch });
+      return { value: next, version: result.version };
+    },
+    "Couldn’t save inbox settings. Previous settings restored. Check the time zone and tag names.",
+  );
+
+  const [drafts, setDrafts] = useState<Array<Tag>>([]);
+
+  function update(patch: Partial<Policy>, delay = 0) {
+    change({ ...policy, ...patch }, delay);
   }
 
   function editTag(id: string, patch: Partial<Tag>) {
-    update({
-      tags: policy.tags.map((tag) =>
-        tag.id === id ? { ...tag, ...patch } : tag,
-      ),
-    });
-  }
+    const draft = drafts.find((tag) => tag.id === id);
+    if (draft) {
+      const next = { ...draft, ...patch };
+      if (!next.name.trim() || !next.criteria.trim()) {
+        setDrafts(drafts.map((tag) => (tag.id === id ? next : tag)));
 
-  function savedTag(tag: Tag) {
-    return saved.tags.find((saved) => saved.id === tag.id);
-  }
+        return;
+      }
 
-  function archiveOrRemove(tag: Tag) {
-    const saved = savedTag(tag);
-    if (!saved) {
-      update({ tags: policy.tags.filter((item) => item.id !== tag.id) });
+      setDrafts(drafts.filter((tag) => tag.id !== id));
+      update({ tags: [...policy.tags, next] }, typingDelay);
 
       return;
     }
 
+    const tags = policy.tags.map((tag) =>
+      tag.id === id ? { ...tag, ...patch } : tag,
+    );
+
+    update({ tags }, patch.archived === undefined ? typingDelay : 0);
+  }
+
+  function archive(tag: Tag) {
+    if (drafts.includes(tag)) {
+      setDrafts(drafts.filter((item) => item.id !== tag.id));
+
+      return;
+    }
+
+    const previous = saved.value.tags.find((item) => item.id === tag.id);
     editTag(tag.id, {
-      name: tag.name.trim() || saved.name,
-      criteria: tag.criteria.trim() || saved.criteria,
+      name: tag.name.trim() || previous?.name || "",
+      criteria: tag.criteria.trim() || previous?.criteria || "",
       archived: !tag.archived,
     });
   }
@@ -74,24 +104,7 @@ export function DecisionSettings({
       archived: false,
     };
 
-    update({ tags: [...policy.tags, tag] });
-  }
-
-  function save() {
-    start(async () => {
-      try {
-        const result = await configureDecisions(policy, revision);
-        if (result.version) {
-          setSaved(policy);
-          setRevision(result.version);
-          setNotice("Settings saved.");
-        } else {
-          setNotice(result.error ?? "Could not save settings.");
-        }
-      } catch {
-        setNotice("Could not save settings. Reload and try again.");
-      }
-    });
+    setDrafts([...drafts, tag]);
   }
 
   const descriptions = {
@@ -103,12 +116,10 @@ export function DecisionSettings({
         : "Check whether a follow-up still needs a reply.",
   };
 
-  const changed = JSON.stringify(policy) !== JSON.stringify(saved);
-
   return (
-    <form action={save} className="space-y-5 text-ui">
-      <fieldset disabled={busy} className="space-y-6">
-        <div className="divide-y rounded-xl border bg-panel">
+    <div className="space-y-10 text-ui">
+      <div className="space-y-2">
+        <SettingsPanel>
           {fields.map((field) => (
             <label
               key={field}
@@ -139,60 +150,45 @@ export function DecisionSettings({
                 className="max-w-56"
                 value={policy.zone}
                 placeholder="Europe/Berlin"
-                onChange={(event) => update({ zone: event.target.value })}
+                onChange={(event) =>
+                  update({ zone: event.target.value }, typingDelay)
+                }
                 required
               />
             </label>
           )}
-        </div>
-
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-heading text-lg">Topic tags</h2>
-            <Button type="button" variant="outline" onClick={addTag}>
-              <Plus size={15} /> Add tag
-            </Button>
-          </div>
-          {policy.tags.length === 0 ? (
-            <p className="text-muted-foreground">
-              Add a topic you often hear about, like bookings or gift cards.
-            </p>
-          ) : (
-            <div className="divide-y rounded-xl border bg-panel">
-              {policy.tags.map((tag) => (
-                <TagEditor
-                  key={tag.id}
-                  tag={tag}
-                  isNew={!savedTag(tag)}
-                  edit={(patch) => editTag(tag.id, patch)}
-                  archive={() => archiveOrRemove(tag)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      </fieldset>
-      <details className="text-muted-foreground">
-        <summary className="cursor-pointer">How AI uses conversations</summary>
-        <p className="mt-2">
-          AI reviews the emails in a conversation for the tasks you turn on.
-          Private notes and unsent drafts stay out of this review.
+        </SettingsPanel>
+        <p className="text-xs text-muted-foreground">
+          Changes dismiss pending suggestions and stop active timers.
         </p>
-      </details>
-      <div className="sticky bottom-0 space-y-2 border-t bg-background py-3">
-        {changed && (
-          <p className="text-muted-foreground">
-            Saving dismisses pending suggestions and stops active timers.
-          </p>
-        )}
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy || !changed}>
-            {busy ? "Saving…" : "Save changes"}
-          </Button>
-          <span role="status">{notice}</span>
-        </div>
       </div>
-    </form>
+      <SettingsSection
+        title="Topic tags"
+        action={
+          <Button type="button" variant="outline" onClick={addTag}>
+            <Plus size={15} /> Add tag
+          </Button>
+        }
+      >
+        {policy.tags.length + drafts.length === 0 ? (
+          <p className="text-muted-foreground">
+            Add a topic you often hear about, like bookings or gift cards.
+          </p>
+        ) : (
+          <SettingsPanel>
+            {[...policy.tags, ...drafts].map((tag) => (
+              <TagEditor
+                key={tag.id}
+                tag={tag}
+                isNew={drafts.includes(tag)}
+                edit={(patch) => editTag(tag.id, patch)}
+                archive={() => archive(tag)}
+              />
+            ))}
+          </SettingsPanel>
+        )}
+      </SettingsSection>
+    </div>
   );
 }
 

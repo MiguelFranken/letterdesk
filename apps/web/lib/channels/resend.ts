@@ -48,4 +48,5 @@ export const resendAdapter = {
   }),
 };
 
-export const { readChannel, active, saveChannel } = channelStore(resendAdapter);
+export const { readChannel, active, saveChannel, writeChannel } =
+  channelStore(resendAdapter);

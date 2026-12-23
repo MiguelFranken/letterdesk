@@ -51,7 +51,7 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
     return row;
   }
 
-  async function saveChannel(tenant: string, input: FormData) {
+  async function writeChannel(tenant: string, input: FormData) {
     const current = await readChannel(tenant);
     if ((input.get("version") || "") !== (current?.version ?? "")) {
       return false;
@@ -84,9 +84,13 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
             .onConflictDoNothing()
             .returning({ version: channels.version });
 
-      return result.length === 1;
+      return result[0]?.version ?? false;
     });
   }
 
-  return { readChannel, active, saveChannel };
+  async function saveChannel(tenant: string, input: FormData) {
+    return Boolean(await writeChannel(tenant, input));
+  }
+
+  return { readChannel, active, saveChannel, writeChannel };
 }

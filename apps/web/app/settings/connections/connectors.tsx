@@ -8,6 +8,9 @@ import type { list } from "@/lib/mcp/store";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 
+import { typingDelay } from "../autosave";
+import { SettingsPanel } from "../shared";
+import { pendingWrites, useAutosave } from "../use-autosave";
 import { connectorAction } from "./connector-actions";
 
 type Action = Parameters<typeof connectorAction>[0];
@@ -80,7 +83,7 @@ export function Connectors({
           setNotice(
             "Couldn’t connect to this server. Check the URL and ask the provider to allow new connections, then try again.",
           );
-        } else {
+        } else if (typeof result.message === "string") {
           setNotice(result.message);
         }
 
@@ -99,9 +102,9 @@ export function Connectors({
   }
 
   return (
-    <section id="connectors" className="mt-8 scroll-mt-6">
+    <section id="connectors" className="scroll-mt-6 text-ui">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-base font-heading">MCP servers</h2>
+        <h2 className="text-lg font-heading">MCP servers</h2>
         <Button
           disabled={pending}
           variant="outline"
@@ -114,7 +117,7 @@ export function Connectors({
           Add server
         </Button>
       </div>
-      <div className="divide-y rounded-xl border bg-panel">
+      <SettingsPanel>
         {!servers.length && (
           <div className="p-5">
             <h3 className="font-medium">No MCP servers</h3>
@@ -125,115 +128,9 @@ export function Connectors({
           </div>
         )}
         {servers.map((s) => (
-          <details key={s.id} className="group">
-            <summary className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted">
-              <Server className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{s.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {s.url}
-                </span>
-              </span>
-              <span
-                className={
-                  s.status === "connected"
-                    ? "text-xs text-identity"
-                    : "text-xs text-muted-foreground"
-                }
-              >
-                {labels[s.status]}
-              </span>
-              <ChevronRight className="size-4 group-open:rotate-90" />
-            </summary>
-            <div className="space-y-4 border-t p-4">
-              <div className="flex flex-wrap gap-2">
-                {s.status !== "failed" && s.status !== "pending" && (
-                  <Button
-                    disabled={pending}
-                    variant="outline"
-                    onClick={() => run({ kind: "test", id: s.id })}
-                  >
-                    {s.status === "disabled"
-                      ? "Test and enable"
-                      : "Test connection"}
-                  </Button>
-                )}
-                <Button
-                  disabled={pending}
-                  variant="outline"
-                  onClick={() => run({ kind: "authorize", id: s.id })}
-                >
-                  Reconnect
-                </Button>
-                {s.status === "connected" && (
-                  <Button
-                    disabled={pending}
-                    variant="ghost"
-                    onClick={() => run({ kind: "disable", id: s.id })}
-                  >
-                    Disable
-                  </Button>
-                )}
-                <Button
-                  disabled={pending}
-                  variant="ghost"
-                  className="text-destructive"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Remove " + s.name + " for everyone in this workspace?",
-                      )
-                    ) {
-                      run({ kind: "remove", id: s.id });
-                    }
-                  }}
-                >
-                  <Trash2 />
-                  Remove
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {s.tools.length} tools
-              </p>
-              {s.status === "connected" && (
-                <form
-                  key={s.version}
-                  className="space-y-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const form = new FormData(e.currentTarget);
-                    run({
-                      kind: "configure",
-                      id: s.id,
-                      version: s.version,
-                      name: textField(form, "name"),
-                      modes: s.tools.map((t, i) => ({
-                        name: t.name,
-                        mode: toolMode(form.get("tool" + i)),
-                      })),
-                    });
-                  }}
-                >
-                  <label className="block text-ui">
-                    Connection name
-                    <Input
-                      required
-                      className="mt-1"
-                      name="name"
-                      maxLength={64}
-                      defaultValue={s.name}
-                    />
-                  </label>
-                  <ToolPermissions tools={s.tools} />
-                  <Button disabled={pending} type="submit">
-                    Save changes
-                  </Button>
-                </form>
-              )}
-            </div>
-          </details>
+          <Connector key={s.id} server={s} pending={pending} run={run} />
         ))}
-      </div>
+      </SettingsPanel>
       <p
         role="status"
         className="mt-2 flex items-center gap-2 text-ui text-muted-foreground"
@@ -321,9 +218,152 @@ export function Connectors({
   );
 }
 
-function ToolPermissions({ tools }: { tools: Rows[number]["tools"] }) {
+const writes = pendingWrites<Pick<Rows[number], "name" | "tools">>();
+
+function Connector({
+  server: s,
+  pending,
+  run,
+}: {
+  server: Rows[number];
+  pending: boolean;
+  run: (action: Action) => void;
+}) {
+  const { value, update } = useAutosave(
+    writes,
+    "connector:" + s.id,
+    { value: { name: s.name, tools: s.tools }, version: s.version },
+    async (next, saved) => {
+      const result = await connectorAction({
+        kind: "configure",
+        id: s.id,
+        version: saved.version ?? "",
+        name: next.name,
+        modes: next.tools.map(({ name, mode }) => ({ name, mode })),
+      });
+
+      if (!result.message || typeof result.message === "string") {
+        throw Error("Connector unavailable");
+      }
+
+      return {
+        value: { ...next, name: next.name.trim() },
+        version: result.message.version,
+      };
+    },
+    "Couldn’t update the connector. Previous permissions and name restored.",
+  );
+
+  function setModes(modes: Array<Mode>) {
+    const tools = value.tools.map((tool, index) => ({
+      ...tool,
+      mode: modes[index],
+    }));
+
+    update({ ...value, tools });
+  }
+
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted">
+        <Server className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{value.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {s.url}
+          </span>
+        </span>
+        <span
+          className={
+            s.status === "connected"
+              ? "text-xs text-identity"
+              : "text-xs text-muted-foreground"
+          }
+        >
+          {labels[s.status]}
+        </span>
+        <ChevronRight className="size-4 group-open:rotate-90" />
+      </summary>
+      <div className="space-y-4 border-t p-4">
+        <div className="flex flex-wrap gap-2">
+          {s.status !== "failed" && s.status !== "pending" && (
+            <Button
+              disabled={pending}
+              variant="outline"
+              onClick={() => run({ kind: "test", id: s.id })}
+            >
+              {s.status === "disabled" ? "Test and enable" : "Test connection"}
+            </Button>
+          )}
+          <Button
+            disabled={pending}
+            variant="outline"
+            onClick={() => run({ kind: "authorize", id: s.id })}
+          >
+            Reconnect
+          </Button>
+          {s.status === "connected" && (
+            <Button
+              disabled={pending}
+              variant="ghost"
+              onClick={() => run({ kind: "disable", id: s.id })}
+            >
+              Disable
+            </Button>
+          )}
+          <Button
+            disabled={pending}
+            variant="ghost"
+            className="text-destructive"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Remove " + s.name + " for everyone in this workspace?",
+                )
+              ) {
+                run({ kind: "remove", id: s.id });
+              }
+            }}
+          >
+            <Trash2 />
+            Remove
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">{s.tools.length} tools</p>
+        {s.status === "connected" && (
+          <div className="space-y-3">
+            <label className="block text-ui">
+              Connection name
+              <Input
+                required
+                className="mt-1"
+                name="name"
+                maxLength={64}
+                value={value.name}
+                onChange={(event) =>
+                  update({ ...value, name: event.target.value }, typingDelay)
+                }
+              />
+            </label>
+            <ToolPermissions tools={value.tools} setModes={setModes} />
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+type Mode = Rows[number]["tools"][number]["mode"];
+
+function ToolPermissions({
+  tools,
+  setModes,
+}: {
+  tools: Rows[number]["tools"];
+  setModes: (modes: Array<Mode>) => void;
+}) {
   const [query, setQuery] = useState("");
-  const [modes, setModes] = useState(() => tools.map((t) => t.mode));
+  const modes = tools.map((tool) => tool.mode);
   const count = modes.filter((m) => m === "allow" || m === "chat").length;
   const match = (name: string) =>
     name.toLowerCase().includes(query.trim().toLowerCase());

@@ -9,6 +9,8 @@ import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 
 import { changeTeam } from "../../actions/team-actions";
+import { typingDelay } from "../autosave";
+import { pendingWrites, useAutosave } from "../use-autosave";
 
 export function TeamSettings({ groups, members, invites, owner }: Roster) {
   const [pending, start] = useTransition();
@@ -22,11 +24,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
       try {
         const result = await changeTeam(action);
         setInvite("");
-        setStatus(
-          result
-            ? "Invitation sent. It expires in 24 hours."
-            : "Changes saved.",
-        );
+        setStatus(result ? "Invitation sent. It expires in 24 hours." : "");
       } catch {
         setStatus(
           action.kind === "invite"
@@ -38,8 +36,8 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
   }
 
   return (
-    <section className="mt-8">
-      <h2 className="flex items-center gap-2 font-heading">
+    <section className="text-ui">
+      <h2 className="flex items-center gap-2 font-heading text-lg">
         <Users size={16} />
         Members
       </h2>
@@ -50,30 +48,19 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
         {groups.map((group) => (
           <div key={group.id} className="rounded-xl border bg-panel px-4">
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <h3 className="font-medium wrap-anywhere">{group.name}</h3>
+              {owner ? (
+                <TeamName group={group} />
+              ) : (
+                <h3 className="font-medium wrap-anywhere">{group.name}</h3>
+              )}
               {owner && (
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      const name = prompt("Team name", group.name)?.trim();
-                      if (name) {
-                        run({ kind: "rename", team: group.id, name });
-                      }
-                    }}
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      setInvite(invite === group.id ? "" : group.id)
-                    }
-                  >
-                    <UserPlus />
-                    Invite
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => setInvite(invite === group.id ? "" : group.id)}
+                >
+                  <UserPlus />
+                  Invite
+                </Button>
               )}
             </div>
             {invite === group.id && (
@@ -208,5 +195,32 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
         {status}
       </p>
     </section>
+  );
+}
+
+const writes = pendingWrites<string>();
+
+function TeamName({ group }: { group: Roster["groups"][number] }) {
+  const { value, update } = useAutosave(
+    writes,
+    "team:" + group.id,
+    { value: group.name, version: null },
+    async (name) => {
+      await changeTeam({ kind: "rename", team: group.id, name });
+
+      return { value: name.trim(), version: null };
+    },
+    "Couldn’t rename the team. Previous name restored.",
+  );
+
+  return (
+    <Input
+      aria-label="Team name"
+      className="max-w-60 font-medium"
+      value={value}
+      required
+      maxLength={80}
+      onChange={(event) => update(event.target.value, typingDelay)}
+    />
   );
 }

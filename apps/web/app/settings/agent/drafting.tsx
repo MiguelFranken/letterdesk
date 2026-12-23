@@ -1,14 +1,16 @@
 "use client";
 
-import { PenLine, Server, LoaderCircle } from "lucide-react";
+import { PenLine, Server } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
-import { textField } from "@/lib/form";
 import type { draftSettings } from "@letterdesk/database/schema";
 import { Button } from "@letterdesk/ui/components/button";
 import { MarkdownEditor } from "@letterdesk/ui/patterns/editor/markdown-editor";
 
+import { typingDelay } from "../autosave";
+import { TeamSelect, SettingsPanel } from "../shared";
+import { pendingWrites, useAutosave } from "../use-autosave";
 import { saveDraftSettings } from "./draft-actions";
 
 type DraftConfig = typeof draftSettings.$inferSelect;
@@ -35,7 +37,6 @@ export function DraftingSettings({
 }) {
   const [team, setTeam] = useState(initial);
   const [log, setLog] = useState(false);
-  const [notice, setNotice] = useState("");
   const settings = configs.find((item) => item.teamId === team);
   const entries = history.filter((h) => h.settingsId === settings?.id);
 
@@ -55,21 +56,7 @@ export function DraftingSettings({
             </Button>
           ))}
         </div>
-        <select
-          aria-label="Drafting team"
-          className="max-w-52 rounded-md border bg-panel px-2 py-1 text-ui"
-          value={team}
-          onChange={(e) => {
-            setTeam(e.target.value);
-            setNotice("");
-          }}
-        >
-          {groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
+        <TeamSelect groups={groups} team={team} onChange={setTeam} />
       </div>
       {settings && (
         <div className="mt-7">
@@ -82,7 +69,7 @@ export function DraftingSettings({
             and sends it.
           </p>
           {log ? (
-            <div className="divide-y rounded-xl border bg-panel text-ui">
+            <SettingsPanel>
               {!entries.length && (
                 <p className="p-5 text-muted-foreground">
                   No drafts processed yet. New customer messages will appear
@@ -114,14 +101,12 @@ export function DraftingSettings({
                   </div>
                 </div>
               ))}
-            </div>
+            </SettingsPanel>
           ) : (
             <DraftForm
-              key={settings.version}
+              key={settings.id}
               settings={settings}
               servers={servers}
-              notice={notice}
-              notify={setNotice}
             />
           )}
         </div>
@@ -132,101 +117,106 @@ export function DraftingSettings({
 
 const instructionLimit = 8000;
 
+const writes =
+  pendingWrites<
+    Pick<DraftConfig, "enabled" | "instructions" | "connectorIds">
+  >();
+
 function DraftForm({
   settings,
   servers,
-  notice,
-  notify,
 }: {
   settings: DraftConfig;
   servers: Array<ServerOption>;
-  notice: string;
-  notify: (message: string) => void;
 }) {
-  const [tooLong, setTooLong] = useState(false);
-  const [enabled, toggle] = useState(settings.enabled);
-  const [busy, start] = useTransition();
+  const { value, update, reset } = useAutosave(
+    writes,
+    "draft:" + settings.id,
+    {
+      version: settings.version,
+      value: {
+        enabled: settings.enabled,
+        instructions: settings.instructions,
+        connectorIds: settings.connectorIds,
+      },
+    },
+    async (next, saved) => {
+      const version = await saveDraftSettings({
+        ...next,
+        version: saved.version ?? "",
+        id: settings.id,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+
+      if (!version) {
+        throw Error("Draft settings changed");
+      }
+
+      return { value: next, version };
+    },
+    "Couldn’t save draft settings. Previous settings restored. Reload to check for changes.",
+  );
+
+  const { enabled, connectorIds } = value;
+
+  function toggleConnector(id: string) {
+    const next = connectorIds.includes(id)
+      ? connectorIds.filter((item) => item !== id)
+      : [...connectorIds, id];
+
+    update({ ...value, connectorIds: next });
+  }
 
   return (
-    <form
-      className="space-y-6 text-ui"
-      onChange={() => notify("")}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (tooLong) {
-          return;
-        }
-
-        const form = new FormData(e.currentTarget);
-        start(async () => {
-          try {
-            const ok = await saveDraftSettings({
-              id: settings.id,
-              version: settings.version,
-              enabled,
-              zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              instructions: textField(form, "instructions"),
-              connectorIds: form.getAll("connectorIds").map(String),
-            });
-
-            notify(
-              ok
-                ? "Draft settings saved."
-                : "Settings changed. Reload to review the latest version.",
-            );
-          } catch {
-            notify("Could not save. Check your connections and try again.");
-          }
-        });
-      }}
-    >
-      <button
-        type="button"
-        className="flex items-center gap-2"
-        role="switch"
-        aria-label="Draft a reply"
-        aria-checked={enabled}
-        onClick={() => {
-          toggle(!enabled);
-          notify("");
-        }}
-      >
-        <span
-          className={
-            enabled
-              ? "rounded-full bg-identity p-1"
-              : "rounded-full bg-selected p-1"
-          }
+    <div className="space-y-6 text-ui">
+      <SettingsPanel>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 p-4"
+          role="switch"
+          aria-label="Draft a reply"
+          aria-checked={enabled}
+          onClick={() => update({ ...value, enabled: !enabled })}
         >
-          <span className="block w-6">
-            <span
-              className={
-                "block size-3 rounded-full bg-background motion-safe:transition-transform motion-safe:duration-150 " +
-                (enabled ? "translate-x-3" : "")
-              }
-            />
+          <span
+            className={
+              enabled
+                ? "rounded-full bg-identity p-1"
+                : "rounded-full bg-selected p-1"
+            }
+          >
+            <span className="block w-6">
+              <span
+                className={
+                  "block size-3 rounded-full bg-background motion-safe:transition-transform motion-safe:duration-150 " +
+                  (enabled ? "translate-x-3" : "")
+                }
+              />
+            </span>
           </span>
-        </span>
-        {enabled ? "Enabled" : "Disabled"}
-      </button>
-      <MarkdownEditor
-        name="instructions"
-        label="Additional instructions"
-        defaultValue={settings.instructions}
-        maxLength={instructionLimit}
-        placeholder="Use the team’s instructions and tone of voice…"
-        onChange={(value) => {
-          setTooLong(value.length > instructionLimit);
-          notify("");
-        }}
-      />
+          {enabled ? "Enabled" : "Disabled"}
+        </button>
+        <div className="p-4">
+          <MarkdownEditor
+            key={reset}
+            name="instructions"
+            label="Additional instructions"
+            defaultValue={value.instructions}
+            maxLength={instructionLimit}
+            placeholder="Use the team’s instructions and tone of voice…"
+            onChange={(instructions) =>
+              update({ ...value, instructions }, typingDelay)
+            }
+          />
+        </div>
+      </SettingsPanel>
       <fieldset>
         <legend className="font-medium">MCP connectors</legend>
         <p className="mt-1 mb-3 text-muted-foreground">
           Only allowed read-only tools can run automatically. Tools that require
           approval stay off.
         </p>
-        <div className="divide-y rounded-xl border bg-panel">
+        <SettingsPanel>
           {!servers.length && (
             <Link
               replace
@@ -248,22 +238,14 @@ function DraftForm({
                 name="connectorIds"
                 type="checkbox"
                 className="accent-identity"
-                defaultChecked={settings.connectorIds.includes(s.id)}
+                checked={connectorIds.includes(s.id)}
+                onChange={() => toggleConnector(s.id)}
                 value={s.id}
               />
             </label>
           ))}
-        </div>
+        </SettingsPanel>
       </fieldset>
-      <div className="flex items-center justify-between gap-3">
-        <span role="status" className="text-muted-foreground">
-          {notice}
-        </span>
-        <Button disabled={busy || tooLong} type="submit">
-          {busy && <LoaderCircle className="motion-safe:animate-spin" />}Save
-          draft settings
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }
