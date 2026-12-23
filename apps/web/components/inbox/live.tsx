@@ -11,8 +11,9 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import type { DehydratedState } from "@tanstack/react-query";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 
+import { pollInstagram } from "@/app/actions/channel-actions";
 import type { privateRouter } from "@/lib/api/inbox";
 
 import { Desk } from "./desk";
@@ -54,6 +55,31 @@ function LiveInbox({ account }: { account: Account }) {
     // A second revision check must not cancel a slow inbox download.
     void refetch({ cancelRefetch: false });
   }, [refetch]);
+
+  useEffect(() => {
+    if (!data.recoverInstagram) {
+      return;
+    }
+
+    function check() {
+      if (!document.hidden) {
+        void pollInstagram()
+          .then(refresh)
+          .catch(() => {
+            // A temporary connection failure is retried at the next interval.
+          });
+      }
+    }
+
+    check();
+    const timer = setInterval(check, 120_000);
+    document.addEventListener("visibilitychange", check);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [data.recoverInstagram, refresh]);
 
   return <Desk {...data} account={account} onRevision={refresh} />;
 }

@@ -45,7 +45,11 @@ export function verifySignature(
 }
 
 export function directMessages(body: Buffer) {
-  const payload = envelope.parse(JSON.parse(body.toString("utf8")));
+  return normalizeMessages(JSON.parse(body.toString("utf8")));
+}
+
+export function normalizeMessages(data: unknown) {
+  const payload = envelope.parse(data);
   const messages: Array<z.infer<typeof inbound> & { accountId: string }> = [];
 
   for (const entry of payload.entry) {

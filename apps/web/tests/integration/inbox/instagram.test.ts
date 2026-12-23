@@ -12,6 +12,7 @@ import {
   refreshSubscription,
 } from "@/lib/channels/instagram";
 import { beginLogin, finishLogin } from "@/lib/channels/instagram-login";
+import { recoverInstagram } from "@/lib/channels/instagram-recovery";
 import { saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
@@ -57,6 +58,7 @@ async function setup() {
   expect(await connect(tenant, null, credentials)).toBe(true);
   const { version, summary } = await instagram.active(tenant);
   expect(summary).toEqual({
+    recovering: false,
     version,
     enabled: true,
     accountId: credentials.accountId,
@@ -185,6 +187,64 @@ test("inbox checks survive an unexpected app listing without exposing data", asy
   expect(await refreshSubscription(tenant, version)).toBe(
     "renewed.unknown.readable",
   );
+});
+
+test("recovery requires activation, checks recipients and deduplicates webhook retries", async () => {
+  const { tenant, version, post, rows, api } = await setup();
+  expect(await recoverInstagram(tenant)).toBe("idle");
+  const time = new Date().toISOString();
+  const item = {
+    id: "recovered",
+    from: { id: "123" },
+    to: { data: [{ id: credentials.accountId }] },
+    message: "Recent test",
+    created_time: time,
+  };
+
+  api
+    .mockResolvedValueOnce(
+      Response.json({ data: [{ id: "thread", updated_time: time }] }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        data: [
+          item,
+          { ...item, id: "old", created_time: "2020-01-01T10:00:00Z" },
+          { ...item, id: "wrong", to: { data: [{ id: "999" }] } },
+          { ...item, id: "outgoing", from: { id: credentials.accountId } },
+        ],
+      }),
+    );
+
+  expect(await recoverInstagram(tenant, { version, enabled: true })).toBe(
+    "received",
+  );
+
+  expect(await rows()).toHaveLength(1);
+  await post([dm("recovered")]);
+  expect(await rows()).toHaveLength(1);
+  expect(await recoverInstagram(tenant)).toBe("idle");
+  await recoverInstagram(tenant, { version, enabled: false });
+  expect((await instagram.active(tenant)).summary.recovering).toBe(false);
+  expect(api).toHaveBeenCalledTimes(3);
+});
+
+test("recovery keeps its cursor on provider errors and advances on quiet inboxes", async () => {
+  const { tenant, version, api } = await setup();
+  const change = { version, enabled: true };
+  api
+    .mockResolvedValueOnce(
+      Response.json({ error: { code: 10 } }, { status: 403 }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: [] }));
+
+  expect(await recoverInstagram(tenant, change)).toBe("graph10");
+  expect(await recoverInstagram(tenant, change)).toBe("quiet");
+  expect(
+    await recoverInstagram(tenant, { ...change, version: randomUUID() }),
+  ).toBe("idle");
+
+  expect(api).toHaveBeenCalledTimes(3);
 });
 
 test("concurrent DMs share one thread per sender and retries deduplicate", async () => {
