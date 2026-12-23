@@ -109,7 +109,8 @@ export function InstagramSettings({
         <p className="text-muted-foreground">
           Everyone in {workspace} with inbox access can read new direct
           messages. Workspace automations apply. You can reply within 24 hours
-          of the latest incoming message.{" "}
+          of the latest incoming message. If Meta asks you to select a Facebook
+          Page, choose only the Page linked to this Instagram account.{" "}
           <Link
             className="underline underline-offset-4"
             href="/privacy-policy#instagram"
