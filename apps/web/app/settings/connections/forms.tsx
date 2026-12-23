@@ -2,12 +2,22 @@
 
 import { useState, useTransition } from "react";
 
-import type { Channel, Mode } from "@/lib/channels/catalog";
+import type { Channel } from "@/lib/channels/catalog";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
 import { configure } from "../../actions/channel-actions";
+import { typingDelay } from "../autosave";
+import { SettingsPanel } from "../shared";
+import { pendingWrites, useAutosave } from "../use-autosave";
+
+type ResendDraft = Pick<Channel, "enabled" | "address" | "mode"> & {
+  apiKey: string;
+  secret: string;
+};
+
+const writes = pendingWrites<ResendDraft>();
 
 export function ResendSettings({
   channel,
@@ -18,10 +28,73 @@ export function ResendSettings({
   base: string;
   tenant: string;
 }) {
-  const [mode, setMode] = useState<Mode>(channel?.mode ?? "webhook");
-  const [status, setStatus] = useState("");
+  const initial: ResendDraft = {
+    enabled: channel?.enabled ?? false,
+    address: channel?.address ?? "",
+    mode: channel?.mode ?? "webhook",
+    apiKey: "",
+    secret: "",
+  };
 
-  const [busy, run] = useTransition();
+  const { value, saved, update, reset } = useAutosave(
+    writes,
+    "resend",
+    { value: initial, version: channel?.version ?? null },
+    async (next, previous) => {
+      const form = new FormData();
+      form.set("version", previous.version ?? "");
+      form.set("enabled", next.enabled ? "on" : "");
+      form.set("address", next.address.trim());
+      form.set("mode", next.mode);
+      form.set("apiKey", next.apiKey);
+      form.set("secret", next.secret);
+      const version = await configure(form);
+      if (!version) {
+        throw Error("Invalid or outdated channel");
+      }
+
+      return {
+        version,
+        value: {
+          ...next,
+          address: next.address.trim().toLowerCase(),
+          apiKey: "",
+          secret: "",
+        },
+      };
+    },
+    "Couldn’t update Resend. Previous settings restored. Check the address, key and signing secret.",
+  );
+
+  const [partial, setPartial] = useState<{
+    draft: ResendDraft;
+    reset: number;
+  }>();
+
+  const incomplete = partial?.reset === reset;
+  const draft = incomplete ? partial.draft : value;
+  const { mode } = draft;
+  const stored = Boolean(saved.version && saved.value.mode === mode);
+
+  function change(patch: Partial<ResendDraft>, delay = 0) {
+    const next = { ...draft, ...patch };
+    const needsSecret =
+      next.mode !== "manual" &&
+      (!saved.version || next.mode !== saved.value.mode);
+
+    if (
+      !next.address.trim() ||
+      (!saved.version && !next.apiKey) ||
+      (needsSecret && !next.secret)
+    ) {
+      setPartial({ draft: next, reset });
+
+      return;
+    }
+
+    setPartial(undefined);
+    update(next, delay);
+  }
 
   const endpoint =
     base +
@@ -30,137 +103,116 @@ export function ResendSettings({
     "?workspace=" +
     tenant;
 
-  const stored = channel?.mode === mode && channel.hasSecret;
-
   return (
-    <form
-      method="post"
-      className="mt-5 grid gap-4 text-ui"
-      autoComplete="off"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        const data = new FormData(form);
-        run(async () => {
-          setStatus("");
-          try {
-            if (!(await configure(data))) {
-              setStatus(
-                "Check the mailbox, key and signing secret. Reload if settings changed elsewhere.",
-              );
-
-              return;
-            }
-
-            for (const input of form.querySelectorAll<HTMLInputElement>(
-              "input[type=password]",
-            )) {
-              input.value = "";
-            }
-
-            setStatus("Changes saved");
-          } catch {
-            setStatus("Couldn’t save changes. Sign in again and retry.");
-          }
-        });
-      }}
-    >
-      <input type="hidden" name="version" value={channel?.version ?? ""} />
-      <label className="flex items-center gap-2 font-medium">
-        <input
-          className="size-4"
-          type="checkbox"
-          name="enabled"
-          defaultChecked={channel?.enabled ?? true}
-        />
-        Enable Resend
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-2">
-          Mailbox address
-          <Input
-            type="email"
-            name="address"
-            placeholder="hello@example.com"
-            defaultValue={channel?.address}
-            required
+    <SettingsPanel>
+      <div className="grid gap-5 p-5">
+        <label className="flex items-center gap-2 font-medium">
+          <input
+            className="size-4"
+            type="checkbox"
+            name="enabled"
+            checked={draft.enabled}
+            onChange={(event) => change({ enabled: event.target.checked })}
           />
+          Enable Resend
         </label>
-        <label className="grid gap-2">
-          API key
-          <Input
-            name="apiKey"
-            type="password"
-            autoComplete="new-password"
-            placeholder={channel ? "Saved · leave blank to keep" : "re_…"}
-            required={!channel}
-          />
-        </label>
-      </div>
-      <label className="grid gap-2">
-        Receive messages
-        <select
-          name="mode"
-          className="h-10 rounded-md border border-input bg-elevated px-3 sm:h-9"
-          value={mode}
-          onChange={(e) => {
-            const value = e.target.value;
-            if (
-              value === "webhook" ||
-              value === "manual" ||
-              value === "bridge"
-            ) {
-              setMode(value);
-            }
-
-            setStatus("");
-          }}
-        >
-          <option value="webhook">Resend webhook</option>
-          <option value="bridge">Signed forwarding bridge</option>
-          <option value="manual">Manual import</option>
-        </select>
-      </label>
-      <p className="text-muted-foreground">
-        {mode === "bridge"
-          ? "Use a sending key for replies. Configure the forwarding service with the same signing secret."
-          : mode === "webhook"
-            ? "Subscribe to email.received in Resend. Use a full-access key to retrieve incoming mail and send replies."
-            : "Use a full-access key. Sync mail checks the latest 20 received messages."}{" "}
-        Send from a verified domain.
-      </p>
-      {mode !== "manual" && (
-        <>
-          <div className="grid gap-2">
-            Receiving URL
-            <CopyValue value={endpoint} label="Copy URL" />
-          </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2">
-            Signing secret
+            Mailbox address
             <Input
-              key={mode}
-              name="secret"
-              type="password"
-              autoComplete="new-password"
-              required={!stored}
-              placeholder={
-                stored
-                  ? "Saved · leave blank to keep"
-                  : mode === "bridge"
-                    ? "At least 32 characters"
-                    : "whsec_…"
+              type="email"
+              name="address"
+              placeholder="hello@example.com"
+              value={draft.address}
+              onChange={(event) =>
+                change({ address: event.target.value }, typingDelay)
               }
+              required
             />
           </label>
-        </>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <span role="status">{status}</span>
-        <Button disabled={busy} type="submit">
-          {busy ? "Saving…" : "Save changes"}
-        </Button>
+          <label className="grid gap-2">
+            API key
+            <Input
+              name="apiKey"
+              type="password"
+              autoComplete="new-password"
+              value={draft.apiKey}
+              onChange={(event) =>
+                change({ apiKey: event.target.value }, typingDelay)
+              }
+              placeholder={
+                saved.version ? "Saved · leave blank to keep" : "re_…"
+              }
+              required={!saved.version}
+            />
+          </label>
+        </div>
+        <label className="grid gap-2">
+          Receive messages
+          <select
+            name="mode"
+            className="h-10 rounded-md border border-input bg-elevated px-3 sm:h-9"
+            value={mode}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (
+                value === "webhook" ||
+                value === "manual" ||
+                value === "bridge"
+              ) {
+                change({ mode: value, secret: "" });
+              }
+            }}
+          >
+            <option value="webhook">Resend webhook</option>
+            <option value="bridge">Signed forwarding bridge</option>
+            <option value="manual">Manual import</option>
+          </select>
+        </label>
+        <p className="text-muted-foreground">
+          {mode === "bridge"
+            ? "Use a sending key for replies. Configure the forwarding service with the same signing secret."
+            : mode === "webhook"
+              ? "Subscribe to email.received in Resend. Use a full-access key to retrieve incoming mail and send replies."
+              : "Use a full-access key. Sync mail checks the latest 20 received messages."}{" "}
+          Send from a verified domain.
+        </p>
+        {mode !== "manual" && (
+          <>
+            <div className="grid gap-2">
+              Receiving URL
+              <CopyValue value={endpoint} label="Copy URL" />
+            </div>
+            <label className="grid gap-2">
+              Signing secret
+              <Input
+                key={mode}
+                name="secret"
+                type="password"
+                autoComplete="new-password"
+                value={draft.secret}
+                onChange={(event) =>
+                  change({ secret: event.target.value }, typingDelay)
+                }
+                required={!stored}
+                placeholder={
+                  stored
+                    ? "Saved · leave blank to keep"
+                    : mode === "bridge"
+                      ? "At least 32 characters"
+                      : "whsec_…"
+                }
+              />
+            </label>
+          </>
+        )}
+        {incomplete && (
+          <p className="text-xs text-warning">
+            Complete the required fields to apply these changes.
+          </p>
+        )}
       </div>
-    </form>
+    </SettingsPanel>
   );
 }
 

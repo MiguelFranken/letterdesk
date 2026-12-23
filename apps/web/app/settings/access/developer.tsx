@@ -12,6 +12,7 @@ import {
 import { Button } from "@letterdesk/ui/components/button";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
+import { SettingsPanel } from "../shared";
 import { revoke } from "./access-actions";
 import { KeyForm } from "./key-form";
 
@@ -36,10 +37,10 @@ export async function Developer() {
   ]);
 
   return (
-    <div className="space-y-8 text-ui">
+    <div className="space-y-10 text-ui">
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold text-reading">Connected apps</h2>
+          <h2 className="font-heading text-lg">Connected apps</h2>
           <a
             href="/docs/mcp"
             target="_blank"
@@ -49,7 +50,7 @@ export async function Developer() {
             Setup guide <ArrowUpRight size={14} />
           </a>
         </div>
-        <div className="divide-y overflow-hidden rounded-xl border">
+        <SettingsPanel>
           <div className="space-y-2 bg-elevated/50 p-4">
             <p className="font-medium">MCP server URL</p>
             <CopyValue value={resource()} label="Copy MCP server URL" />
@@ -86,12 +87,12 @@ export async function Developer() {
               </Button>
             </form>
           ))}
-        </div>
+        </SettingsPanel>
       </section>
       {who.owner && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-semibold text-reading">API keys</h2>
+            <h2 className="font-heading text-lg">API keys</h2>
             <a
               href="/docs"
               target="_blank"
@@ -101,7 +102,7 @@ export async function Developer() {
               API docs <ArrowUpRight size={14} />
             </a>
           </div>
-          <div className="divide-y overflow-hidden rounded-xl border">
+          <SettingsPanel>
             {keys.map((k) => (
               <form
                 key={k.id}
@@ -125,7 +126,7 @@ export async function Developer() {
               </form>
             ))}
             <KeyForm empty={!keys.length} />
-          </div>
+          </SettingsPanel>
         </section>
       )}
     </div>

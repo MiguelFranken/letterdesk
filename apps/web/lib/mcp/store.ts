@@ -101,12 +101,15 @@ async function save(
   patch: Partial<Server>,
   event: string,
 ) {
+  const version = crypto.randomUUID();
   await tx
     .update(servers)
-    .set({ ...patch, updated: new Date(), version: crypto.randomUUID() })
+    .set({ ...patch, updated: new Date(), version })
     .where(matches(who, row.id));
 
   await audit(tx, who, row.id, event);
+
+  return version;
 }
 
 export async function list(who: Actor, admin = false) {
@@ -330,9 +333,15 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
         return { ...t, mode };
       });
 
-      await save(tx, who, row, { name: input.name, tools }, "configured");
+      const version = await save(
+        tx,
+        who,
+        row,
+        { name: input.name, tools },
+        "configured",
+      );
 
-      return "Permissions saved.";
+      return { version };
     }
 
     if (input.kind === "disable") {
