@@ -28,7 +28,9 @@ export function CopyButton({
   const feedback = result?.value === value ? result : undefined;
 
   useEffect(() => {
-    if (!result) return;
+    if (!result) {
+      return;
+    }
 
     const timer = setTimeout(() => setResult(undefined), 2000);
 
@@ -39,9 +41,13 @@ export function CopyButton({
     const current = ++request.current;
     try {
       await navigator.clipboard.writeText(value);
-      if (current === request.current) setResult({ value, copied: true });
+      if (current === request.current) {
+        setResult({ value, copied: true });
+      }
     } catch {
-      if (current === request.current) setResult({ value, copied: false });
+      if (current === request.current) {
+        setResult({ value, copied: false });
+      }
     }
   }
 
@@ -54,7 +60,7 @@ export function CopyButton({
         title={feedback ? status : label}
         className={className}
         icon={feedback?.copied ? Check : Copy}
-        onClick={copy}
+        onClick={() => void copy()}
       />
       <span
         role="status"

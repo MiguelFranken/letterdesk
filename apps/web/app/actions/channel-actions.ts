@@ -12,7 +12,9 @@ import { requireIdentity } from "@/lib/workspace/session";
 
 export async function configure(form: FormData) {
   const who = await requireIdentity();
-  if (!who.owner) throw Error("Forbidden");
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
 
   const ok = await saveChannel(who.tenant, form);
   if (ok) {
@@ -26,13 +28,17 @@ export async function configure(form: FormData) {
 export async function sync() {
   const { tenant } = await requireIdentity();
   const { config, version } = await active(tenant);
-  if (config.mode === "bridge") throw Error("Manual import disabled");
+  if (config.mode === "bridge") {
+    throw Error("Manual import disabled");
+  }
 
   const { data, error } = await resendAdapter
     .client(config)
     .emails.receiving.list({ limit: 20 });
 
-  if (error) throw Error("Sync failed");
+  if (error) {
+    throw Error("Sync failed");
+  }
 
   const ids = data.data
     .filter((m) =>
@@ -43,7 +49,9 @@ export async function sync() {
     .map((m) => m.id)
     .reverse();
 
-  if (!ids.length) return 0;
+  if (!ids.length) {
+    return 0;
+  }
 
   const existing = await scoped(tenant, (tx) =>
     tx
@@ -54,7 +62,9 @@ export async function sync() {
 
   const imported = new Set(existing.map((message) => message.providerId));
   const fresh = ids.filter((id) => !imported.has(id));
-  for (const id of fresh) await start(receive, [tenant, version, id]);
+  for (const id of fresh) {
+    await start(receive, [tenant, version, id]);
+  }
 
   return fresh.length;
 }

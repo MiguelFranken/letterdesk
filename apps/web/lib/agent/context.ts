@@ -2,7 +2,8 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { messages, agentProfiles } from "@/db/schema";
 
-import { scoped, type Transaction } from "../db";
+import { scoped } from "../db";
+import type { Transaction } from "../db";
 import { samples } from "../inbox/samples";
 import { guidance } from "./memory";
 
@@ -56,7 +57,9 @@ export async function snapshot(
           "snapshot",
         );
 
-  if (!rows.some((m) => m.status === "received")) return null;
+  if (!rows.some((m) => m.status === "received")) {
+    return null;
+  }
 
   return {
     profile,

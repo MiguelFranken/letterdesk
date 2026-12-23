@@ -5,7 +5,7 @@ import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 import { cn } from "@letterdesk/ui/lib/utils";
 
-import { type NoteEditor } from "./internal-note";
+import type { NoteEditor } from "./internal-note";
 
 export function Composer({
   internal,
@@ -40,7 +40,10 @@ export function Composer({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (pending || !canSubmit) return;
+    if (pending || !canSubmit) {
+      return;
+    }
+
     if (!privateMode) {
       send();
 
@@ -83,7 +86,7 @@ export function Composer({
             disabled={pending || privateMode}
             placeholder={enabled ? "Write a reply…" : "Replies are unavailable"}
             value={draft}
-            maxLength={30000}
+            maxLength={30_000}
             onChange={(event) => onDraft(event.target.value)}
           />
           <Textarea
@@ -92,7 +95,7 @@ export function Composer({
             disabled={pending || !privateMode}
             placeholder="Write a private note for your team…"
             value={internal.body}
-            maxLength={10000}
+            maxLength={10_000}
             onChange={(event) => internal.setBody(event.target.value)}
           />
         </div>

@@ -1,4 +1,5 @@
-import { oc, type RouterContractClient } from "@orpc/contract";
+import { oc } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 

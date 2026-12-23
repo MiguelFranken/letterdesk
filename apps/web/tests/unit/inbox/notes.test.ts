@@ -21,13 +21,14 @@ test("private notes have no customer delivery fields and cannot be parsed as rep
     { author: "Fake" },
     { body: " " },
     { thread: "unknown" },
-    { body: "x".repeat(10001) },
+    { body: "x".repeat(10_001) },
     { recipient: "someone@example.org" },
-  ])
+  ]) {
     assert.strictEqual(
       noteInput.safeParse({ ...note, ...invalid }).success,
       false,
     );
+  }
 });
 
 test("notes refresh the timeline independently of mail and settlement", () => {

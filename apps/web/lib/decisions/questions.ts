@@ -64,7 +64,9 @@ export function topicQuestion(tags: Policy["tags"], hasTopic: boolean) {
     criteria["tag" + index] = tag.name;
   }
 
-  if (hasTopic) criteria.keep = "Same topic or just thanking support.";
+  if (hasTopic) {
+    criteria.keep = "Same topic or just thanking support.";
+  }
 
   return choose(
     "Select the primary customer topic using the definitions in availableTopics. Preserve the prior topic for acknowledgements or continuations.",

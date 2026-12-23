@@ -31,11 +31,12 @@ async function handle(request: Request) {
     [prefix + "/docs", prefix + "/openapi.json"].includes(path);
 
   const who = docs ? null : await authenticate(request);
-  if (!who && !docs)
+  if (!who && !docs) {
     return Response.json(
       { code: "UNAUTHORIZED" },
       { status: 401, headers: { "WWW-Authenticate": "Bearer" } },
     );
+  }
 
   const result = await handler.handle(request, {
     prefix,
@@ -44,11 +45,14 @@ async function handle(request: Request) {
     },
   });
 
-  if (!result.matched) return new Response(null, { status: 404 });
+  if (!result.matched) {
+    return new Response(null, { status: 404 });
+  }
 
   result.response.headers.set("Cache-Control", "private, no-store");
-  if (result.response.status === 429)
+  if (result.response.status === 429) {
     result.response.headers.set("Retry-After", "60");
+  }
 
   return result.response;
 }

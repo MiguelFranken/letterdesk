@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { test, vi, expect } from "vitest";
+import { z } from "zod";
 
 import {
   confirmAddress,
@@ -59,10 +60,13 @@ test("registration requires a confirmed address before onboarding and sign-out r
 
   expect((await request("sign-up/email", credentials)).status).toBe(200);
   expect(fetchMail).toHaveBeenCalledTimes(1);
-  const mail = JSON.parse(String(fetchMail.mock.calls[0][1].body));
+  const mail = z
+    .object({ html: z.string(), to: z.unknown() })
+    .parse(JSON.parse(z.string().parse(fetchMail.mock.calls[0][1].body)));
+
   expect(mail.to).toContain(credentials.email);
   const token = mail.html.match(/#verify=([^"]+)/)?.[1];
-  expect(token).toBeTruthy();
+  expect.assert(token);
   expect((await request("sign-in/email", credentials)).status).toBe(403);
   expect(await confirmAddress(token)).toBe(true);
   const response = await request("sign-in/email", credentials);

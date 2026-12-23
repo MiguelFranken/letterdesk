@@ -13,7 +13,7 @@
     "test:integration": "vitest run --project integration",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest --project unit",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsrs --noEmit",
     "db:provision": "tsx db/provision.ts",
     "db:setup-runtime": "node db/setup-runtime.mjs",
     "eval": "vitest run --config vitest.live.mts",

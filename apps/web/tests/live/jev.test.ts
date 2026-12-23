@@ -1,7 +1,8 @@
 import { test, expect } from "vitest";
 
 import { classify } from "@/lib/decisions/classify";
-import { defaults, type Policy } from "@/lib/decisions/policy";
+import { defaults } from "@/lib/decisions/policy";
+import type { Policy } from "@/lib/decisions/policy";
 
 const policy: Policy = {
   ...defaults,
@@ -35,7 +36,7 @@ const mail = (body: string, status = "received") => ({
 const question = mail("Can I buy a gift voucher for a friend?");
 const answer = mail("Yes, gift vouchers are available in our shop.", "sent");
 
-async function evaluate(...items: ReturnType<typeof mail>[]) {
+async function evaluate(...items: Array<ReturnType<typeof mail>>) {
   const result = await classify(policy, {}, items, items.length > 1);
   const { answers, probabilities, tokens } = result;
   console.info({ answers, probabilities, tokens });

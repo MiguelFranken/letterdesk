@@ -10,7 +10,9 @@ const cursor = z.tuple([
 ]);
 
 export function decodeCursor(value?: string) {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
 
   try {
     const json = Buffer.from(value, "base64url").toString();

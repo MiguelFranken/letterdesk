@@ -7,7 +7,7 @@ export const uiCatalog = defineCatalog(schema, {
   components: {
     Reply: {
       description: "An editable customer reply for operator review.",
-      props: z.strictObject({ text: z.string().trim().min(1).max(30000) }),
+      props: z.strictObject({ text: z.string().trim().min(1).max(30_000) }),
     },
   },
   actions: {},

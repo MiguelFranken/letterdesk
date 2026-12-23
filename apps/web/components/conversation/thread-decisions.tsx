@@ -6,13 +6,13 @@ import { useState, useTransition } from "react";
 
 import { editDecision } from "@/app/actions/decision-actions";
 import {
-  type Catalog,
-  type Field,
   display,
   fields,
   labels,
   levels,
+  priorityIndex,
 } from "@/lib/decisions/types";
+import type { Catalog, Field } from "@/lib/decisions/types";
 import { Button } from "@letterdesk/ui/components/button";
 
 type Props = { catalog: Catalog; thread: string };
@@ -24,8 +24,10 @@ export function PriorityIcon({
   level: string;
   label: string;
 }) {
-  const count = levels.findIndex((value) => value === level) + 1;
-  if (!count && level !== "none") return null;
+  const count = priorityIndex(level) + 1;
+  if (!count && level !== "none") {
+    return null;
+  }
 
   return (
     <svg
@@ -69,12 +71,16 @@ export function PriorityIcon({
 
 export function DecisionBadges({ catalog, thread }: Props) {
   const data = catalog.records[thread]?.data;
-  if (!data) return null;
+  if (!data) {
+    return null;
+  }
 
   const tag = catalog.tags.find((item) => item.id === data.topic?.value);
   const priority = data.priority?.value;
   const hasSuggestions = fields.some((field) => data[field]?.suggestion);
-  if (!tag && !priority && !hasSuggestions) return null;
+  if (!tag && !priority && !hasSuggestions) {
+    return null;
+  }
 
   return (
     <span className="mt-2 flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium">
@@ -154,7 +160,9 @@ export function ThreadDecisions({
       {fields.map((field) => {
         const item = data[field];
         const suggestion = item?.suggestion;
-        if (field === "settle" && !suggestion) return null;
+        if (field === "settle" && !suggestion) {
+          return null;
+        }
 
         return (
           <div key={field} className="border-b last-of-type:border-0">
@@ -252,7 +260,9 @@ function ValuePicker({
 
   function select(next: string) {
     setOpen(false);
-    if (busy) return;
+    if (busy) {
+      return;
+    }
 
     choose(next === "none" ? null : next);
   }
@@ -286,10 +296,13 @@ function ValuePicker({
           <Menu.Popup
             className="max-h-[min(60dvh,var(--available-height))] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-input bg-elevated p-1.5 text-ui text-body shadow-xl outline-none"
             onKeyDown={(event) => {
-              if (!priority || event.metaKey || event.ctrlKey || event.altKey)
+              if (!priority || event.metaKey || event.ctrlKey || event.altKey) {
                 return;
+              }
 
-              if (!/^[0-4]$/.test(event.key)) return;
+              if (!/^[0-4]$/.test(event.key)) {
+                return;
+              }
 
               event.preventDefault();
               select(options[Number(event.key)].value);

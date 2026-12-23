@@ -28,17 +28,16 @@ import {
   reply,
 } from "@/app/actions/inbox-actions";
 import { DraftPanel } from "@/components/agent/draft-panel";
+import type { AttachDraft } from "@/components/conversation/reply-draft";
 import { scheduledMessage } from "@/components/conversation/settlement-timer";
 import { ThreadDecisions } from "@/components/conversation/thread-decisions";
 import { MailList } from "@/components/inbox/mail-list";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
 import type { InternalNote } from "@/db/schema";
-import {
-  type Catalog,
-  type InboxFilters,
-  matchesFilters,
-} from "@/lib/decisions/types";
+import { matchesFilters } from "@/lib/decisions/types";
+import type { Catalog, InboxFilters } from "@/lib/decisions/types";
+import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
 import { samples } from "@/lib/inbox/samples";
 import {
@@ -63,7 +62,7 @@ import { useInboxPolling } from "./use-polling";
 
 export function Gate({ person }: { person?: { name: string; email: string } }) {
   const [demo, setDemo] = useState(false);
-  if (demo)
+  if (demo) {
     return (
       <Desk
         demo
@@ -73,12 +72,13 @@ export function Gate({ person }: { person?: { name: string; email: string } }) {
         exit={() => setDemo(false)}
       />
     );
+  }
 
   return <Welcome person={person} demo={() => setDemo(true)} />;
 }
 
-const emptyNotes: InternalNote[] = [];
-const emptyIds: string[] = [];
+const emptyNotes: Array<InternalNote> = [];
+const emptyIds: Array<string> = [];
 
 export function Desk({
   decisions,
@@ -98,18 +98,18 @@ export function Desk({
   exit,
 }: {
   decisions?: Catalog;
-  messages: Message[];
+  messages: Array<Message>;
   mailbox?: string;
   account?: { name: string; email: string };
   connected: boolean;
-  suggestions?: import("@/lib/drafts/store").ReplyDraft[];
-  notes?: InternalNote[];
+  suggestions?: Array<ReplyDraft>;
+  notes?: Array<InternalNote>;
   onRevision?: () => void;
-  settledIds?: string[];
+  settledIds?: Array<string>;
   revision?: string;
   bridge?: boolean;
   webhook: boolean;
-  servers?: { id: string; name: string; status?: string }[];
+  servers?: Array<{ id: string; name: string; status?: string }>;
   demo?: boolean;
   exit?: () => void;
 }) {
@@ -118,10 +118,10 @@ export function Desk({
   const [query, search] = useState("");
   const [note, notify] = useState("");
   const [busy, run] = useTransition();
-  const [local, setLocal] = useState<Message[]>([]);
-  const [demoNotes, setDemoNotes] = useState<InternalNote[]>([]);
+  const [local, setLocal] = useState<Array<Message>>([]);
+  const [demoNotes, setDemoNotes] = useState<Array<InternalNote>>([]);
 
-  const [demoSettled, setDemoSettled] = useState<string[]>([]);
+  const [demoSettled, setDemoSettled] = useState<Array<string>>([]);
   const [expanded, setExpanded] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(true);
   const settledBase = demo ? demoSettled : settledIds;
@@ -150,8 +150,7 @@ export function Desk({
     [demo, local, messages, visibleMail],
   );
 
-  const agentRef =
-    useRef<import("@/components/conversation/reply-draft").AttachDraft>(null);
+  const agentRef = useRef<AttachDraft>(null);
 
   const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
@@ -170,7 +169,9 @@ export function Desk({
   const filtering = Object.values(filters).some(Boolean);
   const matched = useMemo(() => {
     const results = searchThreads(groups, query);
-    if (!filtering) return results;
+    if (!filtering) {
+      return results;
+    }
 
     return results.filter(([latest]) =>
       matchesFilters(
@@ -183,12 +184,15 @@ export function Desk({
   }, [groups, query, filtering, filters, settled, decisions]);
 
   const { activeThreads, closed } = useMemo(() => {
-    const activeThreads: Message[][] = [];
-    const closed: Message[][] = [];
-    if (filters.status === "settled") return { activeThreads: matched, closed };
+    const activeThreads: Array<Array<Message>> = [];
+    const closed: Array<Array<Message>> = [];
+    if (filters.status === "settled") {
+      return { activeThreads: matched, closed };
+    }
 
-    for (const ms of matched)
+    for (const ms of matched) {
       (settled.has(ms[0].thread) ? closed : activeThreads).push(ms);
+    }
 
     return { activeThreads, closed };
   }, [matched, settled, filters.status]);
@@ -227,15 +231,17 @@ export function Desk({
   );
 
   useEffect(() => {
-    if (!pendingId || !created) return;
+    if (!pendingId || !created) {
+      return;
+    }
 
-    const remaining = Date.parse(created) + 120000 - Date.now();
+    const remaining = Date.parse(created) + 120_000 - Date.now();
     const expire = setTimeout(
       () => setExpired(pendingId),
       Math.max(0, remaining),
     );
 
-    const slow = setTimeout(() => setSlowed(pendingId), 30000);
+    const slow = setTimeout(() => setSlowed(pendingId), 30_000);
 
     return () => {
       clearTimeout(expire);
@@ -244,11 +250,13 @@ export function Desk({
   }, [pendingId, created]);
 
   useEffect(() => {
-    if (!importing) return;
+    if (!importing) {
+      return;
+    }
 
     const end = setTimeout(
       () => notify((prev) => (prev.startsWith("Importing") ? "" : prev)),
-      30000,
+      30_000,
     );
 
     return () => clearTimeout(end);
@@ -261,9 +269,11 @@ export function Desk({
 
   const navigation = useRef(0);
 
-  function changeState(ms: Message[]) {
+  function changeState(ms: Array<Message>) {
     const id = ms[0].thread;
-    if (pending.has(id)) return;
+    if (pending.has(id)) {
+      return;
+    }
 
     const closing = !settled.has(id);
     const moving = closing && current?.thread === id;
@@ -276,7 +286,9 @@ export function Desk({
           ? undefined
           : next?.[0].thread,
       );
-    } else if (current?.thread === id) select(id);
+    } else if (current?.thread === id) {
+      select(id);
+    }
 
     notify("");
     if (demo) {
@@ -293,10 +305,12 @@ export function Desk({
         const ok = await setSettled({
           thread: id,
           settled: closing,
-          received: ms.filter((m) => m.status === "received").map((m) => m.id),
+          received: ms.flatMap((m) => (m.status === "received" ? [m.id] : [])),
         });
 
-        if (ok) return;
+        if (ok) {
+          return;
+        }
 
         notify("New mail arrived. Review the conversation before settling.");
       } catch {
@@ -304,7 +318,9 @@ export function Desk({
       }
 
       // Never pull an agent out of a different conversation on a late failure.
-      if (moving && turn === navigation.current) select(id);
+      if (moving && turn === navigation.current) {
+        select(id);
+      }
     });
   }
 
@@ -315,8 +331,9 @@ export function Desk({
     navigation.current++;
     select(id);
     requestAnimationFrame(() => {
-      if (window.matchMedia("(max-width: 47.99rem)").matches)
+      if (window.matchMedia("(max-width: 47.99rem)").matches) {
         document.getElementById("subject")?.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -328,7 +345,9 @@ export function Desk({
   }
 
   useEffect(() => {
-    if (selected || returnTo.current === null) return;
+    if (selected || returnTo.current === null) {
+      return;
+    }
 
     const row = document.getElementById("thread-" + returnTo.current);
     returnTo.current = null;
@@ -381,11 +400,15 @@ export function Desk({
           closed={closed}
           expanded={showClosed}
           setExpanded={(value) => {
-            if (query) setSearchExpanded(value);
-            else setExpanded(value);
+            if (query) {
+              setSearchExpanded(value);
+            } else {
+              setExpanded(value);
+            }
 
-            if (!value && current && settled.has(current.thread))
+            if (!value && current && settled.has(current.thread)) {
               select(undefined);
+            }
           }}
           changeState={changeState}
           pending={pending}
@@ -492,8 +515,11 @@ export function Desk({
                           body: "{}",
                         }).catch(() => null);
 
-                        if (res?.ok) window.location.replace("/");
-                        else notify("Sign out failed. Try again.");
+                        if (res?.ok) {
+                          window.location.replace("/");
+                        } else {
+                          notify("Sign out failed. Try again.");
+                        }
                       })
                     }
                   >
@@ -532,7 +558,9 @@ export function Desk({
             openSidebar={
               collapsed
                 ? () => {
-                    if (window.innerWidth < 1280) setAgent(false);
+                    if (window.innerWidth < 1280) {
+                      setAgent(false);
+                    }
 
                     collapse(false);
                   }
@@ -543,7 +571,7 @@ export function Desk({
             busy={pending.has(current.thread) || cancelling}
             deadline={scheduled?.autoSettlement}
             cancel={() => {
-              if (scheduled)
+              if (scheduled) {
                 cancelTransition(async () => {
                   try {
                     if (
@@ -551,14 +579,16 @@ export function Desk({
                         scheduled.id,
                         scheduled.autoSettlement,
                       ))
-                    )
+                    ) {
                       notify("The conversation has already changed.");
+                    }
 
                     onRevision?.();
                   } catch {
                     notify("Could not stop automatic settlement. Try again.");
                   }
                 });
+              }
             }}
             position={position}
             total={threads.length}
@@ -618,8 +648,9 @@ export function Desk({
               select(id);
             }}
             save={async (entry) => {
-              if (demo) setDemoNotes((prev) => [entry, ...prev]);
-              else {
+              if (demo) {
+                setDemoNotes((prev) => [entry, ...prev]);
+              } else {
                 previewNote({ ...entry, author: "Saving…" });
                 await addNote({
                   thread: entry.thread,
@@ -629,8 +660,9 @@ export function Desk({
               }
             }}
             submit={async (message) => {
-              if (demo) setLocal((prev) => [message, ...prev]);
-              else {
+              if (demo) {
+                setLocal((prev) => [message, ...prev]);
+              } else {
                 previewReply(message);
                 await reply(message.thread, message.body, message.id);
               }
@@ -647,7 +679,7 @@ export function Desk({
           recipient={current.sender}
           enabled={demo || (connected && current.recipient === mailbox)}
           sendReply={async (body, id, original) => {
-            if (demo)
+            if (demo) {
               setLocal((prev) => [
                 {
                   ...current,
@@ -660,7 +692,9 @@ export function Desk({
                 },
                 ...prev,
               ]);
-            else await reply(current.thread, body, id, current.id, original);
+            } else {
+              await reply(current.thread, body, id, current.id, original);
+            }
           }}
           key={current.id}
           thread={current.thread}

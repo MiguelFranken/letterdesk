@@ -6,5 +6,5 @@ import { modelFor } from "../lib/agent/models";
 export default defineAgent({
   model: defineDynamic(() => modelFor("generation")),
   defaultTools: false,
-  limits: { sessionTimeoutMs: 360000 },
+  limits: { sessionTimeoutMs: 360_000 },
 });

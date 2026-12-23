@@ -11,7 +11,7 @@ import { receive } from "@/lib/process";
 import { createTenant } from "../support/fixtures";
 
 const start = vi.hoisted(() =>
-  vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
+  vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
 );
 
 vi.mock("workflow/api", () => ({ start }));
@@ -26,8 +26,9 @@ async function channel() {
     apiKey: "re_" + randomUUID(),
     secret: "whsec_" + Buffer.from(secret).toString("base64"),
     enabled: "on",
-  }))
+  })) {
     form.set(key, value);
+  }
 
   expect(await saveChannel(tenant, form)).toBe(true);
   const { version } = await active(tenant);

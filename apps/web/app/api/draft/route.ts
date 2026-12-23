@@ -21,11 +21,11 @@ const input = z.strictObject({
   demo: z.boolean(),
   server: z.union([z.uuid(), z.literal("all")]).optional(),
   decision: z
-    .object({ ticket: z.string().max(12000), allow: z.boolean() })
+    .object({ ticket: z.string().max(12_000), allow: z.boolean() })
     .optional(),
   zone: timeZone.default("UTC"),
   request: z.string().trim().min(1).max(2000),
-  currentDraft: z.string().max(30000).optional(),
+  currentDraft: z.string().max(30_000).optional(),
   history: z
     .array(
       z.strictObject({
@@ -39,7 +39,7 @@ const input = z.strictObject({
 async function allowed(tenant: string) {
   const key = "letterdesk:draft:" + tenant;
   const now = Date.now();
-  const expired = sql`${rateLimit.lastRequest} <= ${now - 60000}`;
+  const expired = sql`${rateLimit.lastRequest} <= ${now - 60_000}`;
   const [row] = await db()
     .insert(rateLimit)
     .values({ id: key, key, count: 1, lastRequest: now })
@@ -60,17 +60,25 @@ const fail = (status: number) => new Response(null, { status });
 export async function POST(req: Request) {
   const baseUrl = process.env.BETTER_AUTH_URL;
   const bearer = process.env.LETTERDESK_EVE_SECRET;
-  if (!baseUrl || !bearer || bearer.length < 32) return fail(503);
+  if (!baseUrl || !bearer || bearer.length < 32) {
+    return fail(503);
+  }
+
   if (
     req.headers.get("origin") !== baseUrl ||
     req.headers.get("content-type") !== "application/json"
-  )
+  ) {
     return fail(403);
+  }
 
-  if (Number(req.headers.get("content-length")) > 260000) return fail(413);
+  if (Number(req.headers.get("content-length")) > 260_000) {
+    return fail(413);
+  }
 
   const parsed = input.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail(400);
+  if (!parsed.success) {
+    return fail(400);
+  }
 
   const { thread, demo, request, history } = parsed.data;
   const localDemo =
@@ -79,11 +87,18 @@ export async function POST(req: Request) {
     !process.env.VERCEL &&
     process.env.LETTERDESK_DEMO_AGENT === "1";
 
-  if (demo && !localDemo) return fail(403);
+  if (demo && !localDemo) {
+    return fail(403);
+  }
 
   const who = localDemo ? null : await identity();
-  if (!localDemo && !who) return fail(401);
-  if (!demo && !z.uuid().safeParse(thread).success) return fail(400);
+  if (!localDemo && !who) {
+    return fail(401);
+  }
+
+  if (!demo && !z.uuid().safeParse(thread).success) {
+    return fail(400);
+  }
 
   const rows = who
     ? await scoped(who.tenant, (tx) =>
@@ -97,8 +112,13 @@ export async function POST(req: Request) {
       )
     : samples.filter((m) => m.thread === thread);
 
-  if (!rows.some((m) => m.status === "received")) return fail(404);
-  if (!(await allowed(who?.tenant ?? "local-demo"))) return fail(429);
+  if (!rows.some((m) => m.status === "received")) {
+    return fail(404);
+  }
+
+  if (!(await allowed(who?.tenant ?? "local-demo"))) {
+    return fail(429);
+  }
 
   const selected = parsed.data.server;
   const connectors =
@@ -106,7 +126,9 @@ export async function POST(req: Request) {
       ? (await list(who)).filter((s) => selected === "all" || s.id === selected)
       : [];
 
-  if (selected && selected !== "all" && !connectors.length) return fail(409);
+  if (selected && selected !== "all" && !connectors.length) {
+    return fail(409);
+  }
 
   const catalogKey = createHash("sha256")
     .update(
@@ -142,7 +164,7 @@ export async function POST(req: Request) {
         "x-letterdesk-scope": JSON.stringify({
           ...scope,
           hasDraft: !!parsed.data.currentDraft?.trim(),
-          expires: Date.now() + 360000,
+          expires: Date.now() + 360_000,
         }),
       },
       redirect: "manual",
@@ -161,7 +183,9 @@ export async function POST(req: Request) {
             .parse(unseal(who.tenant, key, decision.ticket))
         : null;
 
-    if (decision && !resume) return fail(403);
+    if (decision && !resume) {
+      return fail(403);
+    }
 
     const { session, delivery } = resume
       ? await (async () => {
@@ -184,7 +208,9 @@ export async function POST(req: Request) {
         })()
       : await client.sessions.create({ message });
 
-    if (!delivery) return Response.json({ reply: "Tool request cancelled." });
+    if (!delivery) {
+      return Response.json({ reply: "Tool request cancelled." });
+    }
 
     const complete = async (emit?: (event: unknown) => void) => {
       let waiting = false;
@@ -192,10 +218,15 @@ export async function POST(req: Request) {
         const ui = new AgentUiStream();
         const textParts = new Set<string>();
         for await (const event of delivery.stream({ signal: req.signal })) {
-          if (event.scope?.taskId) continue;
+          if (event.scope?.taskId) {
+            continue;
+          }
+
           if (event.type === "call.input" && emit) {
             const patch = await ui.append(event.data);
-            if (patch) emit(patch);
+            if (patch) {
+              emit(patch);
+            }
           } else if (event.type === "call.requested") {
             const { capability, callId, input, inputError } = event.data;
             if (
@@ -204,16 +235,23 @@ export async function POST(req: Request) {
               !inputError
             ) {
               const patch = ui.requested(callId, input);
-              if (patch) emit?.(patch);
+              if (patch) {
+                emit?.(patch);
+              }
             }
           } else if (event.type === "call.settled") {
             ui.settle(event.data.callId, event.data.outcome === "completed");
           } else if (event.type === "content.delta" && emit) {
             const { kind, partId, delta } = event.data;
-            if (kind === "text") textParts.add(partId);
-            else if (kind !== undefined) textParts.delete(partId);
+            if (kind === "text") {
+              textParts.add(partId);
+            } else if (kind !== undefined) {
+              textParts.delete(partId);
+            }
 
-            if (textParts.has(partId)) emit({ partId, delta });
+            if (textParts.has(partId)) {
+              emit({ partId, delta });
+            }
           }
         }
 
@@ -228,7 +266,7 @@ export async function POST(req: Request) {
           const ticket = seal(who.tenant, key, {
             sessionId: result.sessionId,
             ids: result.interactions.map((i) => i.interactionId),
-            expires: Date.now() + 300000,
+            expires: Date.now() + 300_000,
           });
 
           waiting = true;
@@ -244,10 +282,14 @@ export async function POST(req: Request) {
           );
         }
 
-        if (result.status !== "completed") return fail(502);
+        if (result.status !== "completed") {
+          return fail(502);
+        }
 
         const reply = ui.result?.props.text ?? result.reply?.trim();
-        if (!reply) return fail(502);
+        if (!reply) {
+          return fail(502);
+        }
 
         return Response.json(
           ui.result ? { reply, kind: "reply", ready: true } : { reply },
@@ -256,20 +298,24 @@ export async function POST(req: Request) {
           },
         );
       } finally {
-        if (!waiting) await session.end().catch(() => undefined);
+        if (!waiting) {
+          await session.end().catch(() => undefined);
+        }
       }
     };
 
-    if (!req.headers.get("accept")?.includes(draftStream))
+    if (!req.headers.get("accept")?.includes(draftStream)) {
       return await complete();
+    }
 
     const encoder = new TextEncoder();
     let cancelled = false;
     const body = new ReadableStream({
       async start(controller) {
         const send = (event: unknown) => {
-          if (!cancelled)
+          if (!cancelled) {
             controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+          }
         };
 
         try {
@@ -278,7 +324,9 @@ export async function POST(req: Request) {
         } catch {
           send({ error: true });
         } finally {
-          if (!cancelled) controller.close();
+          if (!cancelled) {
+            controller.close();
+          }
         }
       },
       cancel() {

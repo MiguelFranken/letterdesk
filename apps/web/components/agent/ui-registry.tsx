@@ -1,5 +1,6 @@
 import { defineRegistry, JSONUIProvider, Renderer } from "@json-render/react";
-import { createContext, useContext, type ComponentProps } from "react";
+import { createContext, useContext } from "react";
+import type { ComponentProps } from "react";
 
 import { uiCatalog } from "@/agent/lib/ui-catalog";
 

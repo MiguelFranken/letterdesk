@@ -9,7 +9,8 @@ import {
   messages,
 } from "@/db/schema";
 
-import { scoped, type Transaction } from "../db";
+import { scoped } from "../db";
+import type { Transaction } from "../db";
 import { lockPolicy, policyFor } from "../decisions/store";
 import { lockThread, unanswered } from "../drafts/store";
 import { clearAssessment } from "./settlement";
@@ -18,7 +19,7 @@ import type { inbound } from "./validation";
 type Source = { thread: string; source: string };
 export type InboxWork = {
   assessment?: Source;
-  drafts: { id: string }[];
+  drafts: Array<{ id: string }>;
 };
 
 // Reconstruct work by provider ID after an interrupted import. Only IDs
@@ -44,7 +45,9 @@ export async function pendingWork(
       and(eq(messages.providerId, providerId), eq(messages.status, "received")),
     );
 
-  if (!rows.length) return;
+  if (!rows.length) {
+    return;
+  }
 
   const { source, thread, job } = rows[0];
 
@@ -67,17 +70,21 @@ type Handler = (context: Context) => Promise<void>;
 
 // Handlers share the insert transaction. Queue durable jobs here and leave
 // external calls to processInbox after commit.
-const handlers: Record<InboxEvent, Handler[]> = {
+const handlers: Record<InboxEvent, Array<Handler>> = {
   "conversation.created": [prepareDecisions],
   "message.received": [prepareFollowUp, prepareDrafts],
 };
 
 async function publish(event: InboxEvent, context: Context) {
-  for (const handle of handlers[event]) await handle(context);
+  for (const handle of handlers[event]) {
+    await handle(context);
+  }
 }
 
 async function prepareFollowUp(context: Context) {
-  if (context.first) return;
+  if (context.first) {
+    return;
+  }
 
   await clearAssessment(context.tx, context.message.thread);
   await prepareDecisions(context);
@@ -86,7 +93,9 @@ async function prepareFollowUp(context: Context) {
 async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
   const { thread, source } = message;
   if (!first) {
-    if (!(await unanswered(tx, thread, source))) return;
+    if (!(await unanswered(tx, thread, source))) {
+      return;
+    }
 
     await tx.delete(drafts).where(eq(drafts.thread, thread));
   }
@@ -123,7 +132,9 @@ async function prepareDecisions({
   const topic =
     config.topic !== "off" && config.tags.some((tag) => !tag.archived);
 
-  if (!settle && !topic && config.priority === "off") return;
+  if (!settle && !topic && config.priority === "off") {
+    return;
+  }
 
   if (settle) {
     await tx
@@ -189,11 +200,15 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       })
       .returning({ source: messages.id, thread: messages.thread });
 
-    if (!added) return pendingWork(database, m.id);
+    if (!added) {
+      return pendingWork(database, m.id);
+    }
 
     await lockPolicy(database, tenant);
     const first = added.thread === newThread;
-    if (!first) await lockThread(database, tenant, added.thread);
+    if (!first) {
+      await lockThread(database, tenant, added.thread);
+    }
 
     const context: Context = {
       tx: database,
@@ -203,7 +218,9 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       work: { drafts: [] },
     };
 
-    if (first) await publish("conversation.created", context);
+    if (first) {
+      await publish("conversation.created", context);
+    }
 
     await publish("message.received", context);
 

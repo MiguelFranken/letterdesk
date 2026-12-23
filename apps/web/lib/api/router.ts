@@ -2,7 +2,8 @@ import { implement, ORPCError, createRouterClient } from "@orpc/server";
 
 import { contract } from "@letterdesk/api-contract";
 
-import { authorize, type Actor } from "./access";
+import { authorize } from "./access";
+import type { Actor } from "./access";
 import { settle, suggest, send } from "./commands";
 import { listThreads, history } from "./reads";
 
@@ -40,7 +41,9 @@ export const router = api.router({
       const page = await listThreads(who.tenant, { limit: 1 }, input.threadId);
       const [item] = page.items;
 
-      if (!item) throw new ORPCError("NOT_FOUND");
+      if (!item) {
+        throw new ORPCError("NOT_FOUND");
+      }
 
       return item;
     }),
@@ -54,7 +57,9 @@ export const router = api.router({
           input.receivedDigest,
         );
 
-        if (!updated) throw new ORPCError("CONFLICT");
+        if (!updated) {
+          throw new ORPCError("CONFLICT");
+        }
 
         return { settled: input.settled };
       },

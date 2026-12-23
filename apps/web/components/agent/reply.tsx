@@ -33,8 +33,29 @@ export function AgentReply({
   const editor = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const field = editor.current;
-    if (streaming && field) field.scrollTop = field.scrollHeight;
+    if (streaming && field) {
+      field.scrollTop = field.scrollHeight;
+    }
   }, [streaming, text]);
+
+  async function confirmSend() {
+    if (!confirm) {
+      setConfirm(true);
+
+      return;
+    }
+
+    setBusy(true);
+    setError(false);
+    try {
+      await send();
+    } catch {
+      setError(true);
+      setConfirm(false);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <section
@@ -59,7 +80,7 @@ export function AgentReply({
         className="block min-h-24 max-h-[42dvh] px-3 py-3"
         aria-label={submitted ? "Submitted reply" : "Edit agent reply"}
         rows={4}
-        maxLength={30000}
+        maxLength={30_000}
         value={text}
         readOnly={submitted || busy || locked || confirm}
         onChange={(e) => edit(e.target.value)}
@@ -99,24 +120,7 @@ export function AgentReply({
             </Button>
             <Button
               disabled={busy || locked || disabled || !text.trim()}
-              onClick={async () => {
-                if (!confirm) {
-                  setConfirm(true);
-
-                  return;
-                }
-
-                setBusy(true);
-                setError(false);
-                try {
-                  await send();
-                } catch {
-                  setError(true);
-                  setConfirm(false);
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onClick={() => void confirmSend()}
             >
               {busy && <LoaderCircle className="motion-safe:animate-spin" />}
               {confirm ? "Confirm send" : "Send"}

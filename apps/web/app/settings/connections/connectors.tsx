@@ -3,6 +3,7 @@
 import { Plus, Trash2, ChevronRight, Server, LoaderCircle } from "lucide-react";
 import { useState, useRef, useTransition } from "react";
 
+import { textField } from "@/lib/form";
 import type { list } from "@/lib/mcp/store";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
@@ -18,6 +19,19 @@ const labels = {
   failed: "Authorization failed",
   "reauthorization-required": "Reconnect required",
 };
+
+function toolMode(value: FormDataEntryValue | null) {
+  if (
+    value === "off" ||
+    value === "allow" ||
+    value === "chat" ||
+    value === "ask"
+  ) {
+    return value;
+  }
+
+  throw Error("Invalid tool mode");
+}
 
 export function Connectors({
   servers,
@@ -54,8 +68,9 @@ export function Connectors({
                   result.location.code +
                   ".",
               )
-            )
+            ) {
               return;
+            }
 
             window.location.assign(result.location.url);
 
@@ -65,15 +80,20 @@ export function Connectors({
           setNotice(
             "Couldn’t connect to this server. Check the URL and ask the provider to allow new connections, then try again.",
           );
-        } else setNotice(result.message);
+        } else {
+          setNotice(result.message);
+        }
 
         dialog.current?.close();
       } catch {
         const message =
           "Could not update this connector. Check your permissions and the public HTTPS address.";
 
-        if (dialog.current?.open) setError(message);
-        else setNotice(message);
+        if (dialog.current?.open) {
+          setError(message);
+        } else {
+          setNotice(message);
+        }
       }
     });
   }
@@ -163,8 +183,9 @@ export function Connectors({
                       window.confirm(
                         "Remove " + s.name + " for everyone in this workspace?",
                       )
-                    )
+                    ) {
                       run({ kind: "remove", id: s.id });
+                    }
                   }}
                 >
                   <Trash2 />
@@ -185,10 +206,10 @@ export function Connectors({
                       kind: "configure",
                       id: s.id,
                       version: s.version,
-                      name: String(form.get("name")),
+                      name: textField(form, "name"),
                       modes: s.tools.map((t, i) => ({
                         name: t.name,
-                        mode: form.get("tool" + i) as typeof t.mode,
+                        mode: toolMode(form.get("tool" + i)),
                       })),
                     });
                   }}
@@ -229,7 +250,9 @@ export function Connectors({
       <dialog
         ref={dialog}
         onKeyDown={(event) => {
-          if (event.key === "Escape") event.stopPropagation();
+          if (event.key === "Escape") {
+            event.stopPropagation();
+          }
         }}
         aria-labelledby="add-server"
         className="m-auto w-full max-w-md rounded-xl border bg-panel p-5 text-foreground backdrop:bg-black/60"
@@ -241,8 +264,8 @@ export function Connectors({
             const data = new FormData(e.currentTarget);
             run({
               kind: "add",
-              name: String(data.get("name")),
-              url: String(data.get("url")),
+              name: textField(data, "name"),
+              url: textField(data, "url"),
             });
           }}
         >
@@ -372,7 +395,7 @@ function ToolPermissions({ tools }: { tools: Rows[number]["tools"] }) {
                   value={modes[i]}
                   onChange={(e) => {
                     const next = [...modes];
-                    next[i] = e.target.value as typeof t.mode;
+                    next[i] = toolMode(e.target.value);
                     setModes(next);
                   }}
                   className="rounded-md border bg-background p-1.5"

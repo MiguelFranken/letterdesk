@@ -31,7 +31,9 @@ export default function SettingsLayout({
 
 async function Navigation() {
   const who = await identity();
-  if (!who) redirect("/");
+  if (!who) {
+    redirect("/");
+  }
 
   return <SettingsNav owner={who.owner} />;
 }

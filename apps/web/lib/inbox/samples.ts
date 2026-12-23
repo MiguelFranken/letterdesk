@@ -1,6 +1,6 @@
 import type { Message } from "./mail";
 
-export const samples: Message[] = [
+export const samples: Array<Message> = [
   [
     "mira",
     "Spring workshop dates",

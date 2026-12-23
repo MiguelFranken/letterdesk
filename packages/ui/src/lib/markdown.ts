@@ -7,12 +7,12 @@ import {
   UNORDERED_LIST,
   ORDERED_LIST,
   TEXT_FORMAT_TRANSFORMERS,
-  type Transformer,
 } from "@lexical/markdown";
+import type { Transformer } from "@lexical/markdown";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 
 export const nodes = [HeadingNode, QuoteNode, ListNode, ListItemNode];
-export const transformers: Transformer[] = [
+export const transformers: Array<Transformer> = [
   HEADING,
   QUOTE,
   UNORDERED_LIST,

@@ -10,7 +10,9 @@ export default async function OAuth({
   params: Promise<{ step: string }>;
 }) {
   const { step } = await params;
-  if (!["consent", "login"].includes(step)) notFound();
+  if (!["consent", "login"].includes(step)) {
+    notFound();
+  }
 
   const member = await identity();
 

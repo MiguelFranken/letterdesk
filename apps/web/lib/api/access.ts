@@ -11,13 +11,14 @@ import {
 import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
 import { db, scoped } from "@/lib/db";
 import { membershipFor, tokenHash } from "@/lib/workspace/session";
-import { agentScopes, type Scope } from "@letterdesk/api-contract";
+import { agentScopes } from "@letterdesk/api-contract";
+import type { Scope } from "@letterdesk/api-contract";
 
 export type Actor = {
   tenant: string;
   team: string;
   actor: string;
-  scopes: readonly string[];
+  scopes: ReadonlyArray<string>;
 };
 
 export function resource() {
@@ -32,7 +33,9 @@ export async function authenticate(
     .get("authorization")
     ?.match(/^Bearer (\S{1,2048})$/i)?.[1];
 
-  if (unconfiguredPreview() || !token) return null;
+  if (unconfiguredPreview() || !token) {
+    return null;
+  }
 
   const hash = tokenHash(token);
   if (mcp) {
@@ -50,12 +53,14 @@ export async function authenticate(
       !grant?.userId ||
       grant.revoked ||
       !grant.resources?.includes(resource())
-    )
+    ) {
       return null;
+    }
 
     const member = await membershipFor(grant.userId);
-    if (!member || grant.referenceId !== member.tenant + ":" + member.team)
+    if (!member || grant.referenceId !== member.tenant + ":" + member.team) {
       return null;
+    }
 
     const [consent] = await db()
       .select({ scopes: oauthConsent.scopes })
@@ -68,7 +73,9 @@ export async function authenticate(
         ),
       );
 
-    if (!consent) return null;
+    if (!consent) {
+      return null;
+    }
 
     return {
       ...member,
@@ -88,15 +95,18 @@ export async function authenticate(
       .where(and(eq(apiKeys.hash, hash), gt(apiKeys.expires, new Date())));
   });
 
-  if (!key) return null;
+  if (!key) {
+    return null;
+  }
 
   const member = await membershipFor(key.userId);
   if (
     !member?.owner ||
     member.tenant !== key.tenantId ||
     member.team !== key.teamId
-  )
+  ) {
     return null;
+  }
 
   // The key list displays a UTC date. Avoid a write transaction per request.
   const today = new Date();
@@ -119,7 +129,9 @@ export async function authenticate(
 }
 
 export async function authorize(who: Actor, scope: Scope, operation: string) {
-  if (!who.scopes.includes(scope)) throw new ORPCError("FORBIDDEN");
+  if (!who.scopes.includes(scope)) {
+    throw new ORPCError("FORBIDDEN");
+  }
 
   await scoped(who.tenant, async (tx) => {
     await tx.execute(
@@ -136,7 +148,9 @@ export async function authorize(who: Actor, scope: Scope, operation: string) {
         ),
       );
 
-    if (row.count >= 120) throw new ORPCError("TOO_MANY_REQUESTS");
+    if (row.count >= 120) {
+      throw new ORPCError("TOO_MANY_REQUESTS");
+    }
 
     await tx
       .insert(apiEvents)
@@ -146,9 +160,10 @@ export async function authorize(who: Actor, scope: Scope, operation: string) {
 
 export async function disconnect(userId: string, clientId: string) {
   await db().transaction(async (tx) => {
-    for (const t of [oauthAccessToken, oauthRefreshToken, oauthConsent])
+    for (const t of [oauthAccessToken, oauthRefreshToken, oauthConsent]) {
       await tx
         .delete(t)
         .where(and(eq(t.userId, userId), eq(t.clientId, clientId)));
+    }
   });
 }

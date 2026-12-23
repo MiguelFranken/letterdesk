@@ -51,8 +51,9 @@ export async function checkDraftAccess(
     row.userId !== scope.userId ||
     row.settings.teamId !== scope.team ||
     row.run.thread !== scope.thread
-  )
+  ) {
     throw Error("Inactive draft run");
+  }
 
   return row.settings;
 }

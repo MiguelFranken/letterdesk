@@ -5,17 +5,25 @@ import { emailEvent } from "@/lib/inbox/validation";
 import { receive } from "@/lib/process";
 
 export async function POST(req: Request) {
-  if (!req.headers.has("svix-signature"))
+  if (!req.headers.has("svix-signature")) {
     return new Response(null, { status: 401 });
+  }
 
   const route = await receiver(req, "webhook");
-  if (!route) return new Response(null, { status: 404 });
+  if (!route) {
+    return new Response(null, { status: 404 });
+  }
 
   const event = await verifyEvent(req, route.config).catch(() => null);
-  if (!event) return new Response(null, { status: 401 });
+  if (!event) {
+    return new Response(null, { status: 401 });
+  }
+
   if (event.type === "email.received") {
     const parsed = emailEvent.safeParse(event);
-    if (!parsed.success) return new Response(null, { status: 422 });
+    if (!parsed.success) {
+      return new Response(null, { status: 422 });
+    }
 
     await start(receive, [
       route.tenant,

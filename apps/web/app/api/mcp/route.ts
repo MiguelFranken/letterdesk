@@ -9,11 +9,12 @@ import { router } from "@/lib/api/router";
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(resource()).origin)
+  if (origin && origin !== new URL(resource()).origin) {
     return new Response(null, { status: 403 });
+  }
 
   const who = await authenticate(request, true);
-  if (!who)
+  if (!who) {
     return new Response(null, {
       status: 401,
       headers: {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
           '"',
       },
     });
+  }
 
   const server = new McpServer({ name: "Letterdesk", version: "1.0.0" });
   const registrar = new McpRegistrar(

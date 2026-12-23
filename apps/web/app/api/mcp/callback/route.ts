@@ -3,18 +3,23 @@ import { identity } from "@/lib/workspace/session";
 
 export async function GET(req: Request) {
   const who = await identity();
-  if (!who?.owner) return new Response(null, { status: 403 });
+  if (!who?.owner) {
+    return new Response(null, { status: 403 });
+  }
 
   const params = new URL(req.url).searchParams;
+  const state = params.get("state");
   let status = "failed";
   try {
     if (
+      state !== null &&
       params.getAll("state").length === 1 &&
       params.getAll("code").length <= 1 &&
       params.getAll("iss").length <= 1 &&
-      (await finish(who, params.get("state")!, params.has("error")))
-    )
+      (await finish(who, state, params.has("error")))
+    ) {
       status = "connected";
+    }
   } catch {
     /* No OAuth error details in redirects. */
   }

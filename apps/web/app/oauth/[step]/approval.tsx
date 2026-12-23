@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { z } from "zod";
 
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
@@ -44,8 +45,10 @@ export function Approval({
         },
       );
 
-      const body = await res.json();
-      if (!res.ok || !body.url) throw Error();
+      const body = z.object({ url: z.string() }).parse(await res.json());
+      if (!res.ok || !body.url) {
+        throw Error();
+      }
 
       location.assign(body.url);
     } catch {

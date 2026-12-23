@@ -18,7 +18,7 @@ export const inbound = z.object({
   sender: mailbox,
   recipient: mailbox,
   subject: z.string().max(8192),
-  text: z.string().max(4000000),
+  text: z.string().max(4_000_000),
   messageId: header,
   parent: header,
   createdAt: z
@@ -50,5 +50,5 @@ export const settlementInput = z.object({
 export const noteInput = z.strictObject({
   id: z.uuid().optional(),
   thread: z.uuid(),
-  body: z.string().trim().min(1).max(10000),
+  body: z.string().trim().min(1).max(10_000),
 });

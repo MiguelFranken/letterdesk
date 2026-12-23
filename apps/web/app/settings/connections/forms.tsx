@@ -54,8 +54,9 @@ export function ResendSettings({
 
             for (const input of form.querySelectorAll<HTMLInputElement>(
               "input[type=password]",
-            ))
+            )) {
               input.value = "";
+            }
 
             setStatus("Changes saved");
           } catch {
@@ -103,7 +104,14 @@ export function ResendSettings({
           className="h-10 rounded-md border border-input bg-elevated px-3 sm:h-9"
           value={mode}
           onChange={(e) => {
-            setMode(e.target.value as Mode);
+            const value = e.target.value;
+            if (
+              value === "webhook" ||
+              value === "manual" ||
+              value === "bridge"
+            ) {
+              setMode(value);
+            }
 
             setStatus("");
           }}
@@ -179,7 +187,9 @@ export function PasswordSettings() {
               }),
             }).catch(() => null);
 
-            if (response?.ok) form.reset();
+            if (response?.ok) {
+              form.reset();
+            }
 
             setStatus(
               response?.ok

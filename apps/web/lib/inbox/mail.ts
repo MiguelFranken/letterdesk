@@ -5,8 +5,9 @@ export function address(value: string) {
     .trim()
     .toLowerCase();
 
-  if (!/^[a-z0-9._%+~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(mail))
+  if (!/^[a-z0-9._%+~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(mail)) {
     throw Error("Invalid email address");
+  }
 
   return mail;
 }
@@ -26,7 +27,7 @@ export function replyHeaders(id: string | null) {
 }
 
 export function subjectLine(subject: string) {
-  const safe = subject.replace(/[\r\n]/g, " ");
+  const safe = subject.replaceAll(/[\r\n]/g, " ");
 
   return /^re:/i.test(safe) ? safe : "Re: " + safe;
 }

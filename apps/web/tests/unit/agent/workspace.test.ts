@@ -1,14 +1,16 @@
+import type * as originalModule from "eve/connections";
 import { expect, vi, it, afterEach } from "vitest";
 
 import workspace from "@/agent/connections/workspace";
 import { context } from "@/agent/lib/context";
 
-vi.mock("@/agent/lib/context", () => ({
+vi.mock("@/agent/lib/context", async (original) => ({
+  ...(await original<object>()),
   context: vi.fn<typeof context>(),
 }));
 
 vi.mock("eve/connections", async (orig) => ({
-  ...(await orig<typeof import("eve/connections")>()),
+  ...(await orig<typeof originalModule>()),
   defineDynamic: (fn: unknown) => fn,
 }));
 
@@ -54,12 +56,12 @@ it("filters the live Eve catalog and enforces chat permissions", async () => {
       tools: [
         { name: "read", mode: "allow", readOnly: true },
         { name: "modify", mode: "chat", readOnly: false },
-        { name: "edit", mode: "ask" },
+        { name: "edit", mode: "ask", readOnly: false },
         { name: "find_workshops", mode: "ask", readOnly: true },
-        { name: "hidden", mode: "off" },
+        { name: "hidden", mode: "off", readOnly: false },
       ],
     },
-    { id: "empty", tools: [] },
+    { id: "empty", name: "Empty", version: "v1", tools: [] },
   ]);
 
   const result = await resolve(ctx);

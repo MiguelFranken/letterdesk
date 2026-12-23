@@ -43,7 +43,7 @@ test.each([
 
   page.hidden = true;
   page.dispatchEvent(new Event("visibilitychange"));
-  await vi.advanceTimersByTimeAsync(60000);
+  await vi.advanceTimersByTimeAsync(60_000);
   expect(fetchRevision).toHaveBeenCalledOnce();
   page.hidden = false;
   page.dispatchEvent(new Event("visibilitychange"));

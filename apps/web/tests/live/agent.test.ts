@@ -46,7 +46,7 @@ async function evaluate(request: string, background = false) {
           }),
         },
     maxRetries: 0,
-    abortSignal: AbortSignal.timeout(55000),
+    abortSignal: AbortSignal.timeout(55_000),
     providerOptions: { gateway: { transcripts: false } },
   });
 

@@ -14,16 +14,21 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
   const [active, setActive] = useState(false);
   const [bounds, setBounds] = useState({ width: min, max: left ? 500 : 620 });
   useEffect(() => {
-    const pane = handle.current!.parentElement!;
+    const pane = handle.current?.parentElement;
+    if (!pane) {
+      return;
+    }
+
     try {
       const saved = Number(localStorage.getItem(key));
-      if (saved >= min && saved <= (left ? 500 : 620))
+      if (saved >= min && saved <= (left ? 500 : 620)) {
         pane.style.width = saved + "px";
+      }
     } catch {
       /* Storage is optional. */
     }
 
-    function measure() {
+    const measure = () => {
       const max = Math.max(
         min,
         Math.floor(
@@ -37,8 +42,10 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
       );
 
       pane.style.setProperty("--pane-max", max + "px");
-      if (pane.offsetWidth) setBounds({ width: pane.offsetWidth, max });
-    }
+      if (pane.offsetWidth) {
+        setBounds({ width: pane.offsetWidth, max });
+      }
+    };
 
     const observer = new ResizeObserver(measure);
     observer.observe(pane);
@@ -52,18 +59,27 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
   }, [key, left, min]);
 
   function resize(value?: number) {
-    const pane = handle.current!.parentElement!;
-    pane.style.width =
+    const pane = handle.current?.parentElement;
+    if (!pane) {
+      return;
+    }
+
+    pane.style.setProperty(
+      "width",
       value === undefined
         ? ""
-        : Math.max(min, Math.min(bounds.max, value)) + "px";
+        : Math.max(min, Math.min(bounds.max, value)) + "px",
+    );
   }
 
   function save() {
-    const width = handle.current!.parentElement!.style.width;
+    const width = handle.current?.parentElement?.style.width;
     try {
-      if (width) localStorage.setItem(key, String(parseFloat(width)));
-      else localStorage.removeItem(key);
+      if (width) {
+        localStorage.setItem(key, String(Number.parseFloat(width)));
+      } else {
+        localStorage.removeItem(key);
+      }
     } catch {
       /* Keep the in-memory width. */
     }
@@ -85,21 +101,24 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
         left ? "-right-1.5" : "-left-1.5",
       )}
       onPointerDown={(e) => {
-        if (e.button !== 0 || drag.current) return;
+        if (!e.currentTarget.parentElement || e.button !== 0 || drag.current) {
+          return;
+        }
 
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = {
           id: e.pointerId,
           x: e.clientX,
-          width: e.currentTarget.parentElement!.offsetWidth,
+          width: e.currentTarget.parentElement.offsetWidth,
         };
 
         setActive(true);
       }}
       onPointerMove={(e) => {
         const start = drag.current;
-        if (start?.id === e.pointerId)
+        if (start?.id === e.pointerId) {
           resize(start.width + direction * (e.clientX - start.x));
+        }
       }}
       onLostPointerCapture={(e) => {
         if (drag.current?.id === e.pointerId) {
@@ -121,7 +140,9 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
           ArrowRight: width + direction * 16,
         };
 
-        if (!Object.hasOwn(steps, e.key)) return;
+        if (!Object.hasOwn(steps, e.key)) {
+          return;
+        }
 
         e.preventDefault();
         e.stopPropagation();

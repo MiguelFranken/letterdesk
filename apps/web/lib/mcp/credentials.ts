@@ -2,6 +2,7 @@ import { revokeToken } from "@vercel/connect";
 import { connect } from "@vercel/connect/eve";
 
 import type { mcpConnectors } from "@/db/schema";
+import { authUrl } from "@/lib/api/origin";
 
 import { checkDestination } from "./network";
 
@@ -14,15 +15,15 @@ function stage() {
 }
 
 export function environment() {
-  const origin = new URL(process.env.BETTER_AUTH_URL!).origin;
+  const origin = new URL(authUrl()).origin;
 
   return [process.env.VERCEL_PROJECT_ID ?? "local", stage(), origin].join(":");
 }
 
-export function subject(row: Server) {
+export function subject(row: Pick<Server, "id" | "tenantId">) {
   return {
     type: "user" as const,
-    issuer: new URL(process.env.BETTER_AUTH_URL!).origin,
+    issuer: new URL(authUrl()).origin,
     id: [stage(), row.tenantId, row.id].join(":"),
   };
 }
@@ -35,13 +36,25 @@ interface Provider {
 }
 
 export function credentials(
-  row: Server,
-
+  row: Pick<
+    Server,
+    | "id"
+    | "tenantId"
+    | "environment"
+    | "provider"
+    | "providerUid"
+    | "url"
+    | "scopes"
+  >,
   member: string,
 ): Provider {
-  if (row.environment !== environment()) throw Error("Wrong deployment");
-  if (row.provider !== "connect" || !row.providerUid)
+  if (row.environment !== environment()) {
+    throw Error("Wrong deployment");
+  }
+
+  if (row.provider !== "connect" || !row.providerUid) {
     throw Error("Unsupported connector");
+  }
 
   const connector = row.providerUid;
   const binding = subject(row);
@@ -65,13 +78,17 @@ export function credentials(
         callbackUrl,
       });
 
-      if (!challenge.url) throw Error("No consent URL");
+      if (!challenge.url) {
+        throw Error("No consent URL");
+      }
 
       return { url: challenge.url, code: challenge.userCode };
     },
     async access() {
       const { token } = await adapter.getToken(ctx);
-      if (!token) throw Error("No grant");
+      if (!token) {
+        throw Error("No grant");
+      }
 
       return token;
     },
@@ -85,7 +102,9 @@ export function credentials(
 
 export async function destination(value: string) {
   const url = await checkDestination(value);
-  if (url.search) throw Error("Remove query parameters");
+  if (url.search) {
+    throw Error("Remove query parameters");
+  }
 
   return url;
 }

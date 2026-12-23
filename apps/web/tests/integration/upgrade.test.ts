@@ -22,7 +22,9 @@ test("upgrade preserves draft settings and history across the rolling deployment
 
   async function apply(from: number, until: number) {
     for (const migration of migrations.slice(from, until)) {
-      for (const statement of migration.sql) await client.query(statement);
+      for (const statement of migration.sql) {
+        await client.query(statement);
+      }
     }
   }
 

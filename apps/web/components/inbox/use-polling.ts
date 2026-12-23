@@ -14,8 +14,13 @@ export function useInboxPolling(
   const [offline, setOffline] = useState(false);
   const lastActivity = useRef(0);
   useEffect(() => {
-    if (!revision) return;
-    if (!lastActivity.current) lastActivity.current = Date.now();
+    if (!revision) {
+      return;
+    }
+
+    if (!lastActivity.current) {
+      lastActivity.current = Date.now();
+    }
 
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -24,33 +29,45 @@ export function useInboxPolling(
 
     function schedule() {
       clearTimeout(timer);
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden) {
+        return;
+      }
 
       const remaining = idleMs - (Date.now() - lastActivity.current);
-      if (remaining <= 0) return;
+      if (remaining <= 0) {
+        return;
+      }
 
       const interval = failures
-        ? Math.min(120000, 30000 * 2 ** (failures - 1))
+        ? Math.min(120_000, 30_000 * 2 ** (failures - 1))
         : fast
           ? 2000
           : 5000;
 
-      timer = setTimeout(check, Math.min(interval, remaining));
+      timer = setTimeout(() => void check(), Math.min(interval, remaining));
     }
 
     async function check() {
-      if (disposed || document.hidden || pending) return;
-      if (Date.now() - lastActivity.current >= idleMs) return;
+      if (disposed || document.hidden || pending) {
+        return;
+      }
+
+      if (Date.now() - lastActivity.current >= idleMs) {
+        return;
+      }
 
       pending = new AbortController();
-      const abort = setTimeout(() => pending?.abort(), 12000);
+      const abort = setTimeout(() => pending?.abort(), 12_000);
       try {
         const res = await fetch("/api/inbox/revision", {
           cache: "no-store",
           signal: pending.signal,
         });
 
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
+
         if (res.status === 401) {
           disposed = true;
           router.refresh();
@@ -58,17 +75,27 @@ export function useInboxPolling(
           return;
         }
 
-        if (!res.ok) throw Error();
+        if (!res.ok) {
+          throw Error();
+        }
 
         const next = await res.text();
-        if (disposed) return;
-        if (!/^[a-f0-9]{64}$/.test(next)) throw Error();
+        if (disposed) {
+          return;
+        }
+
+        if (!/^[a-f0-9]{64}$/.test(next)) {
+          throw Error();
+        }
 
         failures = 0;
         setOffline(false);
         if (next !== revision) {
-          if (onRevision) onRevision();
-          else router.refresh();
+          if (onRevision) {
+            onRevision();
+          } else {
+            router.refresh();
+          }
         }
       } catch {
         if (!disposed) {
@@ -92,15 +119,18 @@ export function useInboxPolling(
 
     function resume() {
       clearTimeout(timer);
-      if (document.hidden) return;
+      if (document.hidden) {
+        return;
+      }
 
       lastActivity.current = Date.now();
       void check();
     }
 
     const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
-    for (const name of events)
+    for (const name of events) {
       window.addEventListener(name, activity, { passive: true });
+    }
 
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
@@ -111,7 +141,10 @@ export function useInboxPolling(
       disposed = true;
       clearTimeout(timer);
       pending?.abort();
-      for (const name of events) window.removeEventListener(name, activity);
+      for (const name of events) {
+        window.removeEventListener(name, activity);
+      }
+
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
       window.removeEventListener("focus", resume);

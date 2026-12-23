@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { MessageRow } from "@/db/schema";
 
-export function receivedDigest(ids: string[]) {
+export function receivedDigest(ids: Array<string>) {
   return createHash("sha256")
     .update([...ids].sort().join(","))
     .digest("hex");
@@ -14,9 +14,9 @@ type RevisionRow = Pick<MessageRow, "id" | "status"> & {
 };
 
 export function inboxRevision(
-  rows: RevisionRow[],
-  notes: { id: string }[] = [],
-  drafts: { version: string }[] = [],
+  rows: Array<RevisionRow>,
+  notes: Array<{ id: string }> = [],
+  drafts: Array<{ version: string }> = [],
   decisions?: {
     version: string | null;
     records: Record<string, { version: string }>;
@@ -27,31 +27,39 @@ export function inboxRevision(
     .map((m) =>
       [m.id, m.status, m.settlement ?? "", m.autoSettlement ?? ""].join(":"),
     )
-    .sort())
+    .sort()) {
     digest.update(key + "\n");
+  }
 
-  for (const id of notes.map((n) => n.id).sort())
+  for (const id of notes.map((n) => n.id).sort()) {
     digest.update("note:" + id + "\n");
+  }
 
-  for (const version of drafts.map((d) => d.version).sort())
+  for (const version of drafts.map((d) => d.version).sort()) {
     digest.update("draft:" + version + "\n");
+  }
 
   if (decisions) {
-    if (decisions.version) digest.update("policy:" + decisions.version + "\n");
+    if (decisions.version) {
+      digest.update("policy:" + decisions.version + "\n");
+    }
 
     for (const v of Object.values(decisions.records)
       .map((r) => r.version)
-      .sort())
+      .sort()) {
       digest.update("metadata:" + v + "\n");
+    }
   }
 
   return digest.digest("hex");
 }
 
-export function settledThreads(rows: (RevisionRow & { thread: string })[]) {
-  const received = new Map<string, string[]>();
+export function settledThreads(rows: Array<RevisionRow & { thread: string }>) {
+  const received = new Map<string, Array<string>>();
   for (const row of rows) {
-    if (!row.settlement || row.status !== "received") continue;
+    if (!row.settlement || row.status !== "received") {
+      continue;
+    }
 
     const group = received.get(row.thread) ?? [];
     group.push(row.id);

@@ -1,5 +1,17 @@
+import { z } from "zod";
+
+export const agentScope = z.object({
+  userId: z.string().optional(),
+  tenant: z.string().optional(),
+  server: z.string().optional(),
+  run: z.string().optional(),
+  hasDraft: z.boolean().optional(),
+});
+
 export async function context(scope: unknown, operation?: unknown) {
-  if (typeof scope !== "string") throw Error("Missing draft scope");
+  if (typeof scope !== "string") {
+    throw Error("Missing draft scope");
+  }
 
   const response = await fetch(
     new URL("/api/agent-context", process.env.BETTER_AUTH_URL),
@@ -12,11 +24,15 @@ export async function context(scope: unknown, operation?: unknown) {
         "content-type": "application/json",
       },
       body: JSON.stringify({ scope, operation }),
-      signal: AbortSignal.timeout(operation ? 18000 : 8000),
+      signal: AbortSignal.timeout(operation ? 18_000 : 8000),
     },
   );
 
-  if (!response.ok) throw Error("Agent context unavailable");
+  if (!response.ok) {
+    throw Error("Agent context unavailable");
+  }
 
-  return response.json();
+  const data: unknown = await response.json();
+
+  return data;
 }

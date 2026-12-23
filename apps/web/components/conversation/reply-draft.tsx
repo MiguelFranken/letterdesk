@@ -59,9 +59,11 @@ export function ReplySuggestion({
     setError(false);
     start(async () => {
       try {
-        if (operation === "send") await confirmDraft(ticket);
-        else if (operation === "discard") await discardDraft(draft.id, version);
-        else {
+        if (operation === "send") {
+          await confirmDraft(ticket);
+        } else if (operation === "discard") {
+          await discardDraft(draft.id, version);
+        } else {
           const result = await reviewDraft({
             id: draft.id,
             version,
@@ -77,7 +79,9 @@ export function ReplySuggestion({
 
           setText(text.trim());
           setBase(text.trim());
-          if (operation === "review") setTicket(result.ticket);
+          if (operation === "review") {
+            setTicket(result.ticket);
+          }
         }
       } catch {
         setError(true);
@@ -121,7 +125,7 @@ export function ReplySuggestion({
             aria-label="Edit suggested reply"
             className="block min-h-6 max-h-[45dvh]"
             rows={3}
-            maxLength={30000}
+            maxLength={30_000}
             readOnly={busy}
             value={text}
             onChange={(e) => {

@@ -1,36 +1,45 @@
 import { defineDynamic, defineMcpClientConnection } from "eve/connections";
+import { z } from "zod";
 
-import { context } from "../lib/context.js";
+import { agentScope, context } from "../lib/context.js";
 
-type Connection = {
-  id: string;
-  name: string;
-  version: string;
-  tools: {
-    name: string;
-    mode: "ask" | "allow" | "off" | "chat";
-    readOnly: boolean;
-  }[];
-};
+const catalog = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    version: z.string(),
+    tools: z.array(
+      z.object({
+        name: z.string(),
+        mode: z.enum(["ask", "allow", "off", "chat"]),
+        readOnly: z.boolean(),
+      }),
+    ),
+  }),
+);
 
 export default defineDynamic(async (ctx) => {
   const principal = ctx.session.auth.current;
   const scope = principal?.attributes.scope;
-  if (
-    principal?.principalType !== "user" ||
-    typeof scope !== "string" ||
-    !JSON.parse(scope).server
-  )
+  if (principal?.principalType !== "user" || typeof scope !== "string") {
     return null;
+  }
 
-  const servers: Connection[] = await ctx.memo(
+  const access = agentScope.parse(JSON.parse(scope));
+  if (!access.server) {
+    return null;
+  }
+
+  const servers = await ctx.memo(
     ["connectors", ctx.session.id, scope],
-    () => context(scope, { catalog: true }),
+    async () => catalog.parse(await context(scope, { catalog: true })),
   );
 
   const entries = servers.flatMap((server) => {
     const tools = server.tools.filter((t) => t.mode !== "off");
-    if (!tools.length) return [];
+    if (!tools.length) {
+      return [];
+    }
 
     // Eve connection slugs allow lowercase letters, digits and dashes.
     const namespace = "mcp-" + server.id.replaceAll("-", "");
@@ -84,9 +93,11 @@ export default defineDynamic(async (ctx) => {
                 (t) => namespace + "__" + t.name === toolName,
               );
 
-              if (!t) return "denied";
+              if (!t) {
+                return "denied";
+              }
 
-              return (t.mode === "chat" && !JSON.parse(scope).run) ||
+              return (t.mode === "chat" && !access.run) ||
                 (t.mode === "allow" && t.readOnly)
                 ? "not-applicable"
                 : "user-approval";

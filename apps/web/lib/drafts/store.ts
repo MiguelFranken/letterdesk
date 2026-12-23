@@ -46,7 +46,9 @@ export async function addReplyDraft(
 ) {
   const body = replyInput.shape.text.parse(text);
   await lockThread(tx, tenantId, thread);
-  if (!(await unanswered(tx, thread, source))) return;
+  if (!(await unanswered(tx, thread, source))) {
+    return;
+  }
 
   const added = await tx
     .insert(drafts)

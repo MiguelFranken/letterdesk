@@ -22,8 +22,9 @@ test("validate mailbox, timestamp and threading headers", () => {
     { recipient: "a@example.org,b@example.org" },
     { createdAt: "yesterday" },
     { parent: "<a>\nBcc: other" },
-  ])
+  ]) {
     assert.strictEqual(inbound.safeParse({ ...m, ...change }).success, false);
+  }
 });
 
 test("validate reply IDs, length and normalized body", () => {
@@ -33,12 +34,13 @@ test("validate reply IDs, length and normalized body", () => {
     { thread: "bad" },
     { id: "" },
     { text: "  " },
-    { text: "a".repeat(30001) },
-  ])
+    { text: "a".repeat(30_001) },
+  ]) {
     assert.strictEqual(
       replyInput.safeParse({ ...m, ...change }).success,
       false,
     );
+  }
 
   assert.strictEqual(
     emailEvent.safeParse({ type: "email.received", data: { email_id: "bad" } })

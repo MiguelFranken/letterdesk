@@ -1,4 +1,5 @@
-import { CopyButton, type CopyButtonProps } from "./copy-button";
+import { CopyButton } from "./copy-button";
+import type { CopyButtonProps } from "./copy-button";
 
 export function CopyValue(
   props: Pick<

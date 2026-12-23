@@ -14,6 +14,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { onboard, confirmAddress } from "@/app/actions/team-actions";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
+import { textField } from "@/lib/form";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 
@@ -124,10 +125,11 @@ export function Welcome({
       if (code) {
         sessionStorage.setItem("invite", code);
         history.replaceState(null, "", location.pathname);
-        if (!person)
+        if (!person) {
           inform(
             "You’re invited. Sign in or create an account with the invited email address.",
           );
+        }
       }
 
       const saved = sessionStorage.getItem("invite");
@@ -162,6 +164,26 @@ export function Welcome({
         : register
           ? "Use your own login to work together in one inbox."
           : "Sign in to your Letterdesk workspace.";
+
+  async function switchAccount() {
+    if (account) {
+      const res = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }).catch(() => null);
+
+      if (res?.ok) {
+        location.replace("/");
+      } else {
+        showError("Couldn’t log out. Try again.");
+      }
+    } else {
+      setVerification("");
+      setRegister(!register);
+      showError("");
+    }
+  }
 
   return (
     <main className="min-h-dvh bg-background p-2 sm:p-3">
@@ -212,11 +234,13 @@ export function Welcome({
                     );
 
                     setVerification("");
-                    if (ok) inform("Email confirmed. Sign in to continue.");
-                    else
+                    if (ok) {
+                      inform("Email confirmed. Sign in to continue.");
+                    } else {
                       showError(
                         "That link is invalid or expired. Sign in to request another.",
                       );
+                    }
                   })
                 }
               >
@@ -252,13 +276,13 @@ export function Welcome({
                       mode === "create" ? { mode, name: team } : { mode, code },
                     ).catch(() => false);
 
-                    if (!ok)
+                    if (!ok) {
                       showError(
                         mode === "join"
                           ? "Check the code. It may have expired or already been used."
                           : "Couldn’t create the team. Check the name and try again.",
                       );
-                    else if (mode === "join") {
+                    } else if (mode === "join") {
                       sessionStorage.removeItem("invite");
                       location.replace("/");
                     } else {
@@ -343,7 +367,7 @@ export function Welcome({
                 onSubmit={(e) => {
                   e.preventDefault();
                   const form = new FormData(e.currentTarget);
-                  const email = String(form.get("email")).trim();
+                  const email = textField(form, "email").trim();
                   showError("");
                   start(async () => {
                     const response = await fetch(
@@ -361,26 +385,34 @@ export function Welcome({
                       },
                     ).catch(() => null);
 
+                    const failure: unknown =
+                      response?.status === 403
+                        ? await response.json().catch(() => null)
+                        : null;
+
                     if (
-                      response?.status === 403 &&
-                      (await response.json().catch(() => null))?.code ===
-                        "EMAIL_NOT_VERIFIED"
-                    )
+                      failure &&
+                      typeof failure === "object" &&
+                      "code" in failure &&
+                      failure.code === "EMAIL_NOT_VERIFIED"
+                    ) {
                       inform(
                         "Check your inbox for a new confirmation link. Confirm your email, then sign in.",
                       );
-                    else if (!response?.ok)
+                    } else if (!response?.ok) {
                       showError(
                         register
                           ? "Couldn’t register. Try signing in or check your details."
                           : "Check your email and password or try again later.",
                       );
-                    else if (register) {
+                    } else if (register) {
                       setRegister(false);
                       inform(
                         "Check your email to confirm your account, then sign in. If you already have an account, sign in directly.",
                       );
-                    } else location.replace("/");
+                    } else {
+                      location.replace("/");
+                    }
                   });
                 }}
               >
@@ -442,22 +474,7 @@ export function Welcome({
             <Button
               disabled={busy}
               variant="outline"
-              onClick={async () => {
-                if (account) {
-                  const res = await fetch("/api/auth/sign-out", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: "{}",
-                  }).catch(() => null);
-
-                  if (res?.ok) location.replace("/");
-                  else showError("Couldn’t log out. Try again.");
-                } else {
-                  setVerification("");
-                  setRegister(!register);
-                  showError("");
-                }
-              }}
+              onClick={() => void switchAccount()}
             >
               {account ? "Log out" : register ? "Sign in" : "Create account"}
             </Button>

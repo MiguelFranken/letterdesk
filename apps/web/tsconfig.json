@@ -24,6 +24,7 @@
   },
   "include": [
     "next-env.d.ts",
+    "app/.well-known/**/*.ts",
     "**/*.ts",
     "**/*.mts",
     "**/*.tsx",

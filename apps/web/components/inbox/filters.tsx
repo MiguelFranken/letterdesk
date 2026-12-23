@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { type Catalog, type InboxFilters } from "@/lib/decisions/types";
+import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import { Button } from "@letterdesk/ui/components/button";
 import { cn } from "@letterdesk/ui/lib/utils";
 
@@ -31,7 +31,7 @@ type Group = {
   field: keyof InboxFilters;
   name: string;
   icon: React.ReactNode;
-  options: Option[];
+  options: Array<Option>;
 };
 
 const row =
@@ -40,8 +40,8 @@ const row =
 const panel =
   "rounded-xl border border-input bg-elevated p-1.5 text-body shadow-lg outline-none";
 
-function groups(channels: string[], catalog?: Catalog): Group[] {
-  const result: Group[] = [
+function groups(channels: Array<string>, catalog?: Catalog): Array<Group> {
+  const result: Array<Group> = [
     {
       field: "status",
       name: "Status",
@@ -59,33 +59,36 @@ function groups(channels: string[], catalog?: Catalog): Group[] {
     },
   ];
 
-  if (!catalog) return result;
+  if (!catalog) {
+    return result;
+  }
 
-  result.push({
-    field: "priority",
-    name: "Priority",
-    icon: <ChartNoAxesColumnIncreasing size={16} />,
-    options: priorityOptions(catalog),
-  });
-
-  result.push({
-    field: "topic",
-    name: "Category",
-    icon: <Tag size={16} />,
-    options: [
-      ...catalog.tags.map((tag) => ({
-        value: tag.id,
-        label: tag.archived ? tag.name + " (archived)" : tag.name,
-        icon: (
-          <span
-            className="size-3 rounded-full"
-            style={{ backgroundColor: tag.color }}
-          />
-        ),
-      })),
-      { value: "none", label: "Unclassified" },
-    ],
-  });
+  result.push(
+    {
+      field: "priority",
+      name: "Priority",
+      icon: <ChartNoAxesColumnIncreasing size={16} />,
+      options: priorityOptions(catalog),
+    },
+    {
+      field: "topic",
+      name: "Category",
+      icon: <Tag size={16} />,
+      options: [
+        ...catalog.tags.map((tag) => ({
+          value: tag.id,
+          label: tag.archived ? tag.name + " (archived)" : tag.name,
+          icon: (
+            <span
+              className="size-3 rounded-full"
+              style={{ backgroundColor: tag.color }}
+            />
+          ),
+        })),
+        { value: "none", label: "Unclassified" },
+      ],
+    },
+  );
 
   return result;
 }
@@ -188,7 +191,7 @@ export function FilterMenu({
   channels,
   demo,
   ...props
-}: Props & { channels: string[]; demo: boolean }) {
+}: Props & { channels: Array<string>; demo: boolean }) {
   const active = Object.values(props.filters).some(Boolean);
 
   return (
@@ -238,13 +241,17 @@ export function FilterMenu({
 }
 
 export function FilterChips({ filters, catalog, onChange }: Props) {
-  if (!Object.values(filters).some(Boolean)) return null;
+  if (!Object.values(filters).some(Boolean)) {
+    return null;
+  }
 
   return (
     <div className="mx-4 mb-2 flex flex-wrap gap-1">
       {groups([], catalog).map(({ field, name, options }) => {
         const value = filters[field];
-        if (!value) return null;
+        if (!value) {
+          return null;
+        }
 
         const label =
           options.find((option) => option.value === value)?.label ?? value;

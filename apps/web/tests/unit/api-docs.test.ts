@@ -10,11 +10,13 @@ test("the developer guide links to every public operation with the published req
   expect(docs.paths).toEqual(published.paths);
   const ids = Object.values(docs.paths ?? {}).flatMap((path) =>
     [path?.get, path?.post, path?.patch].flatMap((op) =>
-      op ? [op.operationId] : [],
+      typeof op?.operationId === "string" ? [String(op.operationId)] : [],
     ),
   );
 
-  expect(ids.sort()).toEqual(
-    navigation.pages.filter((id) => id !== "...").sort(),
+  expect(ids.sort((a, b) => a.localeCompare(b))).toEqual(
+    navigation.pages
+      .filter((id) => id !== "...")
+      .sort((a, b) => a.localeCompare(b)),
   );
 });

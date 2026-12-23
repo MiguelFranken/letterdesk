@@ -5,24 +5,31 @@ import {
   mcpConnectors as servers,
   connectorAudit,
   membership,
-  type ToolPolicy,
 } from "@/db/schema";
+import type { ToolPolicy } from "@/db/schema";
 
-import { scoped, type Transaction } from "../db";
+import { scoped } from "../db";
+import type { Transaction } from "../db";
 import { checkDraftAccess } from "../drafts/scope";
 import { seal, unseal } from "../workspace/vault";
-import { readServer, type Call } from "./client";
-import {
-  credentials,
-  destination,
-  environment,
-  type Server,
-} from "./credentials";
+import { readServer } from "./client";
+import type { Call } from "./client";
+import { credentials, destination, environment } from "./credentials";
+import type { Server } from "./credentials";
 import { checkDestination } from "./network";
 
-type Attempt = {
-  pending?: { state: string; user: string; expires: number; initial?: boolean };
-};
+const attempt = z.object({
+  pending: z
+    .object({
+      state: z.string(),
+      user: z.string(),
+      expires: z.number(),
+      initial: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+type Attempt = z.infer<typeof attempt>;
 
 export type Actor = { tenant: string; userId: string };
 const kind = (row: Server) => "connector:" + row.environment + ":" + row.id;
@@ -30,7 +37,7 @@ const encrypt = (row: Server, data: Attempt) =>
   seal(row.tenantId, kind(row), data);
 
 const decrypt = (row: Server) =>
-  unseal(row.tenantId, kind(row), row.config) as Attempt;
+  attempt.parse(unseal(row.tenantId, kind(row), row.config));
 
 const matches = (who: Actor, id: string) =>
   and(
@@ -51,7 +58,9 @@ export async function member(tx: Transaction, who: Actor, admin = false) {
       ),
     );
 
-  if (!m || (admin && !m.owner)) throw Error("Forbidden");
+  if (!m || (admin && !m.owner)) {
+    throw Error("Forbidden");
+  }
 
   return m;
 }
@@ -78,7 +87,9 @@ async function locked(tx: Transaction, who: Actor, id: string, admin = true) {
     .where(matches(who, id))
     .for("update");
 
-  if (!row) throw Error("Unknown connector");
+  if (!row) {
+    throw Error("Unknown connector");
+  }
 
   return row;
 }
@@ -156,7 +167,7 @@ export async function begin(who: Actor, input: NewServer | string) {
         initial: typeof input !== "string",
         state,
         user: who.userId,
-        expires: Date.now() + 600000,
+        expires: Date.now() + 600_000,
       },
     };
 
@@ -212,7 +223,7 @@ async function discover(
 
 function policies(
   tools: Awaited<ReturnType<typeof readServer>>["tools"],
-  previous: ToolPolicy[],
+  previous: Array<ToolPolicy>,
   initial = false,
 ) {
   return tools.map((t) => {
@@ -231,7 +242,7 @@ function policies(
       name: t.name,
       readOnly,
       mode,
-      ...(reviewedRead ? { reviewedRead: true } : {}),
+      ...(reviewedRead && { reviewedRead: true }),
     } satisfies ToolPolicy;
   });
 }
@@ -247,12 +258,14 @@ export async function finish(who: Actor, state: string, denied = false) {
       !data.pending ||
       data.pending.user !== who.userId ||
       data.pending.state !== state
-    )
+    ) {
       throw Error("Invalid state");
+    }
 
     try {
-      if (denied || data.pending.expires < Date.now())
+      if (denied || data.pending.expires < Date.now()) {
         throw Error("Invalid authorization");
+      }
 
       const { tools } = await discover(row, who);
       await save(
@@ -304,11 +317,15 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
   return scoped(who.tenant, async (tx) => {
     const row = await locked(tx, who, input.id);
     if (input.kind === "configure") {
-      if (row.version !== input.version) throw Error("Stale settings");
+      if (row.version !== input.version) {
+        throw Error("Stale settings");
+      }
 
       const tools = row.tools.map((t) => {
         const mode = input.modes.find((x) => x.name === t.name)?.mode ?? "off";
-        if (mode === "allow" && !t.readOnly) throw Error("Approval required");
+        if (mode === "allow" && !t.readOnly) {
+          throw Error("Approval required");
+        }
 
         return { ...t, mode };
       });
@@ -319,7 +336,9 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
     }
 
     if (input.kind === "disable") {
-      if (row.status !== "connected") throw Error("Not connected");
+      if (row.status !== "connected") {
+        throw Error("Not connected");
+      }
 
       await save(tx, who, row, { status: "disabled" }, "disabled");
 
@@ -352,8 +371,9 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
       !["disabled", "connected", "reauthorization-required"].includes(
         row.status,
       )
-    )
+    ) {
       throw Error("Authorize first");
+    }
 
     try {
       const { tools } = await discover(row, who);
@@ -394,13 +414,15 @@ export async function invoke(
   return scoped(who.tenant, async (tx) => {
     if (drafting) {
       const settings = await checkDraftAccess(tx, { ...who, ...drafting });
-      if (!settings.connectorIds.includes(id) || call?.approved)
+      if (!settings.connectorIds.includes(id) || call?.approved) {
         throw Error("Forbidden");
+      }
     }
 
     const row = await locked(tx, who, id, false);
-    if (row.status !== "connected" || version !== row.version)
+    if (row.status !== "connected" || version !== row.version) {
       throw Error("Connector unavailable");
+    }
 
     const enabled = row.tools.filter((t) =>
       drafting ? t.mode === "allow" && t.readOnly : t.mode !== "off",
@@ -419,8 +441,9 @@ export async function invoke(
           t.name === call.name &&
           (call.approved || (t.mode === "allow" && t.readOnly)),
       )
-    )
+    ) {
       throw Error("Approval required");
+    }
 
     try {
       const result = await discover(row, who, call, chatOnly);
@@ -449,7 +472,7 @@ export async function invoke(
         /unauthorized|401|No grant|Reconnect|authorization_required/i.test(
           String(error),
         )
-      )
+      ) {
         await save(
           tx,
           who,
@@ -457,7 +480,9 @@ export async function invoke(
           { status: "reauthorization-required" },
           "access.failed",
         );
-      else await audit(tx, who, id, "tool.failed");
+      } else {
+        await audit(tx, who, id, "tool.failed");
+      }
 
       return null;
     }

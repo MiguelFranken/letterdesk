@@ -3,7 +3,8 @@ import { Client } from "eve/client";
 
 import { draftRuns } from "@/db/schema";
 
-import { scoped, type Transaction } from "../db";
+import { scoped } from "../db";
+import type { Transaction } from "../db";
 import { list } from "../mcp/store";
 import { runningDraft } from "./scope";
 import { addReplyDraft, unanswered } from "./store";
@@ -13,8 +14,9 @@ type Context = NonNullable<Awaited<ReturnType<typeof runningDraft>>>;
 async function draftReply({ settings, run, userId }: Context) {
   const baseUrl = process.env.BETTER_AUTH_URL;
   const bearer = process.env.LETTERDESK_EVE_SECRET;
-  if (!baseUrl || !bearer || bearer.length < 32)
+  if (!baseUrl || !bearer || bearer.length < 32) {
     throw Error("Agent unavailable");
+  }
 
   const hasLookup =
     settings.connectorIds.length > 0 &&
@@ -31,7 +33,7 @@ async function draftReply({ settings, run, userId }: Context) {
     run: run.id,
     userId,
     server: hasLookup ? "all" : undefined,
-    expires: Date.now() + 240000,
+    expires: Date.now() + 240_000,
   };
 
   const client = new Client({
@@ -53,11 +55,12 @@ async function draftReply({ settings, run, userId }: Context) {
 
   try {
     const result = await delivery.result({
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(90_000),
     });
 
-    if (result.status !== "completed" || !result.reply?.trim())
+    if (result.status !== "completed" || !result.reply?.trim()) {
       throw Error("No draft");
+    }
 
     return result.reply;
   } finally {
@@ -74,7 +77,9 @@ export async function generateDraft(tenant: string, id: string) {
       .returning({ id: draftRuns.id }),
   );
 
-  if (!claimed.length) return;
+  if (!claimed.length) {
+    return;
+  }
 
   async function finish(tx: Transaction, status: string) {
     await tx
@@ -86,18 +91,23 @@ export async function generateDraft(tenant: string, id: string) {
   try {
     const context = await scoped(tenant, async (tx) => {
       const row = await runningDraft(tx, id);
-      if (row && (await unanswered(tx, row.run.thread, row.run.source)))
+      if (row && (await unanswered(tx, row.run.thread, row.run.source))) {
         return row;
+      }
 
       await finish(tx, "skipped");
     });
 
-    if (!context) return;
+    if (!context) {
+      return;
+    }
 
     const text = await draftReply(context);
     await scoped(tenant, async (tx) => {
       const current = await runningDraft(tx, id);
-      if (!current) return finish(tx, "skipped");
+      if (!current) {
+        return finish(tx, "skipped");
+      }
 
       const { teamId, thread, source } = current.run;
       const applied = await addReplyDraft(

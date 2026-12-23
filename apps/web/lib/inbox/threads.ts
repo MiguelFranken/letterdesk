@@ -1,12 +1,15 @@
 import type { Message } from "./mail";
 
 // The server returns newest first. Map insertion order preserves inbox order.
-export function groupThreads(messages: Message[]) {
-  const groups = new Map<string, Message[]>();
+export function groupThreads(messages: Array<Message>) {
+  const groups = new Map<string, Array<Message>>();
   for (const message of messages) {
     const thread = groups.get(message.thread);
-    if (thread) thread.push(message);
-    else groups.set(message.thread, [message]);
+    if (thread) {
+      thread.push(message);
+    } else {
+      groups.set(message.thread, [message]);
+    }
   }
 
   return [...groups.values()];
@@ -18,7 +21,9 @@ const searchable = new WeakMap<Message, string>();
 
 function searchText(message: Message) {
   const cached = searchable.get(message);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const text = [message.sender, message.subject, message.body]
     .join(" ")
@@ -29,8 +34,10 @@ function searchText(message: Message) {
   return text;
 }
 
-export function searchThreads(groups: Message[][], query: string) {
-  if (!query) return groups;
+export function searchThreads(groups: Array<Array<Message>>, query: string) {
+  if (!query) {
+    return groups;
+  }
 
   const term = query.toLowerCase();
 
@@ -46,13 +53,16 @@ export function optimisticSettlement(
   change: { thread: string; settled: boolean },
 ) {
   const settled = new Set(state.settled);
-  if (change.settled) settled.add(change.thread);
-  else settled.delete(change.thread);
+  if (change.settled) {
+    settled.add(change.thread);
+  } else {
+    settled.delete(change.thread);
+  }
 
   return { settled, pending: new Set(state.pending).add(change.thread) };
 }
 
-export function prependOnce<T extends { id: string }>(all: T[], entry: T) {
+export function prependOnce<T extends { id: string }>(all: Array<T>, entry: T) {
   return all.some((m) => m.id === entry.id) ? all : [entry, ...all];
 }
 

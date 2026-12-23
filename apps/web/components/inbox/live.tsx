@@ -9,8 +9,8 @@ import {
   QueryClientProvider,
   QueryClient,
   useSuspenseQuery,
-  type DehydratedState,
 } from "@tanstack/react-query";
+import type { DehydratedState } from "@tanstack/react-query";
 import { useState, useCallback } from "react";
 
 import type { privateRouter } from "@/lib/api/inbox";

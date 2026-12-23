@@ -31,7 +31,7 @@ test("bridge rejects unsigned, altered, stale and malformed payloads before data
   }
 
   assert.strictEqual(await post("{}", Date.now(), "tampered"), 401);
-  assert.strictEqual(await post("{}", Date.now() - 400000), 401);
+  assert.strictEqual(await post("{}", Date.now() - 400_000), 401);
   assert.strictEqual(await post("{}"), 422);
   const event = {
     id: "test",
