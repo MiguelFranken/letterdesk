@@ -62,8 +62,8 @@ const sections = [
           request basic Instagram profile and messaging permissions. We store
           the selected username and account ID, and encrypt the access token. We
           use it to subscribe to messages and send replies. If message recovery
-          is enabled, Letterdesk checks recent conversations for missed texts
-          while the inbox is open. We do not ask for your Instagram password.
+          is enabled, Letterdesk checks recent conversations for missed texts in
+          the background. We do not ask for your Instagram password.
         </p>
         <p>
           Owners can disconnect under Settings → Channels → Instagram. This
