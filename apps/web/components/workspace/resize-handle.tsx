@@ -4,7 +4,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@letterdesk/ui/lib/utils";
 
-export function ResizeHandle({ side }: { side: "left" | "right" }) {
+const collapseDistance = 48;
+
+export function ResizeHandle({
+  side,
+  close,
+}: {
+  side: "left" | "right";
+  close: () => void;
+}) {
   const left = side === "left";
   const min = left ? 260 : 300;
   const direction = left ? 1 : -1;
@@ -119,7 +127,18 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
       onPointerMove={(e) => {
         const start = drag.current;
         if (start?.id === e.pointerId) {
-          resize(start.width + direction * (e.clientX - start.x));
+          const width = start.width + direction * (e.clientX - start.x);
+          if (width <= min - collapseDistance) {
+            drag.current = null;
+            e.currentTarget.releasePointerCapture(e.pointerId);
+            setActive(false);
+            resize(start.width);
+            close();
+
+            return;
+          }
+
+          resize(width);
         }
       }}
       onLostPointerCapture={(e) => {

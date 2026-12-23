@@ -25,6 +25,44 @@ html:has([data-resizing="true"]) * {
   user-select: none !important;
 }
 
+@keyframes confirm-countdown {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+
+.composer-overlay {
+  position: relative;
+  margin-top: calc(-1 * var(--composer-height, 0px));
+  pointer-events: none;
+}
+
+.composer-log {
+  padding-bottom: calc(var(--composer-height, 0px) + 1.5rem);
+  scroll-padding-bottom: var(--composer-height, 0px);
+}
+
+.conversation-pane > header ~ .conversation-content {
+  --history-top: var(--spacing-toolbar);
+  margin-top: calc(-1 * var(--history-top));
+}
+
+.history-viewport {
+  scroll-padding-block: var(--history-top) var(--composer-height, 0px);
+}
+
+.history-viewport > .composer-log {
+  padding-top: calc(var(--history-top) + 1.25rem);
+}
+
+@container conversation (width < 46rem) {
+  .conversation-pane
+    > .conversation-details:not([inert])
+    + .conversation-content {
+    --history-top: 0px;
+  }
+}
+
 .conversation-pane {
   container: conversation / inline-size;
 }

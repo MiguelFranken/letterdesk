@@ -113,7 +113,7 @@ export function MailList({
           )}
         >
           <ThreadPreview ms={ms} done={done} />
-          {decisions && (
+          {!done && decisions && (
             <DecisionBadges catalog={decisions} thread={latest.thread} />
           )}
         </button>

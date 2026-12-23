@@ -35,6 +35,7 @@ export function channelReader<C, S>(adapter: Reader<C, S>) {
 
     return {
       config,
+      displayName: row.displayName,
       version: row.version,
       enabled: row.enabled,
       summary: adapter.summary(config, row.enabled, row.version),

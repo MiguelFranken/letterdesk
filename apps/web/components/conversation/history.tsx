@@ -92,7 +92,7 @@ function ChatEntry({ message: m }: { message: Message }) {
               title={date.toUTCString()}
               className="shrink-0 font-normal tabular-nums"
             >
-              {clock.format(date)}
+              {dateLabel.format(date)} · {clock.format(date)}
               <span className="sr-only"> UTC</span>
             </time>
             {m.status === "sent" && (
@@ -156,11 +156,6 @@ export const History = memo(function History({
   notes: Array<InternalNote>;
   thread: Array<Message>;
 }) {
-  const contact = current.senderLabel ?? displayAddress(current.sender);
-  const title = current.sender.startsWith("instagram:")
-    ? contact
-    : current.subject;
-
   const entries: Array<Message | InternalNote> = thread.slice().reverse();
   if (notes.length) {
     entries.push(...notes);
@@ -168,75 +163,51 @@ export const History = memo(function History({
   }
 
   return (
-    <>
-      <div className="shrink-0 px-3 pt-5 pb-2 sm:px-8 lg:px-12">
-        <h2
-          tabIndex={-1}
-          id="subject"
-          title={title}
-          className="mx-auto line-clamp-2 max-w-reading text-lg leading-tight font-heading tracking-tight wrap-anywhere md:text-xl"
+    <MessageScrollerProvider
+      key={current.thread}
+      defaultScrollPosition="end"
+      autoScroll
+    >
+      <MessageScroller className="flex-1">
+        <MessageScrollerViewport
+          aria-label="Message history"
+          role="region"
+          tabIndex={0}
+          className="history-viewport focus-visible:-outline-offset-2"
         >
-          {title || "(No subject)"}
-        </h2>
-      </div>
-      <MessageScrollerProvider
-        key={current.thread}
-        defaultScrollPosition="end"
-        autoScroll
-      >
-        <MessageScroller className="flex-1">
-          <MessageScrollerViewport
-            aria-label="Message history"
-            role="region"
-            tabIndex={0}
-            className="focus-visible:-outline-offset-2"
-          >
-            <MessageScrollerContent className="gap-5 px-3 pt-2 pb-6 sm:px-8 lg:px-12">
-              {entries.map((m, i) => {
-                const id = ("author" in m ? "note-" : "") + m.id;
-                const newDay =
-                  !i ||
-                  entries[i - 1].created_at.slice(0, 10) !==
-                    m.created_at.slice(0, 10);
+          <MessageScrollerContent className="composer-log gap-5 px-3 pt-5 pb-6 sm:px-8 lg:px-12">
+            {entries.map((m) => {
+              const id = ("author" in m ? "note-" : "") + m.id;
 
-                return (
-                  <MessageScrollerItem key={id} messageId={id}>
-                    <div className="mx-auto max-w-reading">
-                      {newDay && (
-                        <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-                          <time dateTime={m.created_at.slice(0, 10)}>
-                            {dateLabel.format(new Date(m.created_at))}
-                          </time>
-                        </div>
-                      )}
-                      {"author" in m ? (
-                        <NoteEntry note={m} />
-                      ) : (
-                        <ChatEntry message={m} />
-                      )}
-                    </div>
-                  </MessageScrollerItem>
-                );
-              })}
-              {suggestion && (
-                <MessageScrollerItem
-                  key={suggestion.id}
-                  messageId={suggestion.id}
-                >
-                  <ReplySuggestion
-                    attachDraft={attachDraft}
-                    draft={suggestion}
-                    editor={editor}
-                    enabled={canSend}
-                    recipient={contact}
-                  />
+              return (
+                <MessageScrollerItem key={id} messageId={id}>
+                  <div className="mx-auto max-w-reading">
+                    {"author" in m ? (
+                      <NoteEntry note={m} />
+                    ) : (
+                      <ChatEntry message={m} />
+                    )}
+                  </div>
                 </MessageScrollerItem>
-              )}
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton className="motion-reduce:transition-none" />
-        </MessageScroller>
-      </MessageScrollerProvider>
-    </>
+              );
+            })}
+            {suggestion && (
+              <MessageScrollerItem
+                key={suggestion.id}
+                messageId={suggestion.id}
+              >
+                <ReplySuggestion
+                  attachDraft={attachDraft}
+                  draft={suggestion}
+                  editor={editor}
+                  enabled={canSend}
+                />
+              </MessageScrollerItem>
+            )}
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--composer-height,0px)+1rem)] data-[direction=start]:top-[calc(var(--history-top,0px)+1rem)] motion-reduce:transition-none" />
+      </MessageScroller>
+    </MessageScrollerProvider>
   );
 });

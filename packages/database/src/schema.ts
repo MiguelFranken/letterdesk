@@ -134,6 +134,7 @@ export const channels = pgTable(
   {
     tenantId: tenantId(),
     kind: text().notNull(),
+    displayName: text("display_name"),
     enabled: boolean().default(false).notNull(),
     config: text().notNull(),
     version: uuid().defaultRandom().notNull(),

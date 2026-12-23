@@ -2,7 +2,7 @@ import { randomUUID, createHmac } from "node:crypto";
 
 import { expect, vi, test } from "vitest";
 
-import { configure, sync } from "@/app/actions/channel-actions";
+import { configure, renameChannel, sync } from "@/app/actions/channel-actions";
 import {
   addNote,
   setSettled,
@@ -171,6 +171,29 @@ test("a failed workflow enqueue records one failed reply, even after a duplicate
   expect(await rows()).toContainEqual(
     expect.objectContaining({ id, status: "failed", recipient: parent.sender }),
   );
+});
+
+test("channel names are owner-managed and independent of delivery versions", async () => {
+  const { tenant } = await mailbox();
+  const other = await mailbox();
+  const { version } = await active(tenant);
+  session.mockReturnValue({ tenant, owner: false });
+  await expect(renameChannel("resend", null, "Support")).rejects.toThrow(
+    "permissions",
+  );
+
+  session.mockReturnValue({ tenant, owner: true });
+  await expect(renameChannel("resend", null, " Support ")).resolves.toBe(
+    "Support",
+  );
+
+  expect((await active(tenant, version)).displayName).toBe("Support");
+  expect((await active(other.tenant)).displayName).toBeNull();
+  await expect(renameChannel("resend", null, "Stale")).rejects.toThrow(
+    "Channel changed",
+  );
+
+  await expect(renameChannel("resend", "Support", "  ")).resolves.toBeNull();
 });
 
 test("only owners can reconfigure mail and manual sync queues unseen recipients oldest first", async () => {
