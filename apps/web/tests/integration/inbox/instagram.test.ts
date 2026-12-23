@@ -144,7 +144,10 @@ test("refresh checks the current app and probes inbox access without reading tex
     .mockResolvedValueOnce(Response.json({ data: [app] }))
     .mockResolvedValueOnce(Response.json({ data: [] }));
 
-  expect(await refreshSubscription(tenant, version)).toBe("subscribed");
+  expect(await refreshSubscription(tenant, version)).toBe(
+    "renewed.subscribed.empty",
+  );
+
   expect(await new Request(...api.mock.calls[1]).text()).toBe(
     "subscribed_fields=messages%2Cstandby",
   );
@@ -156,11 +159,31 @@ test("refresh checks the current app and probes inbox access without reading tex
       Response.json({ error: { code: 100 } }, { status: 400 }),
     )
     .mockResolvedValueOnce(Response.json({ success: true }))
-    .mockResolvedValueOnce(Response.json({ data: [{ ...app, id: "999" }] }));
+    .mockResolvedValueOnce(Response.json({ data: [{ ...app, id: "999" }] }))
+    .mockResolvedValueOnce(
+      Response.json({ error: { code: 10 } }, { status: 403 }),
+    );
 
-  expect(await refreshSubscription(tenant, version)).toBe("missing");
+  expect(await refreshSubscription(tenant, version)).toBe(
+    "basic.missing.graph10",
+  );
+
   expect(await new Request(...api.mock.calls[5]).text()).toBe(
     "subscribed_fields=messages",
+  );
+});
+
+test("inbox checks survive an unexpected app listing without exposing data", async () => {
+  const { tenant, version, api } = await setup();
+  api
+    .mockResolvedValueOnce(Response.json({ success: true }))
+    .mockResolvedValueOnce(
+      Response.json({ data: [{ subscribed_fields: ["messages"] }] }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: [{ id: "private" }] }));
+
+  expect(await refreshSubscription(tenant, version)).toBe(
+    "renewed.unknown.readable",
   );
 });
 

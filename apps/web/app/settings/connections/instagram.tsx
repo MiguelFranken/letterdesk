@@ -15,26 +15,6 @@ const feedback = new Map([
     "Instagram connected. Send a test DM from another account to verify delivery.",
   ],
   [
-    "subscribed",
-    "Meta confirmed messages, standby and inbox access. Send a new test DM to verify delivery.",
-  ],
-  [
-    "primary",
-    "Meta confirmed messages and inbox access, but did not list standby. Check conversation routing in Meta.",
-  ],
-  [
-    "unlisted",
-    "Meta confirmed the app and inbox access without listing individual webhook fields.",
-  ],
-  [
-    "missing",
-    "Meta did not confirm a message subscription for this app. Check the app permissions and reconnect.",
-  ],
-  [
-    "unreadable",
-    "Meta lists the app, but the inbox access check failed. Check messaging permissions.",
-  ],
-  [
     "unverified",
     "Could not verify the subscription. Check Meta permissions and try again.",
   ],
@@ -55,6 +35,47 @@ const feedback = new Map([
   ],
 ]);
 
+const checks = new Map([
+  ["renewed", "Meta accepted the subscription request."],
+  ["basic", "Meta accepted only the basic message subscription."],
+  ["subscribed", "Messages and standby are listed."],
+  ["primary", "Only messages are listed. Check Meta conversation routing."],
+  ["missing", "No message subscription found for this app."],
+  ["unknown", "Meta did not identify the subscribed app."],
+  ["unlisted", "Meta lists the app without individual fields."],
+  [
+    "readable",
+    "Inbox access confirmed. Send a new test DM to verify delivery.",
+  ],
+  ["empty", "Meta returned no visible conversations."],
+  ["format", "Unexpected response format."],
+  ["unavailable", "Check unavailable. Try again."],
+]);
+
+function checkResult(code: string) {
+  if (/^graph[0-9]{1,10}$/.test(code)) {
+    return "Meta error " + code.slice(5) + ".";
+  }
+
+  return checks.get(code);
+}
+
+function connectionNotice(status: string) {
+  const results = status.split(".").map(checkResult);
+  if (results.length !== 3 || !results.every(Boolean)) {
+    return feedback.get(status);
+  }
+
+  return (
+    "Renewal — " +
+    results[0] +
+    " Webhooks — " +
+    results[1] +
+    " Inbox — " +
+    results[2]
+  );
+}
+
 export function InstagramSettings({
   channel,
   ready,
@@ -67,7 +88,7 @@ export function InstagramSettings({
   status?: string;
 }) {
   const connected = channel?.enabled;
-  const notice = feedback.get(status ?? "");
+  const notice = connectionNotice(typeof status === "string" ? status : "");
 
   return (
     <SettingsPanel>

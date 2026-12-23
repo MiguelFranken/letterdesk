@@ -142,6 +142,8 @@ async function subscription(
 async function subscribe(config: Config) {
   try {
     await subscription(config, true);
+
+    return "renewed";
   } catch (error) {
     // Some Graph configurations only expose standby on the app dashboard.
     if (!(error instanceof GraphError) || error.code !== 100) {
@@ -149,17 +151,66 @@ async function subscribe(config: Config) {
     }
 
     await subscription(config, true, "messages");
+
+    return "basic";
   }
 }
 
-const subscriptions = z.object({
-  data: z.array(
-    z.object({
-      id: account,
-      subscribed_fields: z.array(z.string()).optional(),
-    }),
-  ),
+function diagnosticFailure(error: unknown) {
+  if (error instanceof GraphError && error.code) {
+    return "graph" + error.code;
+  }
+
+  if (error instanceof Error && error.name === "ZodError") {
+    return "format";
+  }
+
+  return "unavailable";
+}
+
+const subscriptionEntry = z.object({
+  id: account.optional(),
+  subscribed_fields: z.array(z.string()).nullish(),
 });
+
+async function checkFields(config: Config) {
+  const apps = await request(
+    config.accountId + "/subscribed_apps",
+    z.object({ data: z.array(z.unknown()) }),
+    { headers: authorization(config.accessToken) },
+  );
+
+  // A list may include other integrations. Never attribute their fields to us.
+  const entries = apps.data.map(
+    (item) => subscriptionEntry.safeParse(item).data,
+  );
+
+  const appId = account.parse(process.env.META_APP_ID);
+  const app = entries.find((item) => item?.id === appId);
+  if (!app) {
+    return entries.some((item) => !item?.id) ? "unknown" : "missing";
+  }
+
+  if (!app.subscribed_fields) {
+    return "unlisted";
+  }
+
+  if (!app.subscribed_fields.includes("messages")) {
+    return "missing";
+  }
+
+  return app.subscribed_fields.includes("standby") ? "subscribed" : "primary";
+}
+
+async function checkInbox(config: Config) {
+  const inbox = await request(
+    config.accountId + "/conversations?platform=instagram&fields=id&limit=1",
+    z.object({ data: z.array(z.object({ id: z.string() })) }),
+    { headers: authorization(config.accessToken) },
+  );
+
+  return inbox.data.length ? "readable" : "empty";
+}
 
 export async function refreshSubscription(tenant: string, version: string) {
   return scoped(tenant, async (tx) => {
@@ -180,39 +231,14 @@ export async function refreshSubscription(tenant: string, version: string) {
     }
 
     const { config } = current;
-    await subscribe(config);
-    const headers = authorization(config.accessToken);
-    const apps = await request(
-      config.accountId + "/subscribed_apps",
-      subscriptions,
-      { headers },
-    );
+    const renewal = await subscribe(config).catch(diagnosticFailure);
+    const [fields, inbox] = await Promise.all([
+      checkFields(config).catch(diagnosticFailure),
+      checkInbox(config).catch(diagnosticFailure),
+    ]);
 
-    const app = apps.data.find((item) => item.id === process.env.META_APP_ID);
-    if (
-      !app ||
-      (app.subscribed_fields && !app.subscribed_fields.includes("messages"))
-    ) {
-      return "missing";
-    }
-
-    // Check inbox access without fetching message text or participant details.
-    try {
-      await request(
-        config.accountId +
-          "/conversations?platform=instagram&fields=id&limit=1",
-        z.object({ data: z.array(z.object({ id: z.string() })) }),
-        { headers },
-      );
-    } catch {
-      return "unreadable";
-    }
-
-    if (!app.subscribed_fields) {
-      return "unlisted";
-    }
-
-    return app.subscribed_fields.includes("standby") ? "subscribed" : "primary";
+    // Only fixed status labels and numeric Graph codes leave the server.
+    return [renewal, fields, inbox].join(".");
   });
 }
 
