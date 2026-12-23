@@ -7,7 +7,9 @@ import { identity } from "@/lib/workspace/session";
 export async function GET() {
   const headers = { "Cache-Control": "private, no-store" };
   const who = await identity();
-  if (!who) return new Response(null, { status: 401, headers });
+  if (!who) {
+    return new Response(null, { status: 401, headers });
+  }
 
   // Match inboxRevision's canonical UUID order and trailing line breaks.
   const { rows } = await scoped(who.tenant, (tx) =>

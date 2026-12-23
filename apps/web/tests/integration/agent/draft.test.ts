@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, vi, test } from "vitest";
+import { z } from "zod";
 
 import { POST as context } from "@/app/api/agent-context/route";
 import { POST } from "@/app/api/draft/route";
@@ -154,7 +155,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     currentDraft,
   });
 
-  expect((await ask(thread, { currentDraft: "x".repeat(30001) })).status).toBe(
+  expect((await ask(thread, { currentDraft: "x".repeat(30_001) })).status).toBe(
     400,
   );
 
@@ -207,12 +208,14 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     },
   });
 
-  const chunks: string[] = [];
+  const chunks: Array<string> = [];
   const streamed = readDraft(
     await ask(thread, {}, origin, draftStream),
     (chunk) => {
       chunks.push(chunk.text);
-      if (chunk.text === "Hello") first.resolve(chunk.kind);
+      if (chunk.text === "Hello") {
+        first.resolve(chunk.kind);
+      }
     },
   );
 
@@ -236,7 +239,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
             team,
             thread,
             userId: owner.userId,
-            expires: Date.now() + 10000,
+            expires: Date.now() + 10_000,
           }),
         }),
       }),
@@ -254,12 +257,19 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       ...mail,
       body: "Latest",
       tenantId: tenant,
-      created_at: new Date(Date.now() + 10000),
+      created_at: new Date(Date.now() + 10_000),
     }),
   );
 
   await ask(thread, { history: [{ request: "Draft", reply: "Draft text" }] });
-  expect((await (await load()).json()).exchange.at(-1).body).toBe("Latest");
+  const refreshed = z
+    .object({
+      exchange: z.array(z.object({ body: z.string() })),
+    })
+    .parse(await (await load()).json());
+
+  expect(refreshed.exchange.at(-1)?.body).toBe("Latest");
+
   create.mockRejectedValueOnce(Error("private failure"));
   expect((await ask(thread)).status).toBe(502);
 });
@@ -299,7 +309,7 @@ test("approval continues only the original member's scoped session", async () =>
           ...first,
           thread,
           server: "all",
-          expires: Date.now() + 60000,
+          expires: Date.now() + 60_000,
         }),
         operation: { catalog: true },
       }),
@@ -330,7 +340,9 @@ test("approval continues only the original member's scoped session", async () =>
   );
 
   expect(scopes.mock.lastCall?.[0]).not.toHaveProperty("server");
-  if (!approval) throw Error("Expected approval");
+  if (!approval) {
+    throw Error("Expected approval");
+  }
 
   expect(approval.prompts).toEqual(["Allow lookup?"]);
   expect(end).not.toHaveBeenCalled();

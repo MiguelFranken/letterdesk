@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { messages } from "@/db/schema";
 import { renderReply } from "@letterdesk/emails";
@@ -8,7 +9,8 @@ import { active, resendAdapter } from "./channels/resend";
 import { checkConversation } from "./check-conversation";
 import { scoped } from "./db";
 import { generateDraft } from "./drafts/runner";
-import { saveIncoming, pendingWork, type InboxWork } from "./inbox/events";
+import { saveIncoming, pendingWork } from "./inbox/events";
+import type { InboxWork } from "./inbox/events";
 import { address, parentId, replyHeaders } from "./inbox/mail";
 import { inbound } from "./inbox/validation";
 import { unseal } from "./workspace/vault";
@@ -17,7 +19,9 @@ export async function receive(tenant: string, version: string, id: string) {
   "use workflow";
 
   const work = await importEmail(tenant, version, id);
-  if (work) await processInbox(tenant, work);
+  if (work) {
+    await processInbox(tenant, work);
+  }
 }
 
 export async function processInbox(tenant: string, work: InboxWork) {
@@ -42,29 +46,34 @@ async function importEmail(tenant: string, version: string, id: string) {
 
   const { config } = await active(tenant, version);
   const existing = await scoped(tenant, (tx) => pendingWork(tx, id));
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
 
   const { data: m, error } = await resendAdapter
     .client(config)
     .emails.receiving.get(id);
 
-  if (error) throw Error(error.name);
+  if (error) {
+    throw Error(error.name);
+  }
 
   const inbox = config.address;
   if (
     !(m.received_for?.length ? m.received_for : m.to).some(
       (v) => v.trim().toLowerCase() === inbox,
     )
-  )
+  ) {
     return;
+  }
 
   const sender = address(m.reply_to?.[0] || m.from);
   const parent = parentId(m.headers);
   const body =
     m.text?.trim() ||
     m.html
-      ?.replace(/<[^>]*>/g, " ")
-      .replace(/\s+/g, " ")
+      ?.replaceAll(/<[^>]*>/g, " ")
+      .replaceAll(/\s+/g, " ")
       .trim() ||
     "(No text content)";
 
@@ -109,10 +118,12 @@ async function learnReply(tenant: string, id: string, context: string) {
   "use step";
 
   try {
-    const { team, draft } = unseal(tenant, "learn:" + id, context) as {
-      team: string;
-      draft?: string;
-    };
+    const { team, draft } = z
+      .object({
+        team: z.string(),
+        draft: z.string().optional(),
+      })
+      .parse(unseal(tenant, "learn:" + id, context));
 
     const [mail] = await scoped(tenant, (tx) =>
       tx
@@ -121,7 +132,9 @@ async function learnReply(tenant: string, id: string, context: string) {
         .where(and(eq(messages.id, id), eq(messages.status, "sent"))),
     );
 
-    if (mail) await learn(tenant, team, id, mail.body, draft);
+    if (mail) {
+      await learn(tenant, team, id, mail.body, draft);
+    }
   } catch {
     console.warn("Skipped reply learning");
   }
@@ -173,10 +186,21 @@ async function sendReply(tenant: string, version: string, id: string) {
     `),
   );
 
-  if (m?.status === "sent") return;
-  if (!m?.fresh || m.status !== "pending") throw Error("Expired reply");
-  if (!m.parent) throw Error("Missing parent");
-  if (m.sender !== config.address) throw Error("Mailbox changed");
+  if (m?.status === "sent") {
+    return;
+  }
+
+  if (!m?.fresh || m.status !== "pending") {
+    throw Error("Expired reply");
+  }
+
+  if (!m.parent) {
+    throw Error("Missing parent");
+  }
+
+  if (m.sender !== config.address) {
+    throw Error("Mailbox changed");
+  }
 
   const { data, error } = await resendAdapter.client(config).emails.send(
     {
@@ -190,7 +214,9 @@ async function sendReply(tenant: string, version: string, id: string) {
     { idempotencyKey: id },
   );
 
-  if (error) throw Error(error.name);
+  if (error) {
+    throw Error(error.name);
+  }
 
   await scoped(tenant, (tx) =>
     tx
@@ -205,7 +231,9 @@ async function updateHeaders(tenant: string, version: string, id: string) {
 
   // A bridge deployment uses a sending-only key without permission to read sent mail.
   const { config } = await active(tenant, version);
-  if (config.mode === "bridge") return;
+  if (config.mode === "bridge") {
+    return;
+  }
 
   const [m] = await scoped(tenant, (tx) =>
     tx
@@ -214,13 +242,17 @@ async function updateHeaders(tenant: string, version: string, id: string) {
       .where(eq(messages.id, id)),
   );
 
-  if (!m?.providerId) throw Error("Missing provider ID");
+  if (!m?.providerId) {
+    throw Error("Missing provider ID");
+  }
 
   const { data, error } = await resendAdapter
     .client(config)
     .emails.get(m.providerId);
 
-  if (error || !data.message_id) throw Error("Message-ID unavailable");
+  if (error || !data.message_id) {
+    throw Error("Message-ID unavailable");
+  }
 
   await scoped(tenant, (tx) =>
     tx

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   pgTable,
   integer,
@@ -231,7 +232,7 @@ export const mcpConnectors = pgTable(
       .notNull()
       .default("disabled"),
     scopes: text().array().notNull().default([]),
-    tools: jsonb().$type<ToolPolicy[]>().notNull().default([]),
+    tools: jsonb().$type<Array<ToolPolicy>>().notNull().default([]),
     version: uuid().defaultRandom().notNull(),
     created: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updated: timestamp({ withTimezone: true }).defaultNow().notNull(),
@@ -260,9 +261,7 @@ const teamScope = () => ({
   teamId: uuid("team_id").notNull(),
 });
 
-const scopedTeam = (
-  t: Record<"tenantId" | "teamId", import("drizzle-orm/pg-core").AnyPgColumn>,
-) => [
+const scopedTeam = (t: Record<"tenantId" | "teamId", AnyPgColumn>) => [
   foreignKey({
     columns: [t.tenantId, t.teamId],
     foreignColumns: [teams.tenantId, teams.id],
@@ -278,7 +277,7 @@ export const draftSettings = pgTable(
     enabled: boolean().notNull().default(true),
     instructions: text().notNull().default(""),
     connectorIds: jsonb("connector_ids")
-      .$type<string[]>()
+      .$type<Array<string>>()
       .notNull()
       .default([]),
     zone: text().notNull().default("UTC"),

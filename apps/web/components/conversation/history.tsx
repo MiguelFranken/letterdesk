@@ -2,6 +2,7 @@ import { Mail, Check, TriangleAlert, LoaderCircle } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
 import type { InternalNote } from "@/db/schema";
+import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
 import { Avatar } from "@letterdesk/ui/components/avatar";
 import { Badge } from "@letterdesk/ui/components/badge";
@@ -25,6 +26,7 @@ import {
 } from "@letterdesk/ui/patterns/conversation/message-scroller";
 
 import { NoteEntry } from "./internal-note";
+import type { AttachDraft } from "./reply-draft";
 import { ReplySuggestion } from "./reply-draft";
 
 const dateLabel = new Intl.DateTimeFormat("en-GB", {
@@ -43,7 +45,9 @@ const clock = new Intl.DateTimeFormat("en-GB", {
 function ChatEntry({ message: m }: { message: Message }) {
   const [recent, setRecent] = useState(m.status === "pending");
   useEffect(() => {
-    if (m.status !== "sent" || !recent) return;
+    if (m.status !== "sent" || !recent) {
+      return;
+    }
 
     const timer = setTimeout(() => setRecent(false), 1800);
 
@@ -137,14 +141,14 @@ export const History = memo(function History({
   thread,
 }: {
   editor?: string;
-  attachDraft: import("./reply-draft").AttachDraft;
-  suggestion?: import("@/lib/drafts/store").ReplyDraft;
+  attachDraft: AttachDraft;
+  suggestion?: ReplyDraft;
   canSend: boolean;
   current: Message;
-  notes: InternalNote[];
-  thread: Message[];
+  notes: Array<InternalNote>;
+  thread: Array<Message>;
 }) {
-  const entries: (Message | InternalNote)[] = thread.slice().reverse();
+  const entries: Array<Message | InternalNote> = thread.slice().reverse();
   if (notes.length) {
     entries.push(...notes);
     entries.sort((a, b) => a.created_at.localeCompare(b.created_at));

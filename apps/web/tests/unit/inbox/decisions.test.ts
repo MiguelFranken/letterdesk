@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
 
 import { classify } from "@/lib/decisions/classify";
-import { defaults, policySchema, type Policy } from "@/lib/decisions/policy";
+import { defaults, policySchema } from "@/lib/decisions/policy";
+import type { Policy } from "@/lib/decisions/policy";
 import { display, matchesFilters } from "@/lib/decisions/types";
 
 const decide = vi.hoisted(() =>
@@ -115,7 +116,7 @@ test("settlement suggestion preserves the topic and a current urgent answer veto
 
 test("never close on missing context, failed delivery or manual response", async () => {
   for (const history of [
-    [{ ...mail, body: "x".repeat(20000) }, mail],
+    [{ ...mail, body: "x".repeat(20_000) }, mail],
     [{ ...mail, status: "failed" }, mail],
     [{ ...mail, status: "pending" }, mail],
     [mail, { ...mail, status: "sent" }],
@@ -211,13 +212,15 @@ test("uncertain resolution or an open request vetoes settlement", async () => {
 });
 
 test("missing and malformed probabilities fail the entire batch", async () => {
-  for (const outstanding of [NaN, 1.1, -1, "no", undefined]) {
+  for (const outstanding of [Number.NaN, 1.1, -1, "no", undefined]) {
     const values: Record<string, number | string> = {
       resolved: 1,
       priority: "high",
     };
 
-    if (outstanding !== undefined) values.outstanding = outstanding;
+    if (outstanding !== undefined) {
+      values.outstanding = outstanding;
+    }
 
     answer(values);
     const result = await classify(

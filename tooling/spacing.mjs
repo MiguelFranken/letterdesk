@@ -1,8 +1,9 @@
 // Oxfmt preserves blank lines, so insert them at statement boundaries first.
 function isSection(statement) {
   const node = statement.declaration ?? statement;
-  if (node.type === "FunctionDeclaration" || node.type === "ClassDeclaration")
+  if (node.type === "FunctionDeclaration" || node.type === "ClassDeclaration") {
     return true;
+  }
 
   const callee = node.expression?.callee;
 
@@ -10,17 +11,25 @@ function isSection(statement) {
 }
 
 function needsSpace(previous, current) {
-  if (previous.directive) return true;
-
-  if (previous.type === "IfStatement" && current.type !== "IfStatement")
+  if (previous.directive) {
     return true;
+  }
 
-  if (previous.type === "ImportDeclaration")
+  if (previous.type === "IfStatement" && current.type !== "IfStatement") {
+    return true;
+  }
+
+  if (previous.type === "ImportDeclaration") {
     return current.type !== "ImportDeclaration";
+  }
 
-  if (isSection(previous) || isSection(current)) return true;
+  if (isSection(previous) || isSection(current)) {
+    return true;
+  }
 
-  if (current.type === "ReturnStatement") return true;
+  if (current.type === "ReturnStatement") {
+    return true;
+  }
 
   // Separate multi-line queries and control flow from the next operation.
   return (
@@ -38,8 +47,13 @@ function create(context) {
       const current = body[index];
       const previous = body[index - 1];
 
-      if (!needsSpace(previous, current)) continue;
-      if (current.loc.start.line === previous.loc.end.line) continue;
+      if (!needsSpace(previous, current)) {
+        continue;
+      }
+
+      if (current.loc.start.line === previous.loc.end.line) {
+        continue;
+      }
 
       // Keep leading documentation attached to its declaration.
       const comments = source.getCommentsBefore(current);
@@ -48,7 +62,9 @@ function create(context) {
           (comment) => comment.loc.start.line > previous.loc.end.line,
         ) ?? current;
 
-      if (start.loc.start.line > previous.loc.end.line + 1) continue;
+      if (start.loc.start.line > previous.loc.end.line + 1) {
+        continue;
+      }
 
       context.report({
         node: current,

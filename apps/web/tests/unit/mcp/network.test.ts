@@ -1,3 +1,5 @@
+import type * as originalModule from "node:dns";
+
 import { expect, vi, it } from "vitest";
 
 import { checkDestination, remoteFetch } from "@/lib/mcp/network";
@@ -13,7 +15,7 @@ vi.mock("node:dns/promises", () => ({
 }));
 
 vi.mock("node:dns", async (orig) => ({
-  ...(await orig<typeof import("node:dns")>()),
+  ...(await orig<typeof originalModule>()),
   lookup: (
     _host: string,
     _opts: unknown,

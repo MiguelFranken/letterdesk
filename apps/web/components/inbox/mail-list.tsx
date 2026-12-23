@@ -49,15 +49,15 @@ export function MailList({
   query: string;
   search: (value: string) => void;
   count: number;
-  threads: Message[][];
-  closed: Message[][];
+  threads: Array<Array<Message>>;
+  closed: Array<Array<Message>>;
   expanded: boolean;
   setExpanded: (v: boolean) => void;
-  changeState: (ms: Message[]) => void;
+  changeState: (ms: Array<Message>) => void;
   pending: Set<string>;
   active?: string;
   select: (id: string) => void;
-  channels: string[];
+  channels: Array<string>;
   filters: InboxFilters;
   filter: (value: InboxFilters) => void;
   demo: boolean;
@@ -74,10 +74,12 @@ export function MailList({
         event.altKey ||
         event.ctrlKey ||
         !field.current?.getClientRects().length ||
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement
-      )
+        document.activeElement?.matches(
+          "input, textarea, [contenteditable=true]",
+        )
+      ) {
         return;
+      }
 
       event.preventDefault();
       field.current.focus();
@@ -88,7 +90,7 @@ export function MailList({
     return () => window.removeEventListener("keydown", focus);
   }, []);
 
-  function row(ms: Message[], done: boolean) {
+  function row(ms: Array<Message>, done: boolean) {
     const latest = ms[0];
     const label = done ? "Reopen" : "Settle";
     const Icon = done ? RotateCcw : Check;
@@ -226,7 +228,7 @@ const ThreadPreview = memo(function ThreadPreview({
   ms,
   done,
 }: {
-  ms: Message[];
+  ms: Array<Message>;
   done: boolean;
 }) {
   const latest = ms[0];

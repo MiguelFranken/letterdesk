@@ -15,7 +15,7 @@
     "./components/markdown-editor": "./src/patterns/editor/markdown-editor.tsx"
   },
   "scripts": {
-    "check-types": "tsc --noEmit",
+    "check-types": "tsrs --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage"

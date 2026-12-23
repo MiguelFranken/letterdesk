@@ -3,7 +3,8 @@ import type { z } from "zod";
 
 import { channels } from "@/db/schema";
 
-import { scoped, type Transaction } from "../db";
+import { scoped } from "../db";
+import type { Transaction } from "../db";
 import { unseal, seal } from "../workspace/vault";
 import type { catalog } from "./catalog";
 
@@ -27,7 +28,9 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
       ? read(transaction)
       : scoped(tenant, read));
 
-    if (!row) return null;
+    if (!row) {
+      return null;
+    }
 
     const config = adapter.validate.parse(unseal(tenant, row.kind, row.config));
 
@@ -41,21 +44,26 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
 
   async function active(tenant: string, version?: string) {
     const row = await readChannel(tenant);
-    if (!row?.enabled || (version && row.version !== version))
+    if (!row?.enabled || (version && row.version !== version)) {
       throw Error("Channel unavailable");
+    }
 
     return row;
   }
 
   async function saveChannel(tenant: string, input: FormData) {
     const current = await readChannel(tenant);
-    if ((input.get("version") || "") !== (current?.version ?? "")) return false;
+    if ((input.get("version") || "") !== (current?.version ?? "")) {
+      return false;
+    }
 
     const data = adapter.validate.safeParse(
       adapter.fields(input, current?.config),
     );
 
-    if (!data.success) return false;
+    if (!data.success) {
+      return false;
+    }
 
     const values = {
       config: seal(tenant, adapter.kind, data.data),

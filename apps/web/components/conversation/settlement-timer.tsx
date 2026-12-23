@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { Message } from "@/lib/inbox/mail";
 
-export function scheduledMessage(thread: Message[]) {
+export function scheduledMessage(thread: Array<Message>) {
   return thread.find(
     (m): m is Message & { autoSettlement: string } =>
       !!m.autoSettlement && m.autoSettlement !== "checking",

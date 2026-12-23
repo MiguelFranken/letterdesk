@@ -1,13 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { afterEach, it, expect, vi } from "vitest";
+import { z } from "zod";
 
-import {
-  credentials,
-  environment,
-  subject,
-  type Server,
-} from "@/lib/mcp/credentials";
+import { credentials, environment, subject } from "@/lib/mcp/credentials";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -27,28 +23,39 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
 
   const row = {
     environment: environment(),
-    provider: "connect",
+    provider: "connect" as const,
+    scopes: [],
     id: randomUUID(),
     tenantId: randomUUID(),
     providerUid: "oauth/ld-test",
     url: "https://tools.example.org/mcp",
-  } as Server;
+  };
 
   const callback = "https://desk.example.org/api/mcp/callback?state=test";
-  const calls: string[] = [];
-  const bodies: Record<string, unknown>[] = [];
-  const subjects: unknown[] = [];
+  const calls: Array<string> = [];
+  const bodies: Array<{ returnUrl?: string }> = [];
+  const subjects: Array<unknown> = [];
   vi.stubGlobal("fetch", async (raw: string, init: RequestInit) => {
     const path = new URL(raw).pathname;
-    const body = JSON.parse(String(init.body));
+    const body = z
+      .looseObject({
+        returnUrl: z.string().optional(),
+        subject: z.unknown().optional(),
+      })
+      .parse(JSON.parse(z.string().parse(init.body)));
+
     calls.push(path);
     bodies.push(body);
-    if (body.subject) subjects.push(body.subject);
-    if (calls.length === 1)
+    if (body.subject) {
+      subjects.push(body.subject);
+    }
+
+    if (calls.length === 1) {
       return Response.json(
         { error: { code: "not_found", message: "Not found" } },
         { status: 404 },
       );
+    }
 
     if (path.endsWith("/managed/oauth")) {
       return Response.json({ id: "scl_test" });
@@ -61,13 +68,16 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
       });
     }
 
-    if (path.endsWith("/token/scl_test"))
+    if (path.endsWith("/token/scl_test")) {
       return Response.json({
         token: "opaque",
-        expiresAt: Date.now() + 3600000,
+        expiresAt: Date.now() + 3_600_000,
       });
+    }
 
-    if (init.method === "DELETE") return new Response(null, { status: 204 });
+    if (init.method === "DELETE") {
+      return new Response(null, { status: 204 });
+    }
 
     throw Error("Unexpected request");
   });

@@ -4,13 +4,15 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import type * as originalModule from "next/server";
 import { expect, vi } from "vitest";
+import { z } from "zod";
 
 import { messages } from "@/db/schema";
 import { scoped } from "@/lib/db";
 
 vi.mock("next/server", async (original) => ({
-  ...(await original<typeof import("next/server")>()),
+  ...(await original<typeof originalModule>()),
   connection: async () => {},
 }));
 import { GET as metadata } from "@/app/.well-known/oauth-authorization-server/api/auth/route";
@@ -27,11 +29,17 @@ export async function connectApp(
 ) {
   const base = origin + "/api/auth/oauth2/";
   const resource = origin + "/api/mcp";
-  const info = await (
-    await metadata(
-      new Request(origin + "/.well-known/oauth-authorization-server/api/auth"),
-    )
-  ).json();
+  const info = z
+    .object({ issuer: z.string() })
+    .parse(
+      await (
+        await metadata(
+          new Request(
+            origin + "/.well-known/oauth-authorization-server/api/auth",
+          ),
+        )
+      ).json(),
+    );
 
   expect(info.issuer).toBe(origin + "/api/auth");
   const redirect_uri = "https://example.org/callback";
@@ -45,7 +53,7 @@ export async function connectApp(
         method: "POST",
         headers: {
           "content-type": "application/json",
-          ...(session ? { cookie, origin } : {}),
+          ...(session && { cookie, origin }),
         },
         body: JSON.stringify(body),
       }),
@@ -60,7 +68,10 @@ export async function connectApp(
     scope,
   });
 
-  const registered = await registration.json();
+  const registered = z
+    .object({ client_id: z.string() })
+    .parse(await registration.json());
+
   expect(registered).toHaveProperty("client_id");
   const client_id = registered.client_id;
   const code_verifier = randomBytes(48).toString("base64url");
@@ -93,9 +104,13 @@ export async function connectApp(
     true,
   );
 
-  const approved = await consent.json();
+  const approved = z.object({ url: z.string() }).parse(await consent.json());
   expect(approved).toHaveProperty("url");
-  const code = new URL(approved.url).searchParams.get("code")!;
+  const code = new URL(approved.url).searchParams.get("code");
+  if (!code) {
+    throw Error("Missing authorization code");
+  }
+
   const exchange = await POST(
     new Request(base + "token", {
       method: "POST",
@@ -110,7 +125,10 @@ export async function connectApp(
     }),
   );
 
-  const result = await exchange.json();
+  const result = z
+    .object({ access_token: z.string() })
+    .parse(await exchange.json());
+
   expect(result).toHaveProperty("access_token");
   const invoke = (method: string, params = {}) =>
     mcp(
@@ -132,7 +150,9 @@ export async function connectApp(
     },
     fetch: async (input, init) => {
       const req = new Request(input, init);
-      if (req.method !== "POST") return new Response(null, { status: 405 });
+      if (req.method !== "POST") {
+        return new Response(null, { status: 405 });
+      }
 
       return mcp(req);
     },

@@ -5,7 +5,7 @@
   "scripts": {
     "eval": "pnpm --filter @letterdesk/web eval",
     "check": "turbo run lint format:check check-types",
-    "check-types": "tsc -p tsconfig.json",
+    "check-types": "tsrs -p tsconfig.json",
     "typecheck": "turbo run check-types",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
@@ -26,9 +26,11 @@
     "db:setup-runtime": "pnpm --filter @letterdesk/web run db:setup-runtime"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.4.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "shadcn": "catalog:",
+    "tsrs": "7.1.0",
     "turbo": "catalog:",
     "typescript": "catalog:"
   },

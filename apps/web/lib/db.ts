@@ -11,17 +11,19 @@ export function db() {
       z.string().url().parse(process.env.LETTERDESK_DATABASE_URL),
     );
 
-    if (url.username !== "letterdesk_runtime")
+    if (url.username !== "letterdesk_runtime") {
       throw Error("Restricted database role required");
+    }
 
-    if (url.hostname.endsWith(".neon.tech"))
+    if (url.hostname.endsWith(".neon.tech")) {
       url.searchParams.set("sslmode", "verify-full");
+    }
 
     pool = new Pool({
       connectionString: url.href,
       max: 4,
       idleTimeoutMillis: 5000,
-      connectionTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10_000,
     });
   }
 

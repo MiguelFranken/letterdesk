@@ -63,10 +63,10 @@ export const pages = [
     title: "Account",
     description: "Manage your appearance and sign-in details.",
   },
-] as const satisfies readonly {
+] as const satisfies ReadonlyArray<{
   group: string;
   id: string;
   title: string;
   description: string;
   private?: boolean;
-}[];
+}>;

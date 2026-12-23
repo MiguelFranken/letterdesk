@@ -1,11 +1,8 @@
 import { lookup } from "node:dns";
 
 import ipaddr from "ipaddr.js";
-import {
-  Agent,
-  fetch as secureFetch,
-  type RequestInit as RemoteInit,
-} from "undici";
+import { Agent, fetch as secureFetch } from "undici";
+import type { RequestInit as RemoteInit } from "undici";
 
 export function publicUrl(value: string | URL) {
   const url = new URL(value);
@@ -16,9 +13,10 @@ export function publicUrl(value: string | URL) {
     url.password ||
     url.hash ||
     !url.hostname.includes(".") ||
-    ipaddr.isValid(url.hostname.replace(/^\[|\]$/g, ""))
-  )
+    ipaddr.isValid(url.hostname.replaceAll(/^\[|\]$/g, ""))
+  ) {
     throw Error("Use a public HTTPS hostname");
+  }
 
   return url;
 }
@@ -36,20 +34,24 @@ const dispatcher = new Agent({
           error ||
           !addresses.length ||
           addresses.some((a) => !isPublic(a.address))
-        )
+        ) {
           return callback(error ?? Error("Non-public address"), "", 4);
+        }
 
-        if (options.all) callback(null, addresses);
-        else callback(null, addresses[0].address, addresses[0].family);
+        if (options.all) {
+          callback(null, addresses);
+        } else {
+          callback(null, addresses[0].address, addresses[0].family);
+        }
       });
     },
   },
-  maxResponseSize: 1048576,
+  maxResponseSize: 1_048_576,
 });
 
 export async function remoteFetch(input: string | URL, init?: RequestInit) {
   const url = publicUrl(input);
-  const timeout = AbortSignal.timeout(12000);
+  const timeout = AbortSignal.timeout(12_000);
   const options = {
     ...init,
     dispatcher,
@@ -69,8 +71,9 @@ export async function checkDestination(value: string) {
   const url = publicUrl(value);
   const { lookup } = await import("node:dns/promises");
   const addresses = await lookup(url.hostname, { all: true });
-  if (!addresses.length || addresses.some((a) => !isPublic(a.address)))
+  if (!addresses.length || addresses.some((a) => !isPublic(a.address))) {
     throw Error("Non-public destination");
+  }
 
   return url;
 }

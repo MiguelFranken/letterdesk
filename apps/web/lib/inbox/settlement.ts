@@ -2,7 +2,8 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { decisionJobs, messages, settlements } from "@/db/schema";
 
-import { scoped, type Transaction } from "../db";
+import { scoped } from "../db";
+import type { Transaction } from "../db";
 import { invalidate, lockPolicy } from "../decisions/store";
 import { lockThread } from "../drafts/store";
 import { receivedDigest } from "./revision";
@@ -33,16 +34,23 @@ export async function settle(
       .where(and(eq(messages.thread, thread), eq(messages.status, "received")))
       .for("update");
 
-    if (!rows.length) return false;
-    if (receivedDigest(rows.map((m) => m.id)) !== digest) return false;
+    if (!rows.length) {
+      return false;
+    }
+
+    if (receivedDigest(rows.map((m) => m.id)) !== digest) {
+      return false;
+    }
+
     if (
       automatic &&
       !rows.some(
         (row) =>
           row.id === automatic.source && row.state === automatic.deadline,
       )
-    )
+    ) {
       return false;
+    }
 
     if (automatic) {
       await tx
@@ -57,7 +65,7 @@ export async function settle(
     }
 
     await clearAssessment(tx, thread);
-    if (settled)
+    if (settled) {
       await tx
         .insert(settlements)
         .values({ tenantId: tenant, thread, receivedDigest: digest })
@@ -65,7 +73,7 @@ export async function settle(
           target: [settlements.tenantId, settlements.thread],
           set: { receivedDigest: digest, settledAt: new Date() },
         });
-    else
+    } else {
       await tx
         .delete(settlements)
         .where(
@@ -74,6 +82,7 @@ export async function settle(
             eq(settlements.receivedDigest, digest),
           ),
         );
+    }
 
     return true;
   });

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, vi, test } from "vitest";
+import { z } from "zod";
 
 import {
   reviewDraft,
@@ -37,7 +38,7 @@ async function saveIncoming(...args: Parameters<typeof storeMail>) {
 const { session, start, create } = vi.hoisted(() => ({
   session:
     vi.fn<() => Awaited<ReturnType<typeof addMember>> & { name?: string }>(),
-  start: vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
+  start: vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
   create: vi.fn<() => Promise<unknown>>(),
 }));
 
@@ -75,8 +76,9 @@ async function setup() {
     apiKey: "re_" + randomUUID(),
     enabled: "on",
     secret: randomUUID(),
-  }))
+  })) {
     form.set(k, v);
+  }
 
   await saveChannel(tenant, form);
   const mail = {
@@ -84,7 +86,7 @@ async function setup() {
     sender: "person@example.org",
     recipient: address,
     subject: "Pickup",
-    createdAt: new Date(Date.now() - 60000).toISOString(),
+    createdAt: new Date(Date.now() - 60_000).toISOString(),
     messageId: "<parent@example.org>",
     parent: null,
     text: "When?",
@@ -165,7 +167,7 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
   expect(start).toHaveBeenCalledOnce();
   const send = vi.fn<(url: unknown, init: RequestInit) => Promise<Response>>(
     async (_url: unknown, init: RequestInit) => {
-      const body = JSON.parse(String(init.body));
+      const body = JSON.parse(z.string().parse(init.body));
       expect(body.text).toBe("Wednesday at 2");
       expect(body.headers["In-Reply-To"]).toBe(mail.messageId);
 
@@ -275,7 +277,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
     thread: run.thread,
     run: job.id,
     server: "all",
-    expires: Date.now() + 60000,
+    expires: Date.now() + 60_000,
   };
 
   const read = (catalog: boolean, teamId = team) =>
@@ -293,7 +295,10 @@ test("full thread snapshot and selected read tools are bound to an active run", 
     );
 
   expect((await read(true, randomUUID())).status).toBe(403);
-  const rows = await (await read(true)).json();
+  const rows = z
+    .array(z.object({ tools: z.array(z.object({ name: z.string() })) }))
+    .parse(await (await read(true)).json());
+
   expect(rows).toHaveLength(1);
   expect(rows[0].tools.map((t: { name: string }) => t.name)).toEqual([
     "search",

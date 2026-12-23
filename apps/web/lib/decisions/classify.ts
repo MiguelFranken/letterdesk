@@ -1,4 +1,5 @@
-import { decide, type DecisionState, type DecisionQuestion } from "eve/ai";
+import { decide } from "eve/ai";
+import type { DecisionState, DecisionQuestion } from "eve/ai";
 
 import { modelFor } from "../agent/models";
 import type { Policy } from "./policy";
@@ -10,7 +11,8 @@ import {
   matches,
   thresholds,
 } from "./questions";
-import { levels, type Metadata, type Field, type Value } from "./types";
+import { priorityIndex } from "./types";
+import type { Metadata, Field, Value } from "./types";
 
 export type Mail = {
   status: string;
@@ -33,13 +35,15 @@ export type Outcome = {
   answers: Partial<Record<Field, string>>;
 };
 
-function exchange(mail: Mail[]) {
+function exchange(mail: Array<Mail>) {
   const conversation = [];
   let budget = 18_000;
   for (const message of [...mail].reverse()) {
     const text = message.body.trim();
     budget -= text.length + message.subject.length + 120;
-    if (budget < 0) break;
+    if (budget < 0) {
+      break;
+    }
 
     conversation.unshift({
       from: message.status === "received" ? "customer" : "support",
@@ -59,21 +63,28 @@ async function ask(
   signal: AbortSignal,
   result: Outcome,
 ) {
-  if (!Object.keys(questions).length) return;
+  const requested = Object.keys(questions).filter(
+    (key): key is Question =>
+      key === "topic" || key === "priority" || Object.hasOwn(thresholds, key),
+  );
+
+  if (!requested.length) {
+    return;
+  }
 
   try {
     result.calls++;
     const response = await decide({
       model: modelFor("decision"),
       state,
-      questions: questions as Record<string, DecisionQuestion>,
+      questions,
       signal,
       maxRetries: 1,
       providerOptions: { gateway: { transcripts: false } },
     });
 
     result.tokens += response.usage?.totalTokens ?? 0;
-    for (const field of Object.keys(questions) as Question[]) {
+    for (const field of requested) {
       const answer = response.answers[field];
       const question = questions[field];
       if (field === "priority" || field === "topic") {
@@ -81,16 +92,20 @@ async function ask(
           question?.type !== "choice" ||
           answer?.type !== "choice" ||
           !Object.hasOwn(question.criteria, answer.choice)
-        )
+        ) {
           throw Error("Invalid choice");
+        }
 
         result.answers[field] = answer.choice;
       } else {
-        if (answer?.type !== "boolean") throw Error("Missing judgment");
+        if (answer?.type !== "boolean") {
+          throw Error("Missing judgment");
+        }
 
         const value = answer.probability;
-        if (!Number.isFinite(value) || value < 0 || value > 1)
+        if (!Number.isFinite(value) || value < 0 || value > 1) {
           throw Error("Invalid probability");
+        }
 
         result.probabilities[field] = value;
       }
@@ -103,7 +118,7 @@ async function ask(
 export async function classify(
   policy: Policy,
   previous: Metadata,
-  mail: Mail[],
+  mail: Array<Mail>,
   followUp: boolean,
 ): Promise<Outcome> {
   const data = structuredClone(previous);
@@ -122,7 +137,9 @@ export async function classify(
 
   const tags = policy.tags.filter((t) => !t.archived);
   const latest = mail.at(-1);
-  if (!latest || latest.status !== "received") return result;
+  if (!latest || latest.status !== "received") {
+    return result;
+  }
 
   const conversation = exchange(mail);
   const incomplete = conversation.length !== mail.length;
@@ -142,16 +159,20 @@ export async function classify(
     previousTopic: tags.find((t) => t.id === data.topic?.value)?.name ?? null,
   };
 
-  const signal = AbortSignal.timeout(30000);
+  const signal = AbortSignal.timeout(30_000);
 
   const questions: Questions = {};
   if (classifyTopic) {
     questions.matches = matches;
-    if (tags.length > 1)
+    if (tags.length > 1) {
       questions.topic = topicQuestion(tags, !!data.topic?.value);
+    }
   }
 
-  if (enabled("priority")) questions.priority = priority;
+  if (enabled("priority")) {
+    questions.priority = priority;
+  }
+
   if (
     followUp &&
     enabled("settle") &&
@@ -165,7 +186,9 @@ export async function classify(
 
   await ask(questions, state, signal, result);
 
-  if (result.failed) return result;
+  if (result.failed) {
+    return result;
+  }
 
   const { answers, probabilities } = result;
   if (
@@ -181,7 +204,9 @@ export async function classify(
 
   function apply(field: Field, value: string, review = false) {
     const old = data[field];
-    if (old?.value === value) return;
+    if (old?.value === value) {
+      return;
+    }
 
     const next: Value = { value, by: "ai" };
     data[field] =
@@ -191,25 +216,28 @@ export async function classify(
   }
 
   const topicFits = (probabilities.matches ?? 0) >= thresholds.matches;
-  if (topicFits && tags.length === 1) answers.topic = "tag0";
+  if (topicFits && tags.length === 1) {
+    answers.topic = "tag0";
+  }
 
   const tag = tags.find((_, i) => answers.topic === "tag" + i);
   const closing = answers.settle === "yes" && answers.priority !== "urgent";
-  if (!closing && topicFits && tag) apply("topic", tag.id);
+  if (!closing && topicFits && tag) {
+    apply("topic", tag.id);
+  }
 
   const level = answers.priority;
   if (!closing && level && level !== "unknown") {
-    const prior = levels.findIndex((l) => l === data.priority?.value);
-    apply(
-      "priority",
-      level,
-      prior >= 2 && levels.findIndex((l) => l === level) < prior,
-    );
+    const prior = priorityIndex(data.priority?.value);
+    apply("priority", level, prior >= 2 && priorityIndex(level) < prior);
   }
 
   if (closing) {
-    if (policy.settle === "suggest") apply("settle", "yes");
-    else result.close = true;
+    if (policy.settle === "suggest") {
+      apply("settle", "yes");
+    } else {
+      result.close = true;
+    }
   }
 
   return result;

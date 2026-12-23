@@ -29,7 +29,7 @@ export default function SettingsDialog({
     () => false,
   );
 
-  if (!hydrated)
+  if (!hydrated) {
     return (
       <div
         inert
@@ -38,14 +38,16 @@ export default function SettingsDialog({
         <div className={panel + " bg-background shadow-2xl"}>{children}</div>
       </div>
     );
+  }
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
         // Let a native child dialog handle its own Escape or backdrop click.
-        if (!open && !document.querySelector("dialog:modal"))
+        if (!open && !document.querySelector("dialog:modal")) {
           router.replace("/", { scroll: false });
+        }
       }}
     >
       <DialogContent className={panel}>

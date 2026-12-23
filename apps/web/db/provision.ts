@@ -40,8 +40,9 @@ async function provision() {
             tenant,
           ])
         ).rowCount
-      )
+      ) {
         throw Error("Already claimed");
+      }
 
       await client.query("update tenants set name=$2 where id=$1", [
         tenant,
@@ -66,11 +67,12 @@ async function provision() {
         "insert into channels(tenant_id,kind,config,enabled) values($1,'resend',$2,true)",
         [tenant, seal(tenant, "resend", config)],
       );
-    } else
+    } else {
       await client.query("insert into tenants(id,name) values($1,$2)", [
         tenant,
         workspace,
       ]);
+    }
 
     await client.query(
       "insert into auth_user(id,email,name) values($1,$2,$3)",

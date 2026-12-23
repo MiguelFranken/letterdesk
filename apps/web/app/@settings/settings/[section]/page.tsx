@@ -14,8 +14,8 @@ import { pages } from "@/app/settings/pages";
 import { DecisionSettings } from "@/app/settings/workspace/decisions";
 import { TeamSettings } from "@/app/settings/workspace/team";
 import { ThemeToggle } from "@/components/workspace/controls";
-import { draftSettings, draftRuns } from "@/db/schema";
-import { agentProfiles } from "@/db/schema";
+import { draftSettings, draftRuns, agentProfiles } from "@/db/schema";
+import { authUrl } from "@/lib/api/origin";
 import { catalog } from "@/lib/channels/catalog";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
@@ -32,13 +32,19 @@ export default async function Settings({
   searchParams: Promise<{ mcp?: string }>;
 }) {
   const who = await identity();
-  if (!who) redirect("/");
+  if (!who) {
+    redirect("/");
+  }
 
   const { section } = await params;
-  if (section === "automations") redirect("/settings/drafting");
+  if (section === "automations") {
+    redirect("/settings/drafting");
+  }
 
   const page = pages.find((p) => p.id === section);
-  if (!page || ("private" in page && !who.owner)) notFound();
+  if (!page || ("private" in page && !who.owner)) {
+    notFound();
+  }
 
   const [channel, people, groups, profiles, drafting, servers, decisions] =
     await Promise.all([
@@ -147,7 +153,7 @@ export default async function Settings({
                   (who.owner ? (
                     <ResendSettings
                       channel={channel?.summary ?? null}
-                      base={process.env.BETTER_AUTH_URL!}
+                      base={authUrl()}
                       tenant={who.tenant}
                     />
                   ) : (

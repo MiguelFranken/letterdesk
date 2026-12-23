@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import type { draftSettings } from "@/db/schema";
+import { textField } from "@/lib/form";
 import { Button } from "@letterdesk/ui/components/button";
 import { MarkdownEditor } from "@letterdesk/ui/patterns/editor/markdown-editor";
 
@@ -26,11 +27,11 @@ export function DraftingSettings({
   servers,
   history,
 }: {
-  groups: { id: string; name: string }[];
+  groups: Array<{ id: string; name: string }>;
   initial: string;
-  configs: DraftConfig[];
-  servers: ServerOption[];
-  history: Run[];
+  configs: Array<DraftConfig>;
+  servers: Array<ServerOption>;
+  history: Array<Run>;
 }) {
   const [team, setTeam] = useState(initial);
   const [log, setLog] = useState(false);
@@ -138,7 +139,7 @@ function DraftForm({
   notify,
 }: {
   settings: DraftConfig;
-  servers: ServerOption[];
+  servers: Array<ServerOption>;
   notice: string;
   notify: (message: string) => void;
 }) {
@@ -152,7 +153,9 @@ function DraftForm({
       onChange={() => notify("")}
       onSubmit={(e) => {
         e.preventDefault();
-        if (tooLong) return;
+        if (tooLong) {
+          return;
+        }
 
         const form = new FormData(e.currentTarget);
         start(async () => {
@@ -162,7 +165,7 @@ function DraftForm({
               version: settings.version,
               enabled,
               zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              instructions: String(form.get("instructions")),
+              instructions: textField(form, "instructions"),
               connectorIds: form.getAll("connectorIds").map(String),
             });
 

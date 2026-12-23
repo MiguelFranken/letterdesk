@@ -13,13 +13,15 @@ import { getMDXComponents } from "@/components/docs/mdx";
 import { source } from "@/lib/docs/source";
 
 export default async function Page(props: {
-  params: Promise<{ slug?: string[] }>;
+  params: Promise<{ slug?: Array<string> }>;
 }) {
   const params = await props.params;
   const page = source.getPage(params.slug);
-  if (!page) notFound();
+  if (!page) {
+    notFound();
+  }
 
-  if (page.type === "openapi")
+  if (page.type === "openapi") {
     return (
       <DocsPage full>
         <DocsTitle>{page.data.title}</DocsTitle>
@@ -28,6 +30,7 @@ export default async function Page(props: {
         </DocsBody>
       </DocsPage>
     );
+  }
 
   const { body: MDX, toc } = await page.data.load();
 
@@ -52,11 +55,13 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata(props: {
-  params: Promise<{ slug?: string[] }>;
+  params: Promise<{ slug?: Array<string> }>;
 }): Promise<Metadata> {
   const params = await props.params;
   const page = source.getPage(params.slug);
-  if (!page) notFound();
+  if (!page) {
+    notFound();
+  }
 
   return {
     title: page.data.title + " · Letterdesk Docs",

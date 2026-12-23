@@ -21,13 +21,16 @@ const draftInput = z.strictObject({
 
 export async function saveDraftSettings(input: z.infer<typeof draftInput>) {
   const who = await requireIdentity();
-  if (!who.owner) throw Error("Forbidden");
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
 
   const { id, version, ...data } = draftInput.parse(input);
   if (data.connectorIds.length) {
     const connected = new Set((await list(who)).map((server) => server.id));
-    if (data.connectorIds.some((id) => !connected.has(id)))
+    if (data.connectorIds.some((id) => !connected.has(id))) {
       throw Error("Unknown server");
+    }
   }
 
   const updated = await scoped(who.tenant, async (tx) => {

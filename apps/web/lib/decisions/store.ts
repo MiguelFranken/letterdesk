@@ -8,12 +8,15 @@ import {
 } from "@/db/schema";
 
 import type { Transaction } from "../db";
-import { defaults, type Policy } from "./policy";
+import { defaults } from "./policy";
+import type { Policy } from "./policy";
 import type { Metadata } from "./types";
 
 export async function policyFor(tx: Transaction) {
   const [p] = await tx.select().from(decisionPolicies);
-  if (!p) return { config: defaults, version: null };
+  if (!p) {
+    return { config: defaults, version: null };
+  }
 
   const { topic, priority, settle, tags, zone } = p.config;
 

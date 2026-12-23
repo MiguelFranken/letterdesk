@@ -32,7 +32,7 @@ export default defineConfig({
           include: ["tests/integration/**/*.test.ts"],
           globalSetup: ["./tests/integration/support/postgres.ts"],
           setupFiles: ["./tests/integration/support/setup.ts"],
-          testTimeout: 15000,
+          testTimeout: 15_000,
         },
       },
     ],

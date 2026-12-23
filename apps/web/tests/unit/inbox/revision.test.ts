@@ -1,6 +1,10 @@
 import { test, assert } from "vitest";
 
-import { inboxRevision } from "@/lib/inbox/revision";
+import {
+  inboxRevision,
+  receivedDigest,
+  settledThreads,
+} from "@/lib/inbox/revision";
 
 test("revision detects late arrivals, removal and status changes regardless of ordering", () => {
   const first = { id: "a", status: "received" } as const;
@@ -15,8 +19,6 @@ test("revision detects late arrivals, removal and status changes regardless of o
 
   assert.notStrictEqual(before, inboxRevision([{ ...first, id: "c" }, next]));
 });
-
-import { receivedDigest, settledThreads } from "@/lib/inbox/revision";
 
 test("settling follows the exact set of received IDs, including late arrivals", () => {
   const first = {

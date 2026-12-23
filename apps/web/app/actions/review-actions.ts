@@ -12,7 +12,7 @@ import { requireIdentity } from "@/lib/workspace/session";
 import { seal, unseal } from "@/lib/workspace/vault";
 
 const reviewSchema = z.object({
-  original: z.string().max(30000).optional(),
+  original: z.string().max(30_000).optional(),
   id: z.uuid(),
   version: z.uuid(),
   text: replyInput.shape.text,
@@ -41,14 +41,16 @@ export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
       .returning({ thread: drafts.thread }),
   );
 
-  if (!saved) throw Error("Draft changed");
+  if (!saved) {
+    throw Error("Draft changed");
+  }
 
   const ticket = seal(tenant, "review:" + team + ":" + userId, {
     thread: saved.thread,
     original,
     id,
     version: next,
-    expires: Date.now() + 300000,
+    expires: Date.now() + 300_000,
   });
 
   revalidatePath("/");
@@ -71,7 +73,9 @@ export async function discardDraft(id: string, version: string) {
       .returning({ id: drafts.id }),
   );
 
-  if (!removed.length) throw Error("Draft changed");
+  if (!removed.length) {
+    throw Error("Draft changed");
+  }
 
   revalidatePath("/");
 }
@@ -83,14 +87,14 @@ export async function confirmDraft(ticket: string) {
       thread: z.uuid(),
       id: z.uuid(),
       version: z.uuid(),
-      original: z.string().max(30000).optional(),
+      original: z.string().max(30_000).optional(),
       expires: z.number().min(Date.now()),
     })
     .parse(
       unseal(
         tenant,
         "review:" + team + ":" + userId,
-        z.string().max(180000).parse(ticket),
+        z.string().max(180_000).parse(ticket),
       ),
     );
 

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { decisionHistory, messages } from "@/db/schema";
-import { scoped, type Transaction } from "@/lib/db";
+import { scoped } from "@/lib/db";
+import type { Transaction } from "@/lib/db";
 import { policySchema } from "@/lib/decisions/policy";
 import {
   policyFor,
@@ -24,25 +25,31 @@ export async function configureDecisions(
   expected: string | null,
 ) {
   const who = await requireIdentity();
-  if (!who.owner) throw Error("Forbidden");
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
 
   const parsed = policySchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
 
   const config = parsed.data;
   const result = await scoped(who.tenant, async (tx) => {
     await lockPolicy(tx, who.tenant, true);
     await member(tx, who, true);
     const current = await policyFor(tx);
-    if (current.version !== expected)
+    if (current.version !== expected) {
       return { error: "Settings changed. Reload before editing." };
+    }
 
     if (
       current.config.tags.some(
         (old) => !config.tags.some((t) => t.id === old.id),
       )
-    )
+    ) {
       return { error: "Archive existing tags instead of deleting them." };
+    }
 
     return { version: await replacePolicy(tx, who.tenant, config) };
   });
@@ -61,8 +68,13 @@ const edit = z.strictObject({
 });
 
 async function validSelection(tx: Transaction, field: string, value: string) {
-  if (field === "priority") return levels.some((level) => level === value);
-  if (!z.uuid().safeParse(value).success) return false;
+  if (field === "priority") {
+    return levels.some((level) => level === value);
+  }
+
+  if (!z.uuid().safeParse(value).success) {
+    return false;
+  }
 
   if (field === "topic") {
     const { config } = await policyFor(tx);
@@ -87,29 +99,44 @@ export async function editDecision(input: unknown) {
       .where(eq(messages.thread, thread))
       .limit(1);
 
-    if (!exists) throw Error("Unknown thread");
+    if (!exists) {
+      throw Error("Unknown thread");
+    }
 
     const current = await metadata(tx, thread);
-    if (current.version !== version) return false;
+    if (current.version !== version) {
+      return false;
+    }
 
     const { data } = current;
     const old = data[field];
     const before = old?.value ?? null;
-    if (field === "settle" && action !== "dismiss")
+    if (field === "settle" && action !== "dismiss") {
       throw Error("Use settlement action");
+    }
 
-    if (action === "reset") delete data[field];
-    else if (action === "dismiss") {
-      if (!old?.suggestion) return false;
+    if (action === "reset") {
+      delete data[field];
+    } else if (action === "dismiss") {
+      if (!old?.suggestion) {
+        return false;
+      }
 
       delete old.suggestion;
-      if (!old.by) delete data[field];
+      if (!old.by) {
+        delete data[field];
+      }
     } else {
       const selected = action === "accept" ? old?.suggestion?.value : value;
-      if (selected === undefined) return false;
+      if (selected === undefined) {
+        return false;
+      }
+
       if (selected !== null) {
         const valid = await validSelection(tx, field, selected);
-        if (!valid) throw Error("Invalid selection");
+        if (!valid) {
+          throw Error("Invalid selection");
+        }
       }
 
       data[field] = { value: selected, by: "manual" };

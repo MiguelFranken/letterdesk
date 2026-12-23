@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
 import {
+  X,
   SquareMenu,
   PanelLeftOpen,
   MousePointer2,
@@ -50,11 +50,18 @@ export function ConversationBar({
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
-    if (!showDetails) return;
+    if (!showDetails) {
+      return;
+    }
 
     function close(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector('[role="menu"]')) return;
+      if (event.key !== "Escape" || event.defaultPrevented) {
+        return;
+      }
+
+      if (document.querySelector('[role="menu"]')) {
+        return;
+      }
 
       setShowDetails(false);
       document.getElementById("details-trigger")?.focus();

@@ -23,7 +23,7 @@ export function KeyForm({ empty }: { empty: boolean }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  if (key)
+  if (key) {
     return (
       <div className="space-y-3 p-4">
         <h3 className="font-medium">Save your key now</h3>
@@ -37,8 +37,9 @@ export function KeyForm({ empty }: { empty: boolean }) {
         </Button>
       </div>
     );
+  }
 
-  if (!open)
+  if (!open) {
     return (
       <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
         {empty && (
@@ -61,25 +62,25 @@ export function KeyForm({ empty }: { empty: boolean }) {
         </Button>
       </div>
     );
+  }
+
+  async function createKey(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      setKey(await issue(data));
+      setOpen(false);
+      setError(false);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <form
-      className="space-y-5 p-4 sm:p-5"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        setBusy(true);
-        try {
-          setKey(await issue(data));
-          setOpen(false);
-          setError(false);
-        } catch {
-          setError(true);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
+    <form className="space-y-5 p-4 sm:p-5" onSubmit={(e) => void createKey(e)}>
       <label className="block space-y-2 font-medium">
         Key name
         <Input

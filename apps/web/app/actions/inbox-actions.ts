@@ -27,7 +27,7 @@ export async function reply(
     id,
     text,
     z.uuid().optional().parse(source),
-    { team, draft: z.string().max(30000).optional().parse(original) },
+    { team, draft: z.string().max(30_000).optional().parse(original) },
   );
 
   revalidatePath("/");
@@ -55,7 +55,9 @@ export async function addNote(input: unknown) {
       )
       .limit(1);
 
-    if (!parent) throw Error("Unknown thread");
+    if (!parent) {
+      throw Error("Unknown thread");
+    }
 
     await tx.insert(notes).values({ ...data, tenantId: tenant, author: name });
   });
@@ -75,7 +77,9 @@ export async function cancelAutoSettlement(source: string, deadline: string) {
       .from(messages)
       .where(eq(messages.id, source));
 
-    if (!message) return false;
+    if (!message) {
+      return false;
+    }
 
     await lockThread(tx, tenant, message.thread);
     const updated = await tx
@@ -86,7 +90,9 @@ export async function cancelAutoSettlement(source: string, deadline: string) {
       )
       .returning({ id: messages.id });
 
-    if (!updated.length) return false;
+    if (!updated.length) {
+      return false;
+    }
 
     await tx
       .update(decisionJobs)

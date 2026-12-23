@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 import { POST as gateway } from "@/app/api/mcp/gateway/route";
 import { connectorAction } from "@/app/settings/connections/connector-actions";
-import { membership } from "@/db/schema";
+import { membership, teams, mcpConnectors, agentProfiles } from "@/db/schema";
+import type * as originalModule from "@/lib/mcp/network";
 
 const { subjectIds, revoke } = vi.hoisted(() => ({
-  subjectIds: [] as string[],
+  subjectIds: [] as Array<string>,
   revoke:
     vi.fn<
       (id: string, options: { subject: { id: string } }) => Promise<void>
@@ -22,7 +24,9 @@ vi.mock("@vercel/connect/eve", () => ({
       challenge: { url: callbackUrl },
     }),
     getToken: async () => {
-      if (!opts.autoProvision) throw Error("Provisioning unavailable");
+      if (!opts.autoProvision) {
+        throw Error("Provisioning unavailable");
+      }
 
       subjectIds.push(opts.createSubject().id);
 
@@ -37,7 +41,6 @@ import { expect, vi, test } from "vitest";
 import { localTime } from "@/agent/instructions/time";
 import { GET } from "@/app/api/mcp/callback/route";
 import { updateAgent } from "@/app/settings/agent/profile-actions";
-import { teams, mcpConnectors, agentProfiles } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { isPublic, publicUrl } from "@/lib/mcp/network";
 import { begin, finish, list, manage, invoke } from "@/lib/mcp/store";
@@ -60,7 +63,7 @@ vi.mock("@/lib/workspace/session", () => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/mcp/network", async (original) => ({
-  ...(await original<typeof import("@/lib/mcp/network")>()),
+  ...(await original<typeof originalModule>()),
   remoteFetch: remote,
   checkDestination: async (value: string) => new URL(value),
 }));
@@ -80,8 +83,9 @@ test("local calendar and HTTPS destinations", () => {
     "https://[::1]",
     "https://admin:x@example.org",
     "https://localhost",
-  ])
+  ]) {
     expect(() => publicUrl(u)).toThrow("public HTTPS");
+  }
 
   for (const ip of [
     "127.0.0.1",
@@ -89,8 +93,9 @@ test("local calendar and HTTPS destinations", () => {
     "10.0.0.1",
     "169.254.169.254",
     "::ffff:127.0.0.1",
-  ])
+  ]) {
     expect(isPublic(ip)).toBe(false);
+  }
 
   expect(isPublic("1.1.1.1")).toBe(true);
 });
@@ -134,14 +139,18 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
     | undefined = { readOnlyHint: true };
 
   remote.mockImplementation(async (_input, opts) => {
-    if (opts?.method !== "POST") return new Response(null, { status: 405 });
+    if (opts?.method !== "POST") {
+      return new Response(null, { status: 405 });
+    }
 
-    const { id, method } = JSON.parse(String(opts.body));
+    const { id, method } = JSON.parse(z.string().parse(opts.body));
     expect(new Headers(opts.headers).get("authorization")).toBe(
       "Bearer private-access",
     );
 
-    if (!id && id !== 0) return new Response(null, { status: 202 });
+    if (!id && id !== 0) {
+      return new Response(null, { status: 202 });
+    }
 
     const result =
       method === "initialize"
@@ -221,7 +230,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
             ...member,
             thread: randomUUID(),
             server: "all",
-            expires: Date.now() + 10000,
+            expires: Date.now() + 10_000,
           }),
           "x-letterdesk-approved": approved ? "yes" : "no",
         },
@@ -236,7 +245,10 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
 
     const response = await gateway(req);
 
-    return response.status === 200 ? response.json() : response.status;
+    const result: unknown =
+      response.status === 200 ? await response.json() : response.status;
+
+    return result;
   };
 
   expect(await rpc("initialize", false, "bad")).toBe(401);
@@ -246,7 +258,11 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
 
   expect(await rpc("notification")).toBe(202);
   expect(await rpc("fake")).toHaveProperty("error");
-  expect((await rpc("tools/list")).result.tools).toHaveLength(2);
+  const listed = z
+    .object({ result: z.object({ tools: z.array(z.unknown()) }) })
+    .parse(await rpc("tools/list"));
+
+  expect(listed.result.tools).toHaveLength(2);
   expect(JSON.stringify(await rpc("tools/call"))).toContain("Saturday");
   expect(JSON.stringify(await rpc("tools/call", true))).toContain("Saturday");
 
@@ -333,7 +349,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   expect(await manage(owner, removeRetry)).toContain("removed");
   revoke.mockClear();
   const expired = await begin(owner, add);
-  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 700000);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 700_000);
   try {
     expect(
       await finish(owner, new URL(expired!.url).searchParams.get("state")!),

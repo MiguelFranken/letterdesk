@@ -64,13 +64,15 @@ const blocks = [
 
 function Toolbar({ label }: { label: string }) {
   const [editor] = useLexicalComposerContext();
-  const [active, setActive] = useState<string[]>([]);
+  const [active, setActive] = useState<Array<string>>([]);
   useEffect(
     () =>
       editor.registerUpdateListener(({ editorState }) =>
         editorState.read(() => {
           const selection = $getSelection();
-          if (!$isRangeSelection(selection)) return;
+          if (!$isRangeSelection(selection)) {
+            return;
+          }
 
           const node = selection.anchor.getNode();
           const block = node.getTopLevelElement();
@@ -80,9 +82,9 @@ function Toolbar({ label }: { label: string }) {
               ($isHeadingNode(block)
                 ? block.getTag()
                 : (block?.getType() ?? "")),
-            ...marks
-              .filter(([key]) => selection.hasFormat(key))
-              .map(([key]) => key),
+            ...marks.flatMap(([key]) =>
+              selection.hasFormat(key) ? [key] : [],
+            ),
           ]);
         }),
       ),
@@ -105,7 +107,7 @@ function Toolbar({ label }: { label: string }) {
 
     editor.update(() => {
       const selection = $getSelection();
-      if ($isRangeSelection(selection))
+      if ($isRangeSelection(selection)) {
         $setBlocksType(selection, () =>
           active.includes(key)
             ? $createParagraphNode()
@@ -113,6 +115,7 @@ function Toolbar({ label }: { label: string }) {
               ? $createQuoteNode()
               : $createHeadingNode("h2"),
         );
+      }
     });
   }
 
@@ -136,18 +139,22 @@ function Toolbar({ label }: { label: string }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               const apply = () => {
-                if (key === "bold" || key === "italic" || key === "underline")
+                if (key === "bold" || key === "italic" || key === "underline") {
                   editor.dispatchCommand(FORMAT_TEXT_COMMAND, key);
-                else toggle(key);
+                } else {
+                  toggle(key);
+                }
               };
 
               if (
                 editor
                   .getEditorState()
                   .read(() => $isRangeSelection($getSelection()))
-              )
+              ) {
                 apply();
-              else editor.focus(apply);
+              } else {
+                editor.focus(apply);
+              }
             }}
           >
             <Icon />

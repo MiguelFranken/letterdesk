@@ -14,7 +14,9 @@ import { scopes } from "@letterdesk/api-contract";
 
 export async function issue(data: FormData) {
   const who = await requireIdentity();
-  if (!who.owner) throw Error("Forbidden");
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
 
   const key = "ld_" + randomBytes(32).toString("base64url");
   await scoped(who.tenant, (tx) =>
@@ -24,7 +26,7 @@ export async function issue(data: FormData) {
       teamId: who.team,
       name: z.string().trim().min(1).max(80).parse(data.get("name")),
       scopes: z.array(z.enum(scopes)).min(1).parse(data.getAll("scope")),
-      expires: new Date(Date.now() + 90 * 86400000),
+      expires: new Date(Date.now() + 90 * 86_400_000),
       hash: tokenHash(key),
     }),
   );
@@ -37,12 +39,16 @@ export async function issue(data: FormData) {
 export async function revoke(kind: "key" | "app", id: string) {
   const who = await requireIdentity();
   if (kind === "key") {
-    if (!who.owner) throw Error("Forbidden");
+    if (!who.owner) {
+      throw Error("Forbidden");
+    }
 
     await scoped(who.tenant, (tx) =>
       tx.delete(apiKeys).where(eq(apiKeys.id, z.uuid().parse(id))),
     );
-  } else await disconnect(who.userId, id);
+  } else {
+    await disconnect(who.userId, id);
+  }
 
   revalidatePath("/settings/developer");
 }

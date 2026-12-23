@@ -5,7 +5,7 @@ import { uiInput } from "@/agent/lib/ui-catalog";
 
 const partial = z.object({
   type: z.literal("Reply").optional(),
-  props: z.object({ text: z.string().max(30000).optional() }).optional(),
+  props: z.object({ text: z.string().max(30_000).optional() }).optional(),
 });
 
 // Keep raw tool arguments server-side. Only emit the known component's text,
@@ -26,15 +26,20 @@ export class AgentUiStream {
     name?: string;
     delta: string;
   }) {
-    if (name === "render_ui" && !this.calls.has(callId))
+    if (name === "render_ui" && !this.calls.has(callId)) {
       this.calls.set(callId, { raw: "", shown: "" });
+    }
 
     const call = this.calls.get(callId);
-    if (!call || (name && name !== "render_ui")) return;
+    if (!call || (name && name !== "render_ui")) {
+      return;
+    }
 
     call.raw += delta;
     const parsed = partial.safeParse((await parsePartialJson(call.raw)).value);
-    if (!parsed.success || parsed.data.type !== "Reply") return;
+    if (!parsed.success || parsed.data.type !== "Reply") {
+      return;
+    }
 
     const text = parsed.data.props?.text ?? "";
     const reset = !text.startsWith(call.shown);
@@ -59,18 +64,21 @@ export class AgentUiStream {
       input: parsed.data,
     });
 
-    if (call?.shown !== parsed.data.props.text)
+    if (call?.shown !== parsed.data.props.text) {
       return {
         partId: id,
         kind: "reply",
         delta: parsed.data.props.text,
         reset: true,
       };
+    }
   }
 
   settle(id: string, success: boolean) {
     const call = this.calls.get(id);
     this.calls.delete(id);
-    if (success && call?.input) this.result = call.input;
+    if (success && call?.input) {
+      this.result = call.input;
+    }
   }
 }

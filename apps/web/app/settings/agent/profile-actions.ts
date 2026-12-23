@@ -10,13 +10,15 @@ import { requireIdentity } from "@/lib/workspace/session";
 const schema = z.object({
   kind: z.literal("profile"),
   team: z.uuid(),
-  voice: z.string().max(20000),
-  facts: z.string().max(20000),
+  voice: z.string().max(20_000),
+  facts: z.string().max(20_000),
 });
 
 export async function updateAgent(input: z.infer<typeof schema>) {
   const who = await requireIdentity();
-  if (!who.owner) throw Error("Forbidden");
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
 
   const data = schema.parse(input);
   const { voice, facts } = data;

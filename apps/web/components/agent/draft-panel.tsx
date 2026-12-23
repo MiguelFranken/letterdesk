@@ -13,7 +13,8 @@ import { useImperativeHandle, useEffect, useRef, useState } from "react";
 
 import { reviewDraft, confirmDraft } from "@/app/actions/review-actions";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
-import { draftStream, readDraft, type AgentBlock } from "@/lib/agent/stream";
+import { draftStream, readDraft } from "@/lib/agent/stream";
+import type { AgentBlock } from "@/lib/agent/stream";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import { Button } from "@letterdesk/ui/components/button";
 import { IconButton } from "@letterdesk/ui/components/icon-button";
@@ -59,7 +60,7 @@ export function DraftPanel({
   recipient: string;
   enabled: boolean;
   sendReply: (text: string, id: string, original: string) => Promise<void>;
-  servers: { id: string; name: string; status?: string }[];
+  servers: Array<{ id: string; name: string; status?: string }>;
   thread: string;
   subject: string;
   open: boolean;
@@ -74,11 +75,11 @@ export function DraftPanel({
   const [server, setServer] = useState(activeServers.length ? "all" : "");
   const [approval, setApproval] = useState<{
     ticket: string;
-    prompts: string[];
+    prompts: Array<string>;
     request: string;
   } | null>(null);
 
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Array<Turn>>([]);
   const [attached, setAttached] = useState<Parameters<AttachDraft>[0]>();
   const [card, setCard] = useState<number>();
   const [sending, setSending] = useState(false);
@@ -95,8 +96,14 @@ export function DraftPanel({
     (attached.id !== suggestion?.id || attached.version !== suggestion.version);
 
   useImperativeHandle(ref, () => (draft, show) => {
-    if (show) field.current?.focus();
-    if (sending || (!show && draft.id !== attached?.id)) return;
+    if (show) {
+      field.current?.focus();
+    }
+
+    if (sending || (!show && draft.id !== attached?.id)) {
+      return;
+    }
+
     if (!show && attached?.body === draft.body) {
       setAttached(draft);
 
@@ -113,11 +120,15 @@ export function DraftPanel({
   const working = card === undefined ? attached?.body : turns[card].reply;
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
-    if (open) field.current?.focus({ preventScroll: true });
+    if (open) {
+      field.current?.focus({ preventScroll: true });
+    }
   }, [open]);
 
   useEffect(() => {
-    if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (open && log.current) {
+      log.current.scrollTop = log.current.scrollHeight;
+    }
   }, [open, turns.length, pending, error, approval]);
 
   function dismiss() {
@@ -127,7 +138,9 @@ export function DraftPanel({
 
   async function ask(value: string, allow?: boolean) {
     const request = value.trim();
-    if (!request || active.current || sending || (stale && !approval)) return;
+    if (!request || active.current || sending || (stale && !approval)) {
+      return;
+    }
 
     const started = revision.current;
     const controller = new AbortController();
@@ -163,7 +176,7 @@ export function DraftPanel({
         }),
         signal: AbortSignal.any([
           controller.signal,
-          AbortSignal.timeout(85000),
+          AbortSignal.timeout(85_000),
         ]),
       });
 
@@ -208,7 +221,9 @@ export function DraftPanel({
 
       const reply = data.reply;
       const kind = data.kind ?? (data.ready ? "reply" : "text");
-      if (kind === "reply") setCard(turns.length);
+      if (kind === "reply") {
+        setCard(turns.length);
+      }
 
       setTurns((prev) => [
         ...prev,
@@ -246,7 +261,9 @@ export function DraftPanel({
         desktopOnly && "max-md:hidden",
       )}
       onKeyDown={(e) => {
-        if (e.key === "Escape") dismiss();
+        if (e.key === "Escape") {
+          dismiss();
+        }
       }}
     >
       <ResizeHandle side="right" />
@@ -277,7 +294,7 @@ export function DraftPanel({
               variant="outline"
               className="rounded-full"
               onClick={() =>
-                ask(
+                void ask(
                   attached
                     ? "Please refine this draft."
                     : "Please prepare a response.",
@@ -290,7 +307,7 @@ export function DraftPanel({
             <Button
               variant="outline"
               className="rounded-full"
-              onClick={() => ask("Summarize this conversation.")}
+              onClick={() => void ask("Summarize this conversation.")}
             >
               <AlignLeft />
               Summarize thread
@@ -374,12 +391,13 @@ export function DraftPanel({
                           });
 
                           await confirmDraft(ticket);
-                        } else
+                        } else {
                           await sendReply(
                             reply.trim(),
                             messageId,
                             original ?? reply,
                           );
+                        }
 
                         setTurns((prev) =>
                           prev.map((turn, index) =>
@@ -446,11 +464,13 @@ export function DraftPanel({
               <ConfirmationActions>
                 <ConfirmationAction
                   variant="outline"
-                  onClick={() => ask(approval.request, false)}
+                  onClick={() => void ask(approval.request, false)}
                 >
                   Deny
                 </ConfirmationAction>
-                <ConfirmationAction onClick={() => ask(approval.request, true)}>
+                <ConfirmationAction
+                  onClick={() => void ask(approval.request, true)}
+                >
                   {approval.prompts.length > 1 ? "Approve all" : "Approve"}
                 </ConfirmationAction>
               </ConfirmationActions>

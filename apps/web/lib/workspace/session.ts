@@ -44,7 +44,9 @@ function createAuth() {
           shouldRedirect: () => false,
           consentReferenceId: async ({ user }) => {
             const member = await membershipFor(user.id);
-            if (!member) throw Error("Workspace required");
+            if (!member) {
+              throw Error("Workspace required");
+            }
 
             return member.tenant + ":" + member.team;
           },
@@ -68,7 +70,7 @@ function createAuth() {
       minPasswordLength: 12,
       maxPasswordLength: 128,
     },
-    session: { expiresIn: 43200, updateAge: 3600 },
+    session: { expiresIn: 43_200, updateAge: 3600 },
     rateLimit: {
       enabled: true,
       storage: "database",
@@ -100,7 +102,9 @@ export const currentSession = cache(async () => {
 
 export const identity = cache(async function identity() {
   const session = await currentSession();
-  if (!session) return null;
+  if (!session) {
+    return null;
+  }
 
   const row = await membershipFor(session.user.id);
 
@@ -116,7 +120,9 @@ export const identity = cache(async function identity() {
 
 export async function requireIdentity() {
   const who = await identity();
-  if (!who) throw Error("Sign in required");
+  if (!who) {
+    throw Error("Sign in required");
+  }
 
   return who;
 }

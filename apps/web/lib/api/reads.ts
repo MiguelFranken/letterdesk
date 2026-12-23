@@ -147,18 +147,23 @@ export async function history(
     `),
   );
 
-  if (!rows.length && !after) throw new ORPCError("NOT_FOUND");
+  if (!rows.length && !after) {
+    throw new ORPCError("NOT_FOUND");
+  }
 
   // Finish all chunks of one message before exposing older messages.
-  const items: Message[] = [];
+  const items: Array<Message> = [];
   for (const message of rows) {
     items.push(message);
-    if (message.truncated || items.length === limit) break;
+    if (message.truncated || items.length === limit) {
+      break;
+    }
   }
 
   const last = items.at(-1);
-  if (!last || (!last.truncated && rows.length === items.length))
+  if (!last || (!last.truncated && rows.length === items.length)) {
     return { items, nextCursor: null };
+  }
 
   const offset = last.truncated ? last.offset + chunkSize : 0;
 

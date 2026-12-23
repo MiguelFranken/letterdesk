@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { textField } from "@/lib/form";
 import { Button } from "@letterdesk/ui/components/button";
 import { MarkdownEditor } from "@letterdesk/ui/patterns/editor/markdown-editor";
 
@@ -12,9 +13,9 @@ export function AgentSettings({
   initial,
   profiles,
 }: {
-  groups: { id: string; name: string }[];
+  groups: Array<{ id: string; name: string }>;
   initial: string;
-  profiles: { teamId: string; voice: string; facts: string }[];
+  profiles: Array<{ teamId: string; voice: string; facts: string }>;
 }) {
   const [team, setTeam] = useState(initial);
   const [pending, start] = useTransition();
@@ -72,8 +73,8 @@ export function AgentSettings({
             save({
               kind: "profile",
               team,
-              voice: String(form.get("voice")),
-              facts: String(form.get("facts")),
+              voice: textField(form, "voice"),
+              facts: textField(form, "facts"),
             });
           }}
         >
@@ -81,7 +82,7 @@ export function AgentSettings({
             name="facts"
             label="General instructions and facts"
             onChange={(value) => changed("facts", value)}
-            maxLength={20000}
+            maxLength={20_000}
             defaultValue={profile?.facts}
             placeholder="Policies, opening hours and details the agent should know…"
           />
@@ -90,7 +91,7 @@ export function AgentSettings({
             name="voice"
             label="Tone and voice"
             onChange={(value) => changed("voice", value)}
-            maxLength={20000}
+            maxLength={20_000}
             defaultValue={profile?.voice}
             placeholder="Describe your style or paste examples of customer messages and replies…"
           />
@@ -103,7 +104,7 @@ export function AgentSettings({
             <Button
               type="submit"
               disabled={
-                pending || lengths.voice > 20000 || lengths.facts > 20000
+                pending || lengths.voice > 20_000 || lengths.facts > 20_000
               }
             >
               Save instructions

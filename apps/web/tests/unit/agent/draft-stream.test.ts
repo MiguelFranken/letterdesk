@@ -1,14 +1,16 @@
 import { test, expect } from "vitest";
 
-import { type AgentBlock, draftStream, readDraft } from "@/lib/agent/stream";
+import { draftStream, readDraft } from "@/lib/agent/stream";
+import type { AgentBlock } from "@/lib/agent/stream";
 import { AgentUiStream } from "@/lib/agent/ui-stream";
 
 function response(input: string) {
   return new Response(
     new ReadableStream({
       start(controller) {
-        for (const byte of new TextEncoder().encode(input))
+        for (const byte of new TextEncoder().encode(input)) {
           controller.enqueue(Uint8Array.of(byte));
+        }
 
         controller.close();
       },
@@ -18,7 +20,7 @@ function response(input: string) {
 }
 
 test("reads fragmented UTF-8 previews and keeps the final answer authoritative", async () => {
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   expect(
     await readDraft(response('{"delta":"Über 🌙"}\n{"reply":"Done"}\n'), (s) =>
       parts.push(s.text),
@@ -29,10 +31,11 @@ test("reads fragmented UTF-8 previews and keeps the final answer authoritative",
 });
 
 test("rejects incomplete or failed drafts", async () => {
-  for (const data of ['{"delta":"partial"}\n', '{"error":true}\n'])
+  for (const data of ['{"delta":"partial"}\n', '{"error":true}\n']) {
     await expect(readDraft(response(data), () => {})).rejects.toThrow(
       /Incomplete draft|Agent failed/,
     );
+  }
 });
 
 test("stream only registered UI arguments and validate them before use", async () => {
@@ -50,7 +53,9 @@ test("stream only registered UI arguments and validate them before use", async (
       delta,
     });
 
-    if (patch) patches.push(patch);
+    if (patch) {
+      patches.push(patch);
+    }
   }
 
   expect(patches[0]).toMatchObject({ kind: "reply", delta: "" });
@@ -60,7 +65,7 @@ test("stream only registered UI arguments and validate them before use", async (
     { reply: "Canonical", ready: true },
   ];
 
-  const parts: AgentBlock[] = [];
+  const parts: Array<AgentBlock> = [];
   const final = await readDraft(
     response(events.map((e) => JSON.stringify(e) + "\n").join("")),
     (part) => parts.push(part),
@@ -80,7 +85,7 @@ test("reject unknown components, invalid props and unsuccessful calls", () => {
   const ui = new AgentUiStream();
   for (const input of [
     { type: "Other", props: { text: "Hello" } },
-    ...["", "x".repeat(30001), 42].map((text) => ({
+    ...["", "x".repeat(30_001), 42].map((text) => ({
       type: "Reply",
       props: { text },
     })),
@@ -109,4 +114,18 @@ test("a partial card cannot finalize on error or approval", async () => {
       () => {},
     ),
   ).toEqual({ approval });
+});
+
+test("rejects malformed or ambiguous final draft messages", async () => {
+  for (const payload of [
+    { approval: { ticket: "test", prompts: [false] } },
+    { reply: "Draft", approval: { ticket: "test", prompts: [] } },
+    { reply: 42 },
+  ]) {
+    const streamed = response(JSON.stringify(payload) + "\n");
+    await expect(readDraft(streamed, () => {})).rejects.toThrow("Agent failed");
+    await expect(readDraft(Response.json(payload), () => {})).rejects.toThrow(
+      /invalid/i,
+    );
+  }
 });

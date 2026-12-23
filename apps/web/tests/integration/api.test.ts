@@ -48,7 +48,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
       userId,
       teamId: team,
       hash: tokenHash(secret),
-      expires: new Date(Date.now() + 60000),
+      expires: new Date(Date.now() + 60_000),
       scopes: ["threads:read", "drafts:write"],
       name: "test",
     });
@@ -113,8 +113,9 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
     apiKey: "re_" + randomUUID(),
     mode: "bridge",
     enabled: "on",
-  }))
+  })) {
     form.set(k, v);
+  }
 
   expect(await saveChannel(tenant, form)).toBe(true);
   const reply = {
@@ -176,7 +177,7 @@ test("pagination preserves tied timestamps, partial Unicode bodies and false fil
 
   await scoped(tenant, (tx) =>
     tx.insert(messages).values([
-      { ...base, thread: first, body: "🌊".repeat(12000) + "end" },
+      { ...base, thread: first, body: "🌊".repeat(12_000) + "end" },
       { ...base, thread: second, body: "Hello" },
     ]),
   );
@@ -203,7 +204,7 @@ test("pagination preserves tied timestamps, partial Unicode bodies and false fil
 
   expect(end.items[0]).toMatchObject({
     body: "end",
-    offset: 12000,
+    offset: 12_000,
     truncated: false,
   });
 

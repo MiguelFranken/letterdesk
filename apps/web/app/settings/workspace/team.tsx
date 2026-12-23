@@ -3,6 +3,7 @@
 import { Users, UserPlus } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { textField } from "@/lib/form";
 import type { Roster, Command } from "@/lib/workspace/teams";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
@@ -56,7 +57,9 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                     variant="ghost"
                     onClick={() => {
                       const name = prompt("Team name", group.name)?.trim();
-                      if (name) run({ kind: "rename", team: group.id, name });
+                      if (name) {
+                        run({ kind: "rename", team: group.id, name });
+                      }
                     }}
                   >
                     Rename
@@ -81,8 +84,9 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                   run({
                     kind: "invite",
                     team: group.id,
-                    email: String(
-                      new FormData(e.currentTarget).get("email"),
+                    email: textField(
+                      new FormData(e.currentTarget),
+                      "email",
                     ).trim(),
                   });
                 }}
@@ -129,15 +133,18 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                             !confirm(
                               "Moving the last member deletes the empty team and its invites. Continue?",
                             )
-                          )
+                          ) {
                             return;
+                          }
 
                           if (team === "new") {
                             const name = prompt("New team name")?.trim();
-                            if (name)
+                            if (name) {
                               run({ kind: "create", name, member: m.id });
-                          } else if (team)
+                            }
+                          } else if (team) {
                             run({ kind: "move", member: m.id, team });
+                          }
                         }}
                       >
                         <option disabled value="">
@@ -162,8 +169,9 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                                 m.email +
                                 " from this workspace? Empty teams and their invitations will be deleted.",
                             )
-                          )
+                          ) {
                             run({ kind: "remove", member: m.id });
+                          }
                         }}
                       >
                         Remove

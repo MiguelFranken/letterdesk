@@ -32,7 +32,9 @@ export function ThreadEditor({
   );
 
   const [sending, setSending] = useState<Set<string>>(() => new Set());
-  if (!current) return null;
+  if (!current) {
+    return null;
+  }
 
   const thread = current.thread;
   const draft = drafts[thread] ?? "";

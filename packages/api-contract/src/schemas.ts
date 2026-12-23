@@ -20,7 +20,7 @@ export const page = {
 };
 
 export const nextCursor = z.string().nullable();
-export const replyText = z.string().trim().min(1).max(30000);
+export const replyText = z.string().trim().min(1).max(30_000);
 export const write = z.strictObject({
   ...parent,
   sourceId: id,

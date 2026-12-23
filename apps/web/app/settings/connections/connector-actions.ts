@@ -18,7 +18,9 @@ const action = z.union([
 
 export async function connectorAction(input: z.infer<typeof action>) {
   const who = await requireIdentity();
-  if (!who.owner) throw Error("Forbidden");
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
 
   const data = action.parse(input);
   const result =

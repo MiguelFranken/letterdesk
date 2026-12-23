@@ -25,7 +25,9 @@ export async function checkConversation(
 
   // A replay of this workflow keeps the same claim token.
   const plan = await assess(tenant, thread, source, crypto.randomUUID());
-  if (!plan) return;
+  if (!plan) {
+    return;
+  }
 
   await sleep(new Date(plan.deadline));
   await finish(tenant, thread, source, plan.deadline, plan.digest);
@@ -47,19 +49,27 @@ async function claim(
         and(eq(decisionJobs.source, source), eq(decisionJobs.thread, thread)),
       );
 
-    if (!job) return;
+    if (!job) {
+      return;
+    }
 
     const active = job.status === "running" || job.status === "queued";
-    if (!active && job.status !== "scheduled") return;
+    if (!active && job.status !== "scheduled") {
+      return;
+    }
+
     if (
       job.status === "running" &&
       job.attempt !== attempt &&
       job.due.getTime() > Date.now()
-    )
+    ) {
       return;
+    }
 
     const policy = await policyFor(tx);
-    if (job.policy !== policy.version) return;
+    if (job.policy !== policy.version) {
+      return;
+    }
 
     const rows = await tx
       .select({
@@ -79,7 +89,9 @@ async function claim(
       );
 
     const current = rows.find((m) => m.id === source);
-    if (!current) return;
+    if (!current) {
+      return;
+    }
 
     const digest = receivedDigest(
       rows.filter((m) => m.status === "received").map((m) => m.id),
@@ -90,8 +102,9 @@ async function claim(
       job.status === "scheduled" &&
       current.state &&
       current.state !== "checking"
-    )
+    ) {
       return { resume: { deadline: current.state, digest } };
+    }
 
     if (!active || rows.at(-1)?.id !== source || job.attempts >= 3) {
       await update
@@ -109,7 +122,7 @@ async function claim(
     await update
       .set({
         attempt,
-        due: new Date(Date.now() + 120000),
+        due: new Date(Date.now() + 120_000),
         attempts: job.attempts + 1,
         status: "running",
       })
@@ -134,8 +147,13 @@ async function assess(
   "use step";
 
   const snapshot = await claim(tenant, thread, source, attempt);
-  if (!snapshot) return;
-  if (snapshot.resume) return snapshot.resume;
+  if (!snapshot) {
+    return;
+  }
+
+  if (snapshot.resume) {
+    return snapshot.resume;
+  }
 
   const { policy, prior, rows, followUp, digest } = snapshot;
   const outcome = await classify(policy.config, prior.data, rows, followUp);
@@ -154,7 +172,9 @@ async function assess(
         ),
       );
 
-    if (!job) return;
+    if (!job) {
+      return;
+    }
 
     const latest = await metadata(tx, thread);
     const stale =
@@ -163,33 +183,39 @@ async function assess(
 
     const deadline =
       outcome.close && !stale
-        ? new Date(Date.now() + 60000).toISOString()
+        ? new Date(Date.now() + 60_000).toISOString()
         : null;
 
     let status = "done";
-    if (stale) status = "superseded";
-    else if (outcome.failed) status = "failed";
-    else if (deadline) status = "scheduled";
+    if (stale) {
+      status = "superseded";
+    } else if (outcome.failed) {
+      status = "failed";
+    } else if (deadline) {
+      status = "scheduled";
+    }
 
     await tx
       .update(decisionJobs)
       .set({ status, due: new Date(deadline ?? Date.now()) })
       .where(eq(decisionJobs.source, source));
 
-    if (followUp)
+    if (followUp) {
       await tx
         .update(messages)
         .set({ autoSettlement: deadline })
         .where(
           and(eq(messages.id, source), eq(messages.autoSettlement, "checking")),
         );
+    }
 
     if (
       !stale &&
       !outcome.failed &&
       JSON.stringify(prior.data) !== JSON.stringify(outcome.data)
-    )
+    ) {
       await saveMetadata(tx, tenant, thread, outcome.data);
+    }
 
     await tx.insert(decisionHistory).values({
       tenantId: tenant,
@@ -204,7 +230,9 @@ async function assess(
       },
     });
 
-    if (deadline) return { deadline, digest };
+    if (deadline) {
+      return { deadline, digest };
+    }
   });
 }
 

@@ -11,7 +11,7 @@ export function MemorySettings({
   groups,
   initial,
 }: {
-  groups: { id: string; name: string }[];
+  groups: Array<{ id: string; name: string }>;
   initial: string;
 }) {
   const [team, setTeam] = useState(initial);
@@ -25,7 +25,10 @@ export function MemorySettings({
     let active = true;
     teamMemory(team)
       .then((data) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
+
         if (!data) {
           setNotice(
             "Private Blob storage is not configured for this environment.",
@@ -39,7 +42,9 @@ export function MemorySettings({
         setNotice("");
       })
       .catch(() => {
-        if (active) setNotice("Could not load memory. Try reloading.");
+        if (active) {
+          setNotice("Could not load memory. Try reloading.");
+        }
       });
 
     return () => {
@@ -88,7 +93,7 @@ export function MemorySettings({
             placeholder="Add a preference or fact on each line…"
             value={text}
             disabled={pending}
-            maxLength={12000}
+            maxLength={12_000}
             onChange={(e) => {
               setText(e.target.value);
               setNotice("");
@@ -122,7 +127,9 @@ export function MemorySettings({
           disabled={!dirty || pending}
           onClick={() =>
             start(async () => {
-              if (!saved) return;
+              if (!saved) {
+                return;
+              }
 
               try {
                 const next = await teamMemory(team, {
@@ -130,7 +137,9 @@ export function MemorySettings({
                   revision: saved.revision,
                 });
 
-                if (!next) throw Error();
+                if (!next) {
+                  throw Error();
+                }
 
                 setSaved(next);
                 setNotice("Memory saved.");

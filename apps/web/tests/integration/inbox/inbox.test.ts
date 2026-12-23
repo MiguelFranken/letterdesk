@@ -3,7 +3,12 @@ import { randomUUID, createHmac } from "node:crypto";
 import { expect, vi, test } from "vitest";
 
 import { configure, sync } from "@/app/actions/channel-actions";
-import { addNote, setSettled, reply } from "@/app/actions/inbox-actions";
+import {
+  addNote,
+  setSettled,
+  reply,
+  cancelAutoSettlement,
+} from "@/app/actions/inbox-actions";
 import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { decisionJobs, messages, notes, settlements } from "@/db/schema";
@@ -15,7 +20,7 @@ import { createTenant } from "../support/fixtures";
 
 const { session, start } = vi.hoisted(() => ({
   session: vi.fn<() => { tenant: string; owner?: boolean; name?: string }>(),
-  start: vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
+  start: vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
 }));
 
 vi.mock("@/lib/workspace/session", () => ({
@@ -40,8 +45,9 @@ async function mailbox() {
     apiKey: "re_" + randomUUID(),
     mode: "bridge",
     enabled: "on",
-  }))
+  })) {
     form.set(key, value);
+  }
 
   expect(await saveChannel(tenant, form)).toBe(true);
   const event = {
@@ -219,7 +225,6 @@ test("another workspace cannot reply to, annotate or settle a known thread", asy
   expect(await b.rows()).toEqual([]);
 });
 
-import { cancelAutoSettlement } from "@/app/actions/inbox-actions";
 import { checkConversation } from "@/lib/check-conversation";
 import { processInbox } from "@/lib/process";
 
@@ -272,8 +277,9 @@ test.each([
     { assessment: { thread: first.thread, source: source.id }, drafts: [] },
   ]);
 
-  if (scenario === "error") decision.mockRejectedValueOnce(Error("offline"));
-  else
+  if (scenario === "error") {
+    decision.mockRejectedValueOnce(Error("offline"));
+  } else {
     decision.mockResolvedValueOnce({
       answers: {
         resolved: {
@@ -283,6 +289,7 @@ test.each([
         outstanding: { type: "boolean", probability: 0.02 },
       },
     });
+  }
 
   const timed = !["no", "error"].includes(scenario);
   sleep.mockImplementation(async (date) => {
@@ -292,11 +299,13 @@ test.each([
     );
 
     expect(await (await GET()).text()).toBe(inboxRevision(pending));
-    if (scenario === "cancel")
+    if (scenario === "cancel") {
       await cancelAutoSettlement(source.id, date.toISOString());
+    }
 
-    if (scenario === "new mail")
+    if (scenario === "new mail") {
       await post({ ...reply, id: randomUUID(), text: "Another question?" });
+    }
   });
 
   await checkConversation(tenant, first.thread, source.id);
