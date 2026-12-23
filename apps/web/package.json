@@ -46,6 +46,7 @@
     "@types/mdx": "catalog:",
     "@vercel/blob": "catalog:",
     "@vercel/connect": "catalog:",
+    "@vercel/functions": "catalog:",
     "ai": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",

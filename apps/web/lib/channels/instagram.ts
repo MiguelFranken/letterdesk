@@ -13,8 +13,6 @@ const configSchema = z.object({
   accountId: account,
   username: z.string().min(1),
   accessToken: z.union([token, z.literal("")]),
-  connectedAt: z.number().optional(),
-  recovery: z.object({ since: z.number(), checked: z.number() }).optional(),
 });
 
 type Config = z.infer<typeof configSchema>;
@@ -26,8 +24,8 @@ export function instagramAddress(id: string) {
 export const instagram = channelReader({
   kind: "instagram",
   validate: configSchema,
-  summary({ accountId, username, recovery }: Config, enabled, version) {
-    return { accountId, username, enabled, version, recovering: !!recovery };
+  summary({ accountId, username }: Config, enabled, version) {
+    return { accountId, username, enabled, version };
   },
 });
 
@@ -172,6 +170,7 @@ export function diagnosticFailure(error: unknown) {
 
 const subscriptionEntry = z.object({
   id: account.optional(),
+  app_id: account.optional(),
   subscribed_fields: z.array(z.string()).nullish(),
 });
 
@@ -188,9 +187,11 @@ async function checkFields(config: Config) {
   );
 
   const appId = account.parse(process.env.META_APP_ID);
-  const app = entries.find((item) => item?.id === appId);
+  const app = entries.find((item) => (item?.id ?? item?.app_id) === appId);
   if (!app) {
-    return entries.some((item) => !item?.id) ? "unknown" : "missing";
+    return entries.some((item) => !item?.id && !item?.app_id)
+      ? "unknown"
+      : "missing";
   }
 
   if (!app.subscribed_fields) {
@@ -202,6 +203,44 @@ async function checkFields(config: Config) {
   }
 
   return app.subscribed_fields.includes("standby") ? "subscribed" : "primary";
+}
+
+async function checkCallback() {
+  const id = account.parse(process.env.META_APP_ID);
+  const secret = z.string().min(16).parse(process.env.META_APP_SECRET);
+  const field = z.union([z.string(), z.object({ name: z.string() })]);
+  const subscription = z.object({
+    object: z.string(),
+    active: z.boolean(),
+    callback_url: z.string(),
+    fields: z.array(field),
+  });
+
+  const result = await request(
+    id + "/subscriptions",
+    z.object({ data: z.array(subscription) }),
+    { headers: authorization(id + "|" + secret) },
+  );
+
+  const expected = new URL(
+    "/api/webhooks/instagram",
+    process.env.BETTER_AUTH_URL,
+  );
+
+  const webhook = result.data.find((entry) => entry.object === "instagram");
+  if (!webhook?.active || webhook.callback_url !== expected.href) {
+    return "inactive";
+  }
+
+  const fields = new Set(
+    webhook.fields.map((item) => (typeof item === "string" ? item : item.name)),
+  );
+
+  if (!fields.has("messages")) {
+    return "missing";
+  }
+
+  return fields.has("standby") ? "active" : "primary";
 }
 
 async function checkInbox(config: Config) {
@@ -234,13 +273,14 @@ export async function refreshSubscription(tenant: string, version: string) {
 
     const { config } = current;
     const renewal = await subscribe(config).catch(diagnosticFailure);
-    const [fields, inbox] = await Promise.all([
+    const [fields, inbox, callback] = await Promise.all([
       checkFields(config).catch(diagnosticFailure),
       checkInbox(config).catch(diagnosticFailure),
+      checkCallback().catch(diagnosticFailure),
     ]);
 
     // Only fixed status labels and numeric Graph codes leave the server.
-    return [renewal, fields, inbox].join(".");
+    return [renewal, fields, inbox, callback].join(".");
   });
 }
 
@@ -264,11 +304,7 @@ export async function connect(
     const values = {
       enabled: true,
       version: crypto.randomUUID(),
-      config: seal(tenant, "instagram", {
-        ...data,
-        connectedAt: Date.now(),
-        recovery: current?.enabled ? current.config.recovery : undefined,
-      }),
+      config: seal(tenant, "instagram", data),
     };
 
     const saved = current
@@ -342,84 +378,6 @@ export async function disconnect(tenant: string, version: string) {
   });
 }
 
-type Recovery = { version: string; enabled: boolean };
-
-// Claim one API read per account across tabs and team members. Updating only
-// the encrypted settings keeps pending replies tied to the same login version.
-export async function claimRecovery(tenant: string, change?: Recovery) {
-  return scoped(tenant, async (tx) => {
-    await tx
-      .select({ version: channels.version })
-      .from(channels)
-      .where(instagram.match(tenant))
-      .for("update");
-
-    const current = await instagram.readChannel(tenant, tx);
-    if (!current?.enabled || (change && change.version !== current.version)) {
-      return;
-    }
-
-    const { config, version } = current;
-    const now = Date.now();
-    const previous = config.recovery;
-    if (!change && (!previous || now - previous.checked < 60_000)) {
-      return;
-    }
-
-    const since =
-      previous?.since ?? Math.max(config.connectedAt ?? 0, now - 30 * 60_000);
-
-    const recovery =
-      change?.enabled === false ? undefined : { since, checked: now };
-
-    await tx
-      .update(channels)
-      .set({ config: seal(tenant, "instagram", { ...config, recovery }) })
-      .where(instagram.match(tenant));
-
-    if (recovery) {
-      return {
-        config,
-        version,
-        checked: now,
-        since: Math.max(since, now - 86_400_000),
-      };
-    }
-  });
-}
-
-export async function finishRecovery(
-  tenant: string,
-  version: string,
-  checked: number,
-) {
-  await scoped(tenant, async (tx) => {
-    await tx
-      .select({ version: channels.version })
-      .from(channels)
-      .where(instagram.match(tenant))
-      .for("update");
-
-    const current = await instagram.readChannel(tenant, tx);
-    const recovery = current?.config.recovery;
-    if (
-      !current?.enabled ||
-      current.version !== version ||
-      recovery?.checked !== checked
-    ) {
-      return;
-    }
-
-    // Overlap one interval to allow for delayed Graph visibility.
-    const since = Math.max(recovery.since, checked - 120_000);
-    const config = { ...current.config, recovery: { since, checked } };
-    await tx
-      .update(channels)
-      .set({ config: seal(tenant, "instagram", config) })
-      .where(instagram.match(tenant));
-  });
-}
-
 const participant = z.object({
   id: account,
   username: z.string().regex(/^[a-zA-Z0-9._]{1,30}$/),
@@ -480,43 +438,6 @@ export async function lookupProfiles(config: Config, senders: Array<string>) {
   }
 
   return profiles;
-}
-
-export async function recentConversations(config: Config, since: number) {
-  const params = new URLSearchParams({
-    platform: "instagram",
-    fields: "id,updated_time",
-    limit: "10",
-  });
-
-  const result = await request(
-    config.accountId + "/conversations?" + params,
-    z.object({
-      data: z.array(
-        z.object({ id: z.string().min(1), updated_time: z.string() }),
-      ),
-    }),
-    { headers: authorization(config.accessToken) },
-  );
-
-  return result.data.filter(
-    (thread) => Date.parse(thread.updated_time) >= since,
-  );
-}
-
-export async function conversationMessages(config: Config, id: string) {
-  const params = new URLSearchParams({
-    fields: "id,created_time,from,to,message",
-    limit: "20",
-  });
-
-  const result = await request(
-    encodeURIComponent(id) + "/messages?" + params,
-    z.object({ data: z.array(z.unknown()) }),
-    { headers: authorization(config.accessToken) },
-  );
-
-  return result.data;
 }
 
 export async function sendInstagram(

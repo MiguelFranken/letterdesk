@@ -6,7 +6,6 @@ import {
   loginInstagram,
   disconnectInstagram,
   refreshInstagram,
-  setInstagramRecovery,
 } from "@/app/actions/channel-actions";
 import { GET } from "@/app/api/instagram/callback/route";
 import { callbackPath, loginCookie } from "@/lib/channels/instagram-login";
@@ -113,10 +112,6 @@ test("members cannot manage Instagram", async () => {
   try {
     await expect(loginInstagram()).rejects.toThrow("Instagram unavailable");
     await expect(refreshInstagram(randomUUID())).rejects.toThrow("Forbidden");
-    await expect(setInstagramRecovery(randomUUID(), true)).rejects.toThrow(
-      "Forbidden",
-    );
-
     await expect(disconnectInstagram(randomUUID())).rejects.toThrow(
       "Forbidden",
     );

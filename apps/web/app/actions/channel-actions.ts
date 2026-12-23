@@ -14,7 +14,6 @@ import {
   loginCookie,
   settingsPath,
 } from "@/lib/channels/instagram-login";
-import { recoverInstagram } from "@/lib/channels/instagram-recovery";
 import { active, resendAdapter, writeChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
@@ -33,23 +32,6 @@ export async function loginInstagram() {
   });
 
   redirect(login.url);
-}
-
-export async function pollInstagram() {
-  const who = await requireIdentity();
-  await recoverInstagram(who.tenant);
-}
-
-export async function setInstagramRecovery(version: string, enabled: boolean) {
-  const who = await requireIdentity();
-  if (!who.owner || typeof enabled !== "boolean") {
-    throw Error("Forbidden");
-  }
-
-  const result = await recoverInstagram(who.tenant, { version, enabled });
-  revalidatePath("/settings", "layout");
-  revalidatePath("/");
-  redirect(settingsPath + "&instagram=recovery-" + result);
 }
 
 export async function refreshInstagram(version: string) {

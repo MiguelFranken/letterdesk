@@ -1,6 +1,7 @@
 import { once } from "node:events";
 
-import { Client } from "pg";
+import { Client, Pool } from "pg";
+import type { PoolClient } from "pg";
 import { expect, test, vi } from "vitest";
 
 import { db } from "@/lib/db";
@@ -37,5 +38,34 @@ test("the runtime pool survives a terminated idle PostgreSQL connection", async 
     });
   } finally {
     await admin.end();
+  }
+});
+
+test("only retries connection establishment timeouts, once", async () => {
+  const pool = db().$client;
+  const base: { connect(): Promise<PoolClient> } = Pool.prototype;
+  const connect = vi.spyOn(base, "connect");
+  const timeout = Error("Connection terminated due to connection timeout");
+  const fail = () => Promise.reject(timeout);
+
+  try {
+    connect.mockImplementationOnce(fail);
+    await expect(pool.query("select 1")).resolves.toBeDefined();
+    expect(connect).toHaveBeenCalledTimes(2);
+
+    connect
+      .mockClear()
+      .mockImplementationOnce(fail)
+      .mockImplementationOnce(fail);
+
+    await expect(pool.connect()).rejects.toBe(timeout);
+    expect(connect).toHaveBeenCalledTimes(2);
+
+    const denied = Error("authentication failed");
+    connect.mockClear().mockImplementationOnce(() => Promise.reject(denied));
+    await expect(pool.query("select 1")).rejects.toBe(denied);
+    expect(connect).toHaveBeenCalledTimes(1);
+  } finally {
+    connect.mockRestore();
   }
 });

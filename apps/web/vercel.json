@@ -1,6 +1,5 @@
 {
   "framework": "nextjs",
   "regions": ["fra1"],
-  "crons": [{ "path": "/api/cron/instagram", "schedule": "*/2 * * * *" }],
   "buildCommand": "pnpm run build && pnpm --filter @letterdesk/database run db:preflight"
 }
