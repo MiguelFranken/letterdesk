@@ -5,14 +5,14 @@ import {
   policyFor,
   saveMetadata,
 } from "./decisions/store";
-import { lockThread } from "./reply-drafts";
+import { lockThread } from "./drafts/store";
 import { decisionJobs, decisionHistory, messages } from "@/db/schema";
 import { sleep } from "workflow";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { scoped } from "./db";
-import { modelFor } from "./models";
+import { modelFor } from "./agent/models";
 import { receivedDigest } from "./inbox/revision";
-import { settle } from "./settlement";
+import { settle } from "./inbox/settlement";
 
 export async function checkConversation(
   tenant: string,

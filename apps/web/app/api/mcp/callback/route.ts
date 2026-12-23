@@ -1,4 +1,4 @@
-import { identity } from "@/lib/session";
+import { identity } from "@/lib/workspace/session";
 import { finish } from "@/lib/mcp/store";
 export async function GET(req: Request) {
   const who = await identity();

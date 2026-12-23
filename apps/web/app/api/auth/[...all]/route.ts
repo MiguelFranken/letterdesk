@@ -1,5 +1,5 @@
 import { unconfiguredPreview } from "@/lib/api/origin";
-import { auth } from "@/lib/session";
+import { auth } from "@/lib/workspace/session";
 // Enable only the flows the workspace exposes.
 export async function GET(request: Request) {
   if (unconfiguredPreview()) return new Response(null, { status: 503 });

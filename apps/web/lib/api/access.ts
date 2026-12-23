@@ -9,7 +9,7 @@ import {
   oauthRefreshToken,
 } from "@/db/schema";
 import { db, scoped } from "@/lib/db";
-import { membershipFor, tokenHash } from "@/lib/session";
+import { membershipFor, tokenHash } from "@/lib/workspace/session";
 import { agentScopes, type Scope } from "@letterdesk/api-contract";
 export type Actor = {
   tenant: string;

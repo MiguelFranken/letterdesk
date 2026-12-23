@@ -1,4 +1,4 @@
-import { identity } from "@/lib/session";
+import { identity } from "@/lib/workspace/session";
 import { notFound } from "next/navigation";
 import { Approval } from "./approval";
 export default async function OAuth({

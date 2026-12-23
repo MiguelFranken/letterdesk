@@ -1,6 +1,6 @@
 import SettingsDialog from "@/app/settings/dialog";
 import { SettingsNav } from "@/app/settings/navigation";
-import { identity } from "@/lib/session";
+import { identity } from "@/lib/workspace/session";
 import { redirect } from "next/navigation";
 
 import { Suspense } from "react";

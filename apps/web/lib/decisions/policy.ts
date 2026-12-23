@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { timeZone } from "@/lib/workspace/time-zone";
 
 const mode = z.enum(["off", "suggest", "automatic"]);
 
@@ -15,17 +16,7 @@ export const policySchema = z
     topic: mode,
     priority: mode,
     settle: mode,
-    zone: z
-      .string()
-      .max(80)
-      .refine((v) => {
-        try {
-          new Intl.DateTimeFormat("en", { timeZone: v });
-          return true;
-        } catch {
-          return false;
-        }
-      }),
+    zone: timeZone,
     tags: z.array(tag).max(100),
   })
   .superRefine((policy, context) => {

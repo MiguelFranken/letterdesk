@@ -1,4 +1,4 @@
-import { identity } from "@/lib/session";
+import { identity } from "@/lib/workspace/session";
 import { scoped } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { drafts, messages, notes, settlements } from "@/db/schema";

@@ -1,0 +1,52 @@
+"use server";
+
+import { messages } from "@/db/schema";
+import { inArray } from "drizzle-orm";
+
+import { revalidatePath } from "next/cache";
+import { start } from "workflow/api";
+import { scoped } from "@/lib/db";
+import { requireIdentity } from "@/lib/workspace/session";
+import { receive } from "@/lib/process";
+
+import { active, resendAdapter, saveChannel } from "@/lib/channels/resend";
+
+export async function configure(form: FormData) {
+  const who = await requireIdentity();
+  if (!who.owner) throw Error("Forbidden");
+  const ok = await saveChannel(who.tenant, form);
+  if (ok) {
+    revalidatePath("/settings", "layout");
+    revalidatePath("/");
+  }
+  return ok;
+}
+
+export async function sync() {
+  const { tenant } = await requireIdentity();
+  const { config, version } = await active(tenant);
+  if (config.mode === "bridge") throw Error("Manual import disabled");
+  const { data, error } = await resendAdapter
+    .client(config)
+    .emails.receiving.list({ limit: 20 });
+  if (error) throw Error("Sync failed");
+  const ids = data.data
+    .filter((m) =>
+      (m.received_for?.length ? m.received_for : m.to).some(
+        (v) => v.toLowerCase() === config.address,
+      ),
+    )
+    .map((m) => m.id)
+    .reverse();
+  if (!ids.length) return 0;
+  const existing = await scoped(tenant, (tx) =>
+    tx
+      .select({ providerId: messages.providerId })
+      .from(messages)
+      .where(inArray(messages.providerId, ids)),
+  );
+  const imported = new Set(existing.map((message) => message.providerId));
+  const fresh = ids.filter((id) => !imported.has(id));
+  for (const id of fresh) await start(receive, [tenant, version, id]);
+  return fresh.length;
+}

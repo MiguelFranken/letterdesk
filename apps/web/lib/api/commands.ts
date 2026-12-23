@@ -1,14 +1,14 @@
-import { configured } from "@/lib/team-memory";
+import { configured } from "@/lib/agent/memory";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { drafts, messages, apiReceipts } from "@/db/schema";
-import { clearAssessment } from "../settlement";
+import { clearAssessment } from "../inbox/settlement";
 import { scoped, type Transaction } from "@/lib/db";
-import { subjectLine } from "@/lib/mail";
-import { replyInput } from "@/lib/validation";
+import { subjectLine } from "@/lib/inbox/mail";
+import { replyInput } from "@/lib/inbox/validation";
 import { active } from "@/lib/channels/resend";
-import { lockThread, unanswered, addReplyDraft } from "@/lib/reply-drafts";
+import { lockThread, unanswered, addReplyDraft } from "@/lib/drafts/store";
 import { start } from "workflow/api";
-import { seal } from "@/lib/vault";
+import { seal } from "@/lib/workspace/vault";
 import { deliver } from "@/lib/process";
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
@@ -123,7 +123,7 @@ export async function queueReply(
   });
   if (inserted.length) await dispatch(tenant, version, id, context);
 }
-export { settle } from "../settlement";
+export { settle } from "../inbox/settlement";
 type Write = {
   threadId: string;
   sourceId: string;

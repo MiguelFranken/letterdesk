@@ -6,7 +6,7 @@ import {
   resendAdapter,
   type Config,
 } from "./resend";
-import { inbound } from "../validation";
+import { inbound } from "../inbox/validation";
 export async function receiver(req: Request, mode: "bridge" | "webhook") {
   const id = new URL(req.url).searchParams.get("workspace") ?? legacyTenant;
   if (!z.uuid().safeParse(id).success) return null;

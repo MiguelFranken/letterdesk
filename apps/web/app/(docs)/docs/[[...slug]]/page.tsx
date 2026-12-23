@@ -1,5 +1,5 @@
-import { OpenAPIPage } from "@/components/api-page";
-import { source } from "@/lib/source";
+import { OpenAPIPage } from "@/components/docs/api-page";
+import { source } from "@/lib/docs/source";
 import {
   DocsBody,
   DocsDescription,
@@ -7,7 +7,7 @@ import {
   DocsTitle,
 } from "fumadocs-ui/layouts/docs/page";
 import { notFound } from "next/navigation";
-import { getMDXComponents } from "@/components/mdx";
+import { getMDXComponents } from "@/components/docs/mdx";
 import type { Metadata } from "next";
 import { createRelativeLink } from "fumadocs-ui/mdx";
 

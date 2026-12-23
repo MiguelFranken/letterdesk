@@ -1,5 +1,5 @@
 import { receiver, verifyEvent } from "@/lib/channels/ingress";
-import { emailEvent } from "@/lib/validation";
+import { emailEvent } from "@/lib/inbox/validation";
 import { start } from "workflow/api";
 import { receive } from "@/lib/process";
 export async function POST(req: Request) {

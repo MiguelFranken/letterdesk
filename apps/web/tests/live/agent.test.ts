@@ -3,7 +3,7 @@ import { generateText, tool } from "ai";
 import { expect, test } from "vitest";
 import { taskInstructions } from "@/agent/instructions/task";
 import { replyDescription, uiInput } from "@/agent/lib/ui-catalog";
-import { modelFor } from "@/lib/models";
+import { modelFor } from "@/lib/agent/models";
 
 const system = readFileSync("agent/instructions.md", "utf8");
 const fixture = {

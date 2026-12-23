@@ -6,7 +6,7 @@ import {
   type ToolPolicy,
 } from "@/db/schema";
 import { scoped, type Transaction } from "../db";
-import { seal, unseal } from "../vault";
+import { seal, unseal } from "../workspace/vault";
 import {
   credentials,
   destination,
@@ -15,7 +15,7 @@ import {
 } from "./credentials";
 import { readServer, type Call } from "./client";
 import { checkDestination } from "./network";
-import { checkDraftAccess } from "../draft-scope";
+import { checkDraftAccess } from "../drafts/scope";
 import { z } from "zod";
 
 type Attempt = {

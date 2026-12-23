@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { channels } from "@/db/schema";
 import { scoped, type Transaction } from "../db";
-import { unseal, seal } from "../vault";
+import { unseal, seal } from "../workspace/vault";
 import type { catalog } from "./catalog";
 
 type Adapter<C, S> = {

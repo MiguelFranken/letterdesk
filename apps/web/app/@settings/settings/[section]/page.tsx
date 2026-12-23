@@ -1,25 +1,28 @@
-import { DecisionSettings } from "@/app/settings/decisions";
+import { DecisionSettings } from "@/app/settings/workspace/decisions";
 import { policyFor } from "@/lib/decisions/store";
-import { MemorySettings } from "@/app/settings/memory";
-import { Developer } from "@/app/settings/developer";
+import { MemorySettings } from "@/app/settings/agent/memory";
+import { Developer } from "@/app/settings/access/developer";
 import { desc } from "drizzle-orm";
 import { draftSettings, draftRuns } from "@/db/schema";
-import { DraftingSettings } from "@/app/settings/drafting";
-import { Connectors } from "@/app/settings/connectors";
+import { DraftingSettings } from "@/app/settings/agent/drafting";
+import { Connectors } from "@/app/settings/connections/connectors";
 import { list } from "@/lib/mcp/store";
-import { AgentSettings } from "@/app/settings/agent";
+import { AgentSettings } from "@/app/settings/agent/profile";
 import { agentProfiles } from "@/db/schema";
 import { scoped } from "@/lib/db";
 
-import { TeamSettings } from "@/app/settings/team";
-import { roster, teamGroups } from "@/lib/teams";
+import { TeamSettings } from "@/app/settings/workspace/team";
+import { roster, teamGroups } from "@/lib/workspace/teams";
 import { redirect, notFound } from "next/navigation";
 
-import { identity } from "@/lib/session";
+import { identity } from "@/lib/workspace/session";
 import { readChannel } from "@/lib/channels/resend";
 import { catalog } from "@/lib/channels/catalog";
-import { ResendSettings, PasswordSettings } from "@/app/settings/forms";
-import { ThemeToggle } from "@/components/workspace";
+import {
+  ResendSettings,
+  PasswordSettings,
+} from "@/app/settings/connections/forms";
+import { ThemeToggle } from "@/components/workspace/controls";
 
 import { pages } from "@/app/settings/pages";
 

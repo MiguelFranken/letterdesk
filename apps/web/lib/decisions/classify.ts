@@ -8,7 +8,7 @@ import {
   matches,
   thresholds,
 } from "./questions";
-import { modelFor } from "../models";
+import { modelFor } from "../agent/models";
 import { levels, type Metadata, type Field, type Value } from "./types";
 
 export type Mail = {

@@ -3,7 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { configSchema, legacyTenant } from "../lib/channels/resend";
-import { seal } from "../lib/vault";
+import { seal } from "@/lib/workspace/vault";
 
 async function provision() {
   const legacy = process.argv.includes("--legacy");

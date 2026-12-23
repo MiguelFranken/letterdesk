@@ -2,7 +2,7 @@ import { unconfiguredPreview } from "@/lib/api/origin";
 import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { RPCHandler } from "@orpc/server/fetch";
 import { scopes } from "@letterdesk/api-contract";
-import { identity } from "@/lib/session";
+import { identity } from "@/lib/workspace/session";
 import { router } from "@/lib/api/router";
 import { privateRouter } from "@/lib/api/inbox";
 const handler = new RPCHandler(

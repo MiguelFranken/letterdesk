@@ -1,12 +1,12 @@
-import { identity, currentSession } from "@/lib/session";
-import { Gate } from "./ui";
-import { Inbox } from "./inbox";
+import { identity, currentSession } from "@/lib/workspace/session";
+import { Gate } from "@/components/inbox/desk";
+import { Inbox } from "@/components/inbox/live";
 import { privateRouter } from "@/lib/api/inbox";
 import { createRouterClient } from "@orpc/server";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
-import { InboxPlaceholder } from "./placeholders";
+import { InboxPlaceholder } from "@/components/workspace/placeholders";
 export default function Page() {
   return (
     <Suspense fallback={<InboxPlaceholder />}>

@@ -1,15 +1,15 @@
-import { learn } from "./team-memory";
-import { unseal } from "./vault";
-import { generateDraft } from "./draft-runner";
+import { learn } from "./agent/memory";
+import { unseal } from "./workspace/vault";
+import { generateDraft } from "./drafts/runner";
 import { renderReply } from "@letterdesk/emails";
 import { and, eq, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
-import { inbound } from "./validation";
+import { inbound } from "./inbox/validation";
 import { saveIncoming, pendingWork, type InboxWork } from "./inbox/events";
 import { checkConversation } from "./check-conversation";
 import { scoped } from "./db";
 import { active, resendAdapter } from "./channels/resend";
-import { address, parentId, replyHeaders } from "./mail";
+import { address, parentId, replyHeaders } from "./inbox/mail";
 
 export async function receive(tenant: string, version: string, id: string) {
   "use workflow";

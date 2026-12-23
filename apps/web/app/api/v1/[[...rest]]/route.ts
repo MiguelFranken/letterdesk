@@ -1,7 +1,7 @@
 import { apiOrigin } from "@/lib/api/origin";
 import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { generateSpec } from "@/lib/openapi";
+import { generateSpec } from "@/lib/docs/openapi";
 import { OpenAPIReferenceHandlerPlugin } from "@orpc/openapi/plugins";
 import { SmartCoercionHandlerPlugin } from "@orpc/json-schema";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";

@@ -1,4 +1,4 @@
-import type { Message } from "../mail";
+import type { Message } from "./mail";
 
 // The server returns newest first. Map insertion order preserves inbox order.
 export function groupThreads(messages: Message[]) {
@@ -11,13 +11,25 @@ export function groupThreads(messages: Message[]) {
   return [...groups.values()];
 }
 
+// Incoming snapshots and optimistic edits replace message objects. Cache
+// normalized text only for searched messages and release it with the snapshot.
+const searchable = new WeakMap<Message, string>();
+
+function searchText(message: Message) {
+  const cached = searchable.get(message);
+  if (cached !== undefined) return cached;
+  const text = [message.sender, message.subject, message.body]
+    .join(" ")
+    .toLowerCase();
+  searchable.set(message, text);
+  return text;
+}
+
 export function searchThreads(groups: Message[][], query: string) {
   if (!query) return groups;
   const term = query.toLowerCase();
   return groups.filter((group) =>
-    group.some((m) =>
-      [m.sender, m.subject, m.body].join(" ").toLowerCase().includes(term),
-    ),
+    group.some((message) => searchText(message).includes(term)),
   );
 }
 

@@ -1,6 +1,6 @@
-import { checkDraftAccess } from "@/lib/draft-scope";
+import { checkDraftAccess } from "@/lib/drafts/scope";
 import { z } from "zod";
-import { snapshot } from "@/lib/thread-context";
+import { snapshot } from "@/lib/agent/context";
 import { internal, scopeSchema } from "@/lib/mcp/internal";
 import { list, member } from "@/lib/mcp/store";
 import { scoped } from "@/lib/db";

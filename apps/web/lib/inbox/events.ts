@@ -9,9 +9,9 @@ import {
 } from "@/db/schema";
 import { scoped, type Transaction } from "../db";
 import { lockPolicy, policyFor } from "../decisions/store";
-import { lockThread, unanswered } from "../reply-drafts";
-import { clearAssessment } from "../settlement";
-import type { inbound } from "../validation";
+import { lockThread, unanswered } from "../drafts/store";
+import { clearAssessment } from "./settlement";
+import type { inbound } from "./validation";
 
 type Source = { thread: string; source: string };
 export type InboxWork = {

@@ -1,16 +1,17 @@
-import { AgentUiStream } from "@/lib/agent-ui-stream";
-import { draftStream } from "@/lib/draft-stream";
+import { AgentUiStream } from "@/lib/agent/ui-stream";
+import { draftStream } from "@/lib/agent/stream";
 import { createHash } from "node:crypto";
-import { seal, unseal } from "@/lib/vault";
+import { seal, unseal } from "@/lib/workspace/vault";
 import { list } from "@/lib/mcp/store";
 import { Client } from "eve/client";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { timeZone } from "@/lib/workspace/time-zone";
 import { messages } from "@/db/schema";
 import { rateLimit } from "@/db/auth";
 import { db, scoped } from "@/lib/db";
-import { identity } from "@/lib/session";
-import { samples } from "@/lib/samples";
+import { identity } from "@/lib/workspace/session";
+import { samples } from "@/lib/inbox/samples";
 
 export const maxDuration = 90;
 const input = z.strictObject({
@@ -20,18 +21,7 @@ const input = z.strictObject({
   decision: z
     .object({ ticket: z.string().max(12000), allow: z.boolean() })
     .optional(),
-  zone: z
-    .string()
-    .max(80)
-    .refine((v) => {
-      try {
-        new Intl.DateTimeFormat("en", { timeZone: v });
-        return true;
-      } catch {
-        return false;
-      }
-    })
-    .default("UTC"),
+  zone: timeZone.default("UTC"),
   request: z.string().trim().min(1).max(2000),
   currentDraft: z.string().max(30000).optional(),
   history: z
