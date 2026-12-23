@@ -9,6 +9,7 @@ import {
   destination,
   disconnect,
   instagram,
+  refreshSubscription,
 } from "@/lib/channels/instagram";
 import { beginLogin, finishLogin } from "@/lib/channels/instagram-login";
 import { saveChannel } from "@/lib/channels/resend";
@@ -69,10 +70,11 @@ async function setup() {
     events: Array<unknown>,
     secret: string = credentials.appSecret,
     id = credentials.accountId,
+    standby: Array<unknown> = [],
   ) {
     const body = JSON.stringify({
       object: "instagram",
-      entry: [{ id, messaging: events }],
+      entry: [{ id, messaging: events, standby }],
     });
 
     const signature = createHmac("sha256", secret).update(body).digest("hex");
@@ -116,6 +118,50 @@ test("Instagram validates the challenge, signature, destination and channel stat
   expect((await post([dm("a")])).status).toBe(200);
   expect(await rows()).toHaveLength(0);
   expect(await disconnect(tenant, version)).toBe("changed");
+});
+
+test("standby and primary deliveries share the same deduplication key", async () => {
+  const { rows, post } = await setup();
+  const message = dm("standby");
+  const echo = {
+    ...dm("echo"),
+    message: { mid: "echo", text: "sent", is_echo: true },
+  };
+
+  await post([], undefined, undefined, [message, echo]);
+  expect(await rows()).toHaveLength(1);
+  await post([message]);
+  expect(await rows()).toHaveLength(1);
+});
+
+test("refresh checks the current app and probes inbox access without reading text", async () => {
+  const { tenant, version, api } = await setup();
+  expect(await refreshSubscription(tenant, randomUUID())).toBe("changed");
+  expect(api).toHaveBeenCalledTimes(1);
+  const app = { id: "1234", subscribed_fields: ["messages", "standby"] };
+  api
+    .mockResolvedValueOnce(Response.json({ success: true }))
+    .mockResolvedValueOnce(Response.json({ data: [app] }))
+    .mockResolvedValueOnce(Response.json({ data: [] }));
+
+  expect(await refreshSubscription(tenant, version)).toBe("subscribed");
+  expect(await new Request(...api.mock.calls[1]).text()).toBe(
+    "subscribed_fields=messages%2Cstandby",
+  );
+
+  expect(api.mock.calls[3][0]).toContain("fields=id&limit=1");
+
+  api
+    .mockResolvedValueOnce(
+      Response.json({ error: { code: 100 } }, { status: 400 }),
+    )
+    .mockResolvedValueOnce(Response.json({ success: true }))
+    .mockResolvedValueOnce(Response.json({ data: [{ ...app, id: "999" }] }));
+
+  expect(await refreshSubscription(tenant, version)).toBe("missing");
+  expect(await new Request(...api.mock.calls[5]).text()).toBe(
+    "subscribed_fields=messages",
+  );
 });
 
 test("concurrent DMs share one thread per sender and retries deduplicate", async () => {

@@ -11,6 +11,7 @@ const envelope = z.object({
     z.object({
       id: z.string(),
       messaging: z.array(z.unknown()).optional(),
+      standby: z.array(z.unknown()).optional(),
     }),
   ),
 });
@@ -50,7 +51,9 @@ export function directMessages(body: Buffer) {
   for (const entry of payload.entry) {
     const accountId = entry.id;
 
-    for (const item of entry.messaging ?? []) {
+    // Meta can deliver the same mid via either stream when control changes.
+    // Both use the same provider ID so the inbox deduplicates retries.
+    for (const item of [...(entry.messaging ?? []), ...(entry.standby ?? [])]) {
       const parsed = event.safeParse(item);
       if (!parsed.success) {
         continue;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   disconnectInstagram,
   loginInstagram,
+  refreshInstagram,
 } from "@/app/actions/channel-actions";
 import { Button } from "@letterdesk/ui/components/button";
 
@@ -11,7 +12,31 @@ import { SettingsPanel } from "../shared";
 const feedback = new Map([
   [
     "connected",
-    "Instagram connected. New direct messages will appear in the inbox.",
+    "Instagram connected. Send a test DM from another account to verify delivery.",
+  ],
+  [
+    "subscribed",
+    "Meta confirmed messages, standby and inbox access. Send a new test DM to verify delivery.",
+  ],
+  [
+    "primary",
+    "Meta confirmed messages and inbox access, but did not list standby. Check conversation routing in Meta.",
+  ],
+  [
+    "unlisted",
+    "Meta confirmed the app and inbox access without listing individual webhook fields.",
+  ],
+  [
+    "missing",
+    "Meta did not confirm a message subscription for this app. Check the app permissions and reconnect.",
+  ],
+  [
+    "unreadable",
+    "Meta lists the app, but the inbox access check failed. Check messaging permissions.",
+  ],
+  [
+    "unverified",
+    "Could not verify the subscription. Check Meta permissions and try again.",
   ],
   ["cancelled", "Login cancelled. Your settings are unchanged."],
   [
@@ -72,6 +97,13 @@ export function InstagramSettings({
               {connected ? "Reconnect Instagram" : "Connect Instagram"}
             </Button>
           </form>
+          {connected && (
+            <form action={refreshInstagram.bind(null, channel.version)}>
+              <Button type="submit" variant="outline">
+                Refresh subscription
+              </Button>
+            </form>
+          )}
           {connected && (
             <form action={disconnectInstagram.bind(null, channel.version)}>
               <Button type="submit" variant="outline">

@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { start } from "workflow/api";
 
-import { disconnect } from "@/lib/channels/instagram";
+import { disconnect, refreshSubscription } from "@/lib/channels/instagram";
 import {
   beginLogin,
   callbackPath,
@@ -32,6 +32,19 @@ export async function loginInstagram() {
   });
 
   redirect(login.url);
+}
+
+export async function refreshInstagram(version: string) {
+  const who = await requireIdentity();
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
+
+  const status = await refreshSubscription(who.tenant, version).catch(
+    () => "unverified",
+  );
+
+  redirect(settingsPath + "&instagram=" + status);
 }
 
 export async function disconnectInstagram(version: string) {
