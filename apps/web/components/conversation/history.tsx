@@ -1,7 +1,10 @@
-import { ReplySuggestion } from "./reply-draft";
+import { Check, TriangleAlert, LoaderCircle } from "lucide-react";
 import { memo, useEffect, useState } from "react";
+
 import type { InternalNote } from "@/db/schema";
-import { NoteEntry } from "./internal-note";
+import type { Message } from "@/lib/inbox/mail";
+import { Badge } from "@letterdesk/ui/components/badge";
+import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
 import {
   Message as ChatMessage,
   MessageContent,
@@ -15,13 +18,11 @@ import {
   MessageScrollerItem,
   MessageScrollerButton,
 } from "@letterdesk/ui/components/message-scroller";
-import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
 import { cn } from "@letterdesk/ui/lib/utils";
-import { Check, TriangleAlert, LoaderCircle } from "lucide-react";
-import { Badge } from "@letterdesk/ui/components/badge";
 
 import { Avatar } from "../workspace/controls";
-import type { Message } from "@/lib/inbox/mail";
+import { NoteEntry } from "./internal-note";
+import { ReplySuggestion } from "./reply-draft";
 
 const dateLabel = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -29,6 +30,7 @@ const dateLabel = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
+
 const clock = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
@@ -39,12 +41,16 @@ function ChatEntry({ message: m }: { message: Message }) {
   const [recent, setRecent] = useState(m.status === "pending");
   useEffect(() => {
     if (m.status !== "sent" || !recent) return;
+
     const timer = setTimeout(() => setRecent(false), 1800);
+
     return () => clearTimeout(timer);
   }, [m.status, recent]);
+
   const own = m.status !== "received";
   const align = own ? "end" : "start";
   const date = new Date(m.created_at);
+
   return (
     <article>
       <ChatMessage align={align} className="items-start gap-2.5">
@@ -138,6 +144,7 @@ export const History = memo(function History({
     entries.push(...notes);
     entries.sort((a, b) => a.created_at.localeCompare(b.created_at));
   }
+
   return (
     <>
       <div className="shrink-0 px-3 pt-5 pb-2 sm:px-8 lg:px-12">
@@ -169,6 +176,7 @@ export const History = memo(function History({
                   !i ||
                   entries[i - 1].created_at.slice(0, 10) !==
                     m.created_at.slice(0, 10);
+
                 return (
                   <MessageScrollerItem key={id} messageId={id}>
                     <div className="mx-auto max-w-reading">

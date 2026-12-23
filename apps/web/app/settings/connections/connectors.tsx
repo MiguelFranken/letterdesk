@@ -1,9 +1,12 @@
 "use client";
-import { useState, useRef, useTransition } from "react";
+
 import { Plus, Trash2, ChevronRight, Server, LoaderCircle } from "lucide-react";
+import { useState, useRef, useTransition } from "react";
+
+import type { list } from "@/lib/mcp/store";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
-import type { list } from "@/lib/mcp/store";
+
 import { connectorAction } from "./connector-actions";
 
 type Action = Parameters<typeof connectorAction>[0];
@@ -15,6 +18,7 @@ const labels = {
   failed: "Authorization failed",
   "reauthorization-required": "Reconnect required",
 };
+
 export function Connectors({
   servers,
   status,
@@ -32,7 +36,9 @@ export function Connectors({
         ? "Authorization failed or expired. Try connecting again."
         : "",
   );
+
   const [error, setError] = useState("");
+
   function run(action: Action) {
     setError("");
     setNotice("");
@@ -50,22 +56,28 @@ export function Connectors({
               )
             )
               return;
+
             window.location.assign(result.location.url);
+
             return;
           }
+
           setNotice(
             "Couldn’t connect to this server. Check the URL and ask the provider to allow new connections, then try again.",
           );
         } else setNotice(result.message);
+
         dialog.current?.close();
       } catch {
         const message =
           "Could not update this connector. Check your permissions and the public HTTPS address.";
+
         if (dialog.current?.open) setError(message);
         else setNotice(message);
       }
     });
   }
+
   return (
     <section id="connectors" className="mt-8 scroll-mt-6">
       <div className="mb-3 flex items-center justify-between">
@@ -292,6 +304,7 @@ function ToolPermissions({ tools }: { tools: Rows[number]["tools"] }) {
   const count = modes.filter((m) => m === "allow" || m === "chat").length;
   const match = (name: string) =>
     name.toLowerCase().includes(query.trim().toLowerCase());
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">

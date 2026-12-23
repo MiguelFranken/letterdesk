@@ -1,19 +1,23 @@
+import { createHash, randomBytes } from "node:crypto";
+
 import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { expect, vi } from "vitest";
+
 import { messages } from "@/db/schema";
 import { scoped } from "@/lib/db";
-import { createHash, randomBytes } from "node:crypto";
-import { expect, vi } from "vitest";
+
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
   connection: async () => {},
 }));
+import { GET as metadata } from "@/app/.well-known/oauth-authorization-server/api/auth/route";
 import { POST, GET } from "@/app/api/auth/[...all]/route";
 import { POST as mcp } from "@/app/api/mcp/route";
-import { GET as metadata } from "@/app/.well-known/oauth-authorization-server/api/auth/route";
 import { disconnect } from "@/lib/api/access";
+
 export async function connectApp(
   origin: string,
   cookie: string,
@@ -28,11 +32,13 @@ export async function connectApp(
       new Request(origin + "/.well-known/oauth-authorization-server/api/auth"),
     )
   ).json();
+
   expect(info.issuer).toBe(origin + "/api/auth");
   const redirect_uri = "https://example.org/callback";
   const scope = write
     ? "threads:read messages:read drafts:write"
     : "threads:read";
+
   const send = (path: string, body: object, session = false) =>
     POST(
       new Request(base + path, {
@@ -44,6 +50,7 @@ export async function connectApp(
         body: JSON.stringify(body),
       }),
     );
+
   const registration = await send("register", {
     redirect_uris: [redirect_uri],
     client_name: "Test app",
@@ -52,6 +59,7 @@ export async function connectApp(
     token_endpoint_auth_method: "none",
     scope,
   });
+
   const registered = await registration.json();
   expect(registered).toHaveProperty("client_id");
   const client_id = registered.client_id;
@@ -59,6 +67,7 @@ export async function connectApp(
   const code_challenge = createHash("sha256")
     .update(code_verifier)
     .digest("base64url");
+
   const request = new URLSearchParams({
     client_id,
     redirect_uri,
@@ -69,11 +78,13 @@ export async function connectApp(
     code_challenge_method: "S256",
     state: "test",
   });
+
   const auth = await GET(
     new Request(base + "authorize?" + request, {
       headers: { cookie, accept: "text/html" },
     }),
   );
+
   const location = auth.headers.get("location") ?? (await auth.text());
   expect(location).toContain("/oauth/consent");
   const consent = await send(
@@ -81,6 +92,7 @@ export async function connectApp(
     { accept: true, oauth_query: new URL(location, origin).search.slice(1) },
     true,
   );
+
   const approved = await consent.json();
   expect(approved).toHaveProperty("url");
   const code = new URL(approved.url).searchParams.get("code")!;
@@ -97,6 +109,7 @@ export async function connectApp(
       }),
     }),
   );
+
   const result = await exchange.json();
   expect(result).toHaveProperty("access_token");
   const invoke = (method: string, params = {}) =>
@@ -111,6 +124,7 @@ export async function connectApp(
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       }),
     );
+
   const client = new Client({ name: "External client", version: "1" });
   const transport = new StreamableHTTPClientTransport(new URL(resource), {
     requestInit: {
@@ -119,9 +133,11 @@ export async function connectApp(
     fetch: async (input, init) => {
       const req = new Request(input, init);
       if (req.method !== "POST") return new Response(null, { status: 405 });
+
       return mcp(req);
     },
   });
+
   await client.connect(transport);
   try {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
@@ -130,14 +146,16 @@ export async function connectApp(
         ? ["create_draft", "get_thread", "list_messages", "list_threads"]
         : ["get_thread", "list_threads"],
     );
+
     const call = await client.callTool({
       name: "list_threads",
       arguments: { needsReply: true },
     });
+
     expect(call.structuredContent).toMatchObject({ items: [] });
     if (write) {
-      const threadId = crypto.randomUUID(),
-        sourceId = crypto.randomUUID();
+      const threadId = crypto.randomUUID();
+      const sourceId = crypto.randomUUID();
       await scoped(tenant, (tx) =>
         tx.insert(messages).values({
           tenantId: tenant,
@@ -150,6 +168,7 @@ export async function connectApp(
           status: "received",
         }),
       );
+
       const reply = await client.callTool({
         name: "create_draft",
         arguments: {
@@ -159,6 +178,7 @@ export async function connectApp(
           requestId: crypto.randomUUID(),
         },
       });
+
       expect(reply.structuredContent).toHaveProperty("version");
       expect(
         await scoped(tenant, (tx) => tx.select().from(messages)),
@@ -167,6 +187,7 @@ export async function connectApp(
   } finally {
     await client.close();
   }
+
   await disconnect(user, client_id);
   expect((await invoke("tools/list")).status).toBe(401);
 }

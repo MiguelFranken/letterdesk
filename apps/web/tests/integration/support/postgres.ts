@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
+
 import type { TestProject } from "vitest/node";
 
 const run = promisify(execFile);
@@ -30,14 +31,17 @@ export default async function setup(project: TestProject) {
     ],
     { env: { ...process.env, POSTGRES_PASSWORD: password } },
   );
+
   const id = stdout.trim();
   const stop = async () => {
     await run("docker", ["rm", "-f", id]);
   };
+
   try {
     const mapping = await run("docker", ["port", id, "5432/tcp"]);
     const port = /^127\.0\.0\.1:(\d+)$/.exec(mapping.stdout.trim())?.[1];
     if (!port) throw Error("Expected loopback-only PostgreSQL");
+
     const target = "127.0.0.1:" + port + "/postgres";
     const postgres = {
       DATABASE_URL: "postgres://postgres:" + password + "@" + target,
@@ -45,6 +49,7 @@ export default async function setup(project: TestProject) {
         "postgres://letterdesk_runtime:" + key() + "@" + target,
       VAULT_KEY: key(),
     };
+
     for (let attempt = 0; ; attempt++) {
       try {
         await run("docker", [
@@ -56,22 +61,27 @@ export default async function setup(project: TestProject) {
           "-U",
           "postgres",
         ]);
+
         break;
       } catch (error) {
         if (attempt >= 60) throw error;
+
         await delay(400);
       }
     }
+
     const env = { ...process.env, ...postgres };
     for (let i = 0; i < 2; i++)
       await run(process.execPath, ["--import", "tsx", "db/migrate.ts"], {
         env,
       });
+
     await run(process.execPath, ["db/setup-runtime.mjs"], { env });
     const verify = () =>
       run(process.execPath, ["--import", "tsx", "db/check-production.ts"], {
         env: { ...env, VERCEL_ENV: "production" },
       });
+
     // Reproduce a missing inbox column even when the ledger looks current.
     const rename = (from: string, to: string) =>
       run("docker", [
@@ -83,11 +93,13 @@ export default async function setup(project: TestProject) {
         "-c",
         `alter table workspace_messages rename column ${from} to ${to}`,
       ]);
+
     await rename("auto_settlement", "missing_inbox_column");
     await rejects(verify, /Production schema check failed/);
     await rename("missing_inbox_column", "auto_settlement");
     await verify();
     project.provide("postgres", postgres);
+
     return stop;
   } catch (error) {
     await stop();

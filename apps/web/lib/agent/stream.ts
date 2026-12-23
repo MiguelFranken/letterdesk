@@ -2,13 +2,16 @@ export const draftStream = "application/x-ndjson";
 type Result =
   | { reply: string; kind?: ComponentKind; ready?: boolean; approval?: never }
   | { approval: { ticket: string; prompts: string[] }; reply?: never };
+
 export async function readDraft(
   response: Response,
   preview: (block: AgentBlock) => void,
 ): Promise<Result> {
   if (!response.headers.get("content-type")?.includes(draftStream))
     return response.json();
+
   if (!response.body) throw Error("No response stream");
+
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   const parts = new Map<string, string>();
@@ -16,6 +19,7 @@ export async function readDraft(
     while (true) {
       const { done, value } = await reader.read();
       if (done) throw Error("Incomplete draft");
+
       buffer += value;
       let boundary;
       while ((boundary = buffer.indexOf("\n")) !== -1) {
@@ -27,6 +31,7 @@ export async function readDraft(
           const id = kind + ":" + (event.partId ?? "default");
           const content =
             (event.reset ? "" : (parts.get(id) ?? "")) + event.delta;
+
           parts.set(id, content);
           preview({ kind, text: content });
         } else if (event.approval || typeof event.reply === "string")

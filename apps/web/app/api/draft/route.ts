@@ -1,17 +1,19 @@
-import { AgentUiStream } from "@/lib/agent/ui-stream";
-import { draftStream } from "@/lib/agent/stream";
 import { createHash } from "node:crypto";
-import { seal, unseal } from "@/lib/workspace/vault";
-import { list } from "@/lib/mcp/store";
-import { Client } from "eve/client";
+
 import { and, eq, sql } from "drizzle-orm";
+import { Client } from "eve/client";
 import { z } from "zod";
-import { timeZone } from "@/lib/workspace/time-zone";
-import { messages } from "@/db/schema";
+
 import { rateLimit } from "@/db/auth";
+import { messages } from "@/db/schema";
+import { draftStream } from "@/lib/agent/stream";
+import { AgentUiStream } from "@/lib/agent/ui-stream";
 import { db, scoped } from "@/lib/db";
-import { identity } from "@/lib/workspace/session";
 import { samples } from "@/lib/inbox/samples";
+import { list } from "@/lib/mcp/store";
+import { identity } from "@/lib/workspace/session";
+import { timeZone } from "@/lib/workspace/time-zone";
+import { seal, unseal } from "@/lib/workspace/vault";
 
 export const maxDuration = 90;
 const input = z.strictObject({
@@ -49,9 +51,12 @@ async function allowed(tenant: string) {
       },
     })
     .returning({ count: rateLimit.count });
+
   return row.count <= 10;
 }
+
 const fail = (status: number) => new Response(null, { status });
+
 export async function POST(req: Request) {
   const baseUrl = process.env.BETTER_AUTH_URL;
   const bearer = process.env.LETTERDESK_EVE_SECRET;
@@ -61,19 +66,25 @@ export async function POST(req: Request) {
     req.headers.get("content-type") !== "application/json"
   )
     return fail(403);
+
   if (Number(req.headers.get("content-length")) > 260000) return fail(413);
+
   const parsed = input.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(400);
+
   const { thread, demo, request, history } = parsed.data;
   const localDemo =
     demo &&
     process.env.NODE_ENV === "development" &&
     !process.env.VERCEL &&
     process.env.LETTERDESK_DEMO_AGENT === "1";
+
   if (demo && !localDemo) return fail(403);
+
   const who = localDemo ? null : await identity();
   if (!localDemo && !who) return fail(401);
   if (!demo && !z.uuid().safeParse(thread).success) return fail(400);
+
   const rows = who
     ? await scoped(who.tenant, (tx) =>
         tx
@@ -85,14 +96,18 @@ export async function POST(req: Request) {
           .limit(1),
       )
     : samples.filter((m) => m.thread === thread);
+
   if (!rows.some((m) => m.status === "received")) return fail(404);
   if (!(await allowed(who?.tenant ?? "local-demo"))) return fail(429);
+
   const selected = parsed.data.server;
   const connectors =
     who && selected
       ? (await list(who)).filter((s) => selected === "all" || s.id === selected)
       : [];
+
   if (selected && selected !== "all" && !connectors.length) return fail(409);
+
   const catalogKey = createHash("sha256")
     .update(
       connectors
@@ -101,6 +116,7 @@ export async function POST(req: Request) {
         .join(","),
     )
     .digest("hex");
+
   const scope = {
     tenant: who?.tenant ?? "demo",
     team: who?.team ?? "demo",
@@ -110,11 +126,13 @@ export async function POST(req: Request) {
       ? selected
       : undefined,
   };
+
   const message = JSON.stringify({
     currentDraft: parsed.data.currentDraft,
     history: history.length ? history : undefined,
     request,
   });
+
   try {
     const client = new Client({
       baseUrl,
@@ -129,6 +147,7 @@ export async function POST(req: Request) {
       },
       redirect: "manual",
     });
+
     const decision = parsed.data.decision;
     const key = "approval:" + JSON.stringify(scope) + ":" + catalogKey;
     const resume =
@@ -141,14 +160,18 @@ export async function POST(req: Request) {
             })
             .parse(unseal(who.tenant, key, decision.ticket))
         : null;
+
     if (decision && !resume) return fail(403);
+
     const { session, delivery } = resume
       ? await (async () => {
           const session = client.sessions.attach(resume.sessionId);
           if (!decision?.allow) {
             await session.end();
+
             return { session, delivery: null };
           }
+
           return {
             session,
             delivery: await session.respond(
@@ -160,7 +183,9 @@ export async function POST(req: Request) {
           };
         })()
       : await client.sessions.create({ message });
+
     if (!delivery) return Response.json({ reply: "Tool request cancelled." });
+
     const complete = async (emit?: (event: unknown) => void) => {
       let waiting = false;
       try {
@@ -187,9 +212,11 @@ export async function POST(req: Request) {
             const { kind, partId, delta } = event.data;
             if (kind === "text") textParts.add(partId);
             else if (kind !== undefined) textParts.delete(partId);
+
             if (textParts.has(partId)) emit({ partId, delta });
           }
         }
+
         // Replay the same delivery through Eve's reducer for canonical text and approvals.
         const result = await delivery.result({ signal: req.signal });
         if (
@@ -203,7 +230,9 @@ export async function POST(req: Request) {
             ids: result.interactions.map((i) => i.interactionId),
             expires: Date.now() + 300000,
           });
+
           waiting = true;
+
           return Response.json(
             {
               approval: {
@@ -214,9 +243,12 @@ export async function POST(req: Request) {
             { headers: { "Cache-Control": "no-store" } },
           );
         }
+
         if (result.status !== "completed") return fail(502);
+
         const reply = ui.result?.props.text ?? result.reply?.trim();
         if (!reply) return fail(502);
+
         return Response.json(
           ui.result ? { reply, kind: "reply", ready: true } : { reply },
           {
@@ -227,8 +259,10 @@ export async function POST(req: Request) {
         if (!waiting) await session.end().catch(() => undefined);
       }
     };
+
     if (!req.headers.get("accept")?.includes(draftStream))
       return await complete();
+
     const encoder = new TextEncoder();
     let cancelled = false;
     const body = new ReadableStream({
@@ -237,6 +271,7 @@ export async function POST(req: Request) {
           if (!cancelled)
             controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         };
+
         try {
           const final = await complete(send);
           send(final.ok ? await final.json() : { error: true });
@@ -250,6 +285,7 @@ export async function POST(req: Request) {
         cancelled = true;
       },
     });
+
     return new Response(body, {
       headers: {
         "Content-Type": draftStream + "; charset=utf-8",

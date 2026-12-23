@@ -23,6 +23,7 @@ export async function renderMail(mail: Mail, base: string) {
   const subject = verify
     ? "Confirm your Letterdesk email"
     : "You’re invited to a Letterdesk team";
+
   const html = await render(
     <Html lang="en">
       <Head />
@@ -83,5 +84,6 @@ export async function renderMail(mail: Mail, base: string) {
       </Body>
     </Html>,
   );
+
   return { subject, html, text: toPlainText(html) };
 }

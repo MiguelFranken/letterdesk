@@ -1,12 +1,3 @@
-import { DecisionBadges } from "../conversation/thread-decisions";
-import type { Catalog, InboxFilters } from "@/lib/decisions/types";
-import { memo, useEffect, useRef } from "react";
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "@letterdesk/ui/components/collapsible";
-import { cn } from "@letterdesk/ui/lib/utils";
 import {
   Check,
   ChevronRight,
@@ -15,14 +6,24 @@ import {
   Search,
   SearchX,
 } from "lucide-react";
-import { FilterMenu, FilterChips } from "./filters";
+import { memo, useEffect, useRef } from "react";
+
+import type { Catalog, InboxFilters } from "@/lib/decisions/types";
+import type { Message } from "@/lib/inbox/mail";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@letterdesk/ui/components/collapsible";
+import { cn } from "@letterdesk/ui/lib/utils";
 
 import {
   scheduledMessage,
   SettlementTimer,
 } from "../conversation/settlement-timer";
+import { DecisionBadges } from "../conversation/thread-decisions";
 import { Timestamp } from "../workspace/controls";
-import type { Message } from "@/lib/inbox/mail";
+import { FilterMenu, FilterChips } from "./filters";
 
 export function MailList({
   decisions,
@@ -77,16 +78,21 @@ export function MailList({
         event.target instanceof HTMLTextAreaElement
       )
         return;
+
       event.preventDefault();
       field.current.focus();
     }
+
     window.addEventListener("keydown", focus);
+
     return () => window.removeEventListener("keydown", focus);
   }, []);
+
   function row(ms: Message[], done: boolean) {
     const latest = ms[0];
     const label = done ? "Reopen" : "Settle";
     const Icon = done ? RotateCcw : Check;
+
     return (
       <div key={latest.thread} className="group/row relative mb-1">
         <button
@@ -118,6 +124,7 @@ export function MailList({
       </div>
     );
   }
+
   return (
     <>
       <div className="mb-2 flex shrink-0 items-center gap-1 border-b px-3 py-1.5">
@@ -225,6 +232,7 @@ const ThreadPreview = memo(function ThreadPreview({
   const latest = ms[0];
   const scheduled = scheduledMessage(ms);
   const sender = ms.find((m) => m.status === "received")?.sender;
+
   return (
     <>
       <span className="flex w-full items-center gap-2">

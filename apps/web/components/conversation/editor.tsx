@@ -1,6 +1,8 @@
 import { startTransition, useState } from "react";
+
 import type { InternalNote } from "@/db/schema";
 import type { Message } from "@/lib/inbox/mail";
+
 import { Composer } from "./composer";
 
 // Keep per-thread drafts mounted across filters and navigation. Typing should
@@ -28,11 +30,14 @@ export function ThreadEditor({
   const [privateDrafts, setPrivateDrafts] = useState<Record<string, string>>(
     {},
   );
+
   const [sending, setSending] = useState<Set<string>>(() => new Set());
   if (!current) return null;
+
   const thread = current.thread;
   const draft = drafts[thread] ?? "";
   const body = privateDrafts[thread] ?? "";
+
   return (
     <Composer
       key={thread}
@@ -59,6 +64,7 @@ export function ThreadEditor({
             author: "Team",
             created_at: new Date().toISOString(),
           });
+
           setPrivateDrafts((prev) =>
             prev[thread] === body ? { ...prev, [thread]: "" } : prev,
           );
@@ -74,6 +80,7 @@ export function ThreadEditor({
           body: draft.trim(),
           status: demo ? "sent" : "pending",
         };
+
         setSending((prev) => new Set(prev).add(thread));
         startTransition(async () => {
           try {
@@ -86,6 +93,7 @@ export function ThreadEditor({
             setSending((prev) => {
               const next = new Set(prev);
               next.delete(thread);
+
               return next;
             });
           }

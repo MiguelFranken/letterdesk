@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
+
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
+
 import {
   oauthConsent,
   oauthRefreshToken,
@@ -11,11 +13,13 @@ import {
   invitations,
   user,
 } from "@/db/schema";
+
 import { scoped, type Transaction } from "../db";
 
 const name = z.string().trim().min(1).max(80);
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
+
 const entry = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("create"), name }),
   z.object({
@@ -26,12 +30,14 @@ const entry = z.discriminatedUnion("mode", [
       .regex(/^[\da-f-]{36}\.[\w-]{43}$/),
   }),
 ]);
+
 export async function enter(userId: string, email: string, input: unknown) {
   const data = entry.parse(input);
   const tenantId =
     data.mode === "create"
       ? randomUUID()
       : z.uuid().parse(data.code.split(".")[0]);
+
   await scoped(tenantId, async (tx) => {
     let teamId: string;
     if (data.mode === "create") {
@@ -49,9 +55,12 @@ export async function enter(userId: string, email: string, input: unknown) {
           ),
         )
         .returning();
+
       if (!invite) throw Error("Invalid invitation");
+
       teamId = invite.teamId;
     }
+
     await tx
       .insert(membership)
       .values({ userId, teamId, tenantId, owner: data.mode === "create" });
@@ -64,9 +73,11 @@ function selectGroups(tx: Transaction) {
     .from(teams)
     .orderBy(teams.name);
 }
+
 export function teamGroups(tenant: string) {
   return scoped(tenant, selectGroups);
 }
+
 export function roster(tenant: string, owner: boolean) {
   return scoped(tenant, async (tx) => {
     const groups = await selectGroups(tx);
@@ -81,6 +92,7 @@ export function roster(tenant: string, owner: boolean) {
       .from(membership)
       .innerJoin(user, eq(user.id, membership.userId))
       .orderBy(user.name);
+
     const invites = owner
       ? await tx
           .select({
@@ -92,9 +104,11 @@ export function roster(tenant: string, owner: boolean) {
           .from(invitations)
           .where(gt(invitations.expires, sql`now()`))
       : [];
+
     return { groups, members, invites, owner };
   });
 }
+
 export type Roster = Awaited<ReturnType<typeof roster>>;
 const id = z.uuid();
 const member = z.string().min(1).max(128);
@@ -110,9 +124,12 @@ const command = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("create"), member, name }),
   z.object({ kind: z.literal("remove"), member }),
 ]);
+
 export type Command = z.infer<typeof command>;
+
 export function manage(tenantId: string, userId: string, input: unknown) {
   const data = command.parse(input);
+
   return scoped(tenantId, async (tx) => {
     // Serialize changes to the roster so that the last member never leaves an empty team.
     const [owner] = await tx
@@ -126,29 +143,51 @@ export function manage(tenantId: string, userId: string, input: unknown) {
         ),
       )
       .for("update");
+
     if (!owner) throw Error("Forbidden");
     if (data.kind === "invite") {
       const [team] = await tx
         .select()
         .from(teams)
         .where(eq(teams.id, data.team));
+
       if (!team) throw Error("Unknown team");
+
       const open = await tx
         .select({ email: invitations.email })
         .from(invitations)
         .where(gt(invitations.expires, sql`now()`))
         .limit(10);
+
       if (open.length >= 10 || open.some((i) => i.email === data.email))
         throw Error("Invitation limit");
+
       // Revoking invitations must not reset the workspace send budget.
+      const key = "team-invite:" + tenantId;
       const budget = await tx.execute(sql`
-        insert into auth_rate_limit(id,key,count,last_request)
-        values(gen_random_uuid()::text,${"team-invite:" + tenantId},1, floor(extract(epoch from now())*1000)::bigint)
-        on conflict(key) do update set
-          count=case when auth_rate_limit.last_request < excluded.last_request-3600000 then 1 else auth_rate_limit.count+1 end,
-          last_request=case when auth_rate_limit.last_request < excluded.last_request-3600000 then excluded.last_request else auth_rate_limit.last_request end
-        returning count`);
+        insert into auth_rate_limit (id, key, count, last_request)
+        values (
+          gen_random_uuid()::text,
+          ${key},
+          1,
+          floor(extract(epoch from now()) * 1000)::bigint
+        )
+        on conflict (key) do update set
+          count = case
+            when auth_rate_limit.last_request < excluded.last_request - 3600000
+              then 1
+            else auth_rate_limit.count + 1
+          end,
+          last_request = case
+            when auth_rate_limit.last_request < excluded.last_request - 3600000
+              then excluded.last_request
+            else auth_rate_limit.last_request
+          end
+        returning count
+      `);
+
       if (Number(budget.rows[0].count) > 20) throw Error("Hourly invite limit");
+
       const code = tenantId + "." + randomBytes(32).toString("base64url");
       const [invite] = await tx
         .insert(invitations)
@@ -160,8 +199,10 @@ export function manage(tenantId: string, userId: string, input: unknown) {
           expires: sql`now()+interval '24 hours'`,
         })
         .returning();
+
       return { code, email: data.email, team: team.name, id: invite.id };
     }
+
     if (data.kind === "revoke") {
       await tx.delete(invitations).where(eq(invitations.id, data.id));
     } else if (data.kind === "rename") {
@@ -175,8 +216,10 @@ export function manage(tenantId: string, userId: string, input: unknown) {
         eq(membership.tenantId, tenantId),
         eq(membership.owner, false),
       );
+
       const [person] = await tx.select().from(membership).where(target);
       if (!person) throw Error("Unknown member");
+
       // Delegated access must not resume when someone later rejoins their old team.
       for (const grant of [oauthAccessToken, oauthRefreshToken, oauthConsent]) {
         await tx
@@ -188,6 +231,7 @@ export function manage(tenantId: string, userId: string, input: unknown) {
             ),
           );
       }
+
       if (data.kind === "remove") await tx.delete(membership).where(target);
       else {
         const teamId = data.kind === "create" ? randomUUID() : data.team;
@@ -195,8 +239,10 @@ export function manage(tenantId: string, userId: string, input: unknown) {
           await tx
             .insert(teams)
             .values({ tenantId, id: teamId, name: data.name });
+
         await tx.update(membership).set({ teamId }).where(target);
       }
+
       await tx
         .delete(teams)
         .where(
@@ -206,6 +252,7 @@ export function manage(tenantId: string, userId: string, input: unknown) {
           ),
         );
     }
+
     return null;
   });
 }

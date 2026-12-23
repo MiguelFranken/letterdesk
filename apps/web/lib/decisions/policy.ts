@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { timeZone } from "@/lib/workspace/time-zone";
 
 const mode = z.enum(["off", "suggest", "automatic"]);
@@ -34,6 +35,7 @@ export const policySchema = z
     ) {
       report("Give each tag a different name.");
     }
+
     if (JSON.stringify(active).length > 14_000) {
       report("Shorten the tag descriptions.");
     }

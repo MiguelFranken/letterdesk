@@ -1,7 +1,10 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
+
 import type { LetterdeskClient } from "@letterdesk/api-contract";
+
 export type { LetterdeskClient };
+
 export function createLetterdeskClient(options: {
   origin: string;
   fetch?: typeof fetch;

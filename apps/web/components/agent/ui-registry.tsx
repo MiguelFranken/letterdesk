@@ -1,6 +1,8 @@
-import { createContext, useContext, type ComponentProps } from "react";
 import { defineRegistry, JSONUIProvider, Renderer } from "@json-render/react";
+import { createContext, useContext, type ComponentProps } from "react";
+
 import { uiCatalog } from "@/agent/lib/ui-catalog";
+
 import { AgentReply } from "./reply";
 
 type ReplyProps = ComponentProps<typeof AgentReply>;
@@ -9,6 +11,7 @@ const { registry } = defineRegistry(uiCatalog, {
   components: {
     Reply: ({ props }) => {
       const controls = useContext(Controls);
+
       return controls && <AgentReply {...controls} text={props.text} />;
     },
   },
@@ -20,6 +23,7 @@ export function GeneratedUi({ text, ...controls }: ReplyProps) {
     root: "answer",
     elements: { answer: { type: "Reply", props: { text }, children: [] } },
   };
+
   return (
     <Controls.Provider value={controls}>
       <JSONUIProvider registry={registry}>

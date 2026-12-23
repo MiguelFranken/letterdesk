@@ -1,5 +1,7 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
+
 import { cn } from "@letterdesk/ui/lib/utils";
+
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <InputPrimitive

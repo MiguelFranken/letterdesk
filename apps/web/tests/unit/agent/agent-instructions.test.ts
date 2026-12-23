@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+
 import { taskInstructions } from "@/agent/instructions/task";
 
 test("sidebar protocol only includes editing guidance for a working draft", () => {
@@ -10,6 +11,7 @@ test("sidebar protocol only includes editing guidance for a working draft", () =
   expect(edit).toContain("eve__search");
   expect(edit).toContain("approval UI");
 });
+
 test("automatic drafting never sees sidebar controls, even with a connector", () => {
   for (const server of [undefined, "all"]) {
     const prompt = taskInstructions({ run: "run", server, hasDraft: true });

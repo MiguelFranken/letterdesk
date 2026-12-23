@@ -1,9 +1,10 @@
 "use client";
+
 import { useState, useTransition } from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
-
 import { MarkdownEditor } from "@letterdesk/ui/components/markdown-editor";
+
 import { updateAgent } from "./profile-actions";
 
 export function AgentSettings({
@@ -19,6 +20,7 @@ export function AgentSettings({
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState("");
   const profile = profiles.find((p) => p.teamId === team);
+
   function save(data: Parameters<typeof updateAgent>[0]) {
     setNotice("");
     start(async () => {
@@ -30,11 +32,14 @@ export function AgentSettings({
       }
     });
   }
+
   const [lengths, setLengths] = useState({ voice: 0, facts: 0 });
+
   function changed(key: "facts" | "voice", value: string) {
     setNotice("");
     setLengths((old) => ({ ...old, [key]: value.length }));
   }
+
   return (
     <section id="agent" className="mt-8">
       <div className="mb-3 flex items-center justify-between gap-3">

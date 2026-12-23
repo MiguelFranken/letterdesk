@@ -1,4 +1,6 @@
 import { test, assert } from "vitest";
+
+import type { Message } from "@/lib/inbox/mail";
 import {
   groupThreads,
   mailboxOf,
@@ -6,7 +8,6 @@ import {
   optimisticSettlement,
   prependOnce,
 } from "@/lib/inbox/threads";
-import type { Message } from "@/lib/inbox/mail";
 
 const incoming: Message = {
   id: "1",
@@ -18,6 +19,7 @@ const incoming: Message = {
   subject: "April",
   created_at: "2026-04-04T10:00:00Z",
 };
+
 const outgoing: Message = {
   ...incoming,
   id: "3",
@@ -26,6 +28,7 @@ const outgoing: Message = {
   body: "Yes",
   status: "pending",
 };
+
 test("group once in inbox order and match older mail across reply directions", () => {
   const second = {
     ...incoming,
@@ -34,15 +37,18 @@ test("group once in inbox order and match older mail across reply directions", (
     recipient: "sales@example.org",
     body: "Gift",
   };
+
   const groups = groupThreads([outgoing, second, incoming]);
   assert.deepEqual(groups, [[outgoing, incoming], [second]]);
   assert.deepEqual(
     groups.map((ms) => mailboxOf(ms[0])),
     ["support@example.org", "sales@example.org"],
   );
+
   assert.deepEqual(searchThreads(groups, "BOOKING"), [groups[0]]);
   assert.strictEqual(searchThreads(groups, ""), groups);
 });
+
 test("independent optimistic changes preserve the server snapshot for rollback", () => {
   const base = { settled: new Set(["b"]), pending: new Set<string>() };
   const a = optimisticSettlement(base, { thread: "a", settled: true });
@@ -52,6 +58,7 @@ test("independent optimistic changes preserve the server snapshot for rollback",
   assert.deepEqual([...b.pending], ["a", "b"]);
   assert.strictEqual(base.pending.size, 0);
 });
+
 test("confirmed messages replace pending previews without duplicates", () => {
   const sent = { ...outgoing, status: "sent" as const };
   assert.deepEqual(prependOnce([incoming], outgoing), [outgoing, incoming]);

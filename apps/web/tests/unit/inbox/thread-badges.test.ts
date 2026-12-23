@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
+
 import { DecisionBadges } from "@/components/conversation/thread-decisions";
 import type { Metadata } from "@/lib/decisions/types";
 
@@ -15,6 +16,7 @@ function render(data: Metadata) {
     ],
     records: { thread: { version: "1", data } },
   };
+
   return renderToStaticMarkup(
     createElement(DecisionBadges, { catalog, thread: "thread" }),
   );

@@ -25,9 +25,12 @@ export function display(catalog: Catalog, field: Field, id?: string | null) {
   if (field === "settle") return "Settle now";
   if (field === "priority") {
     if (!id) return "No priority";
+
     return id === "normal" ? "Medium" : id[0].toUpperCase() + id.slice(1);
   }
+
   if (!id) return "Unclassified";
+
   return catalog.tags.find((item) => item.id === id)?.name ?? "Unavailable";
 }
 
@@ -44,12 +47,15 @@ export function matchesFilters(
   if (filters.channel && filters.channel !== channel) return false;
   if (filters.status && filters.status !== (settled ? "settled" : "open"))
     return false;
+
   if (filters.topic && filters.topic !== (data?.topic?.value ?? "none"))
     return false;
+
   if (
     filters.priority &&
     filters.priority !== (data?.priority?.value ?? "none")
   )
     return false;
+
   return true;
 }

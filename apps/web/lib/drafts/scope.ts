@@ -1,6 +1,9 @@
 import { and, eq } from "drizzle-orm";
+
 import { draftSettings, draftRuns, membership } from "@/db/schema";
+
 import type { Transaction } from "../db";
+
 export async function runningDraft(tx: Transaction, id: string) {
   const [row] = await tx
     .select({
@@ -34,8 +37,10 @@ export async function runningDraft(tx: Transaction, id: string) {
     .orderBy(membership.userId)
     .limit(1)
     .for("share");
+
   return row;
 }
+
 export async function checkDraftAccess(
   tx: Transaction,
   scope: { run: string; userId: string; team: string; thread: string },
@@ -48,5 +53,6 @@ export async function checkDraftAccess(
     row.run.thread !== scope.thread
   )
     throw Error("Inactive draft run");
+
   return row.settings;
 }

@@ -1,11 +1,13 @@
-import { test, assert } from "vitest";
 import { randomUUID } from "node:crypto";
-import { noteInput, replyInput } from "@/lib/inbox/validation";
+
+import { test, assert } from "vitest";
+
 import {
   inboxRevision,
   receivedDigest,
   settledThreads,
 } from "@/lib/inbox/revision";
+import { noteInput, replyInput } from "@/lib/inbox/validation";
 
 test("private notes have no customer delivery fields and cannot be parsed as replies", () => {
   const note = { thread: randomUUID(), body: " Handoff " };
@@ -13,6 +15,7 @@ test("private notes have no customer delivery fields and cannot be parsed as rep
     ...note,
     body: "Handoff",
   });
+
   assert.strictEqual(replyInput.safeParse(note).success, false);
   for (const invalid of [
     { author: "Fake" },
@@ -36,10 +39,12 @@ test("notes refresh the timeline independently of mail and settlement", () => {
     inboxRevision(incoming),
     inboxRevision(incoming, notes),
   );
+
   assert.strictEqual(
     inboxRevision(incoming, notes),
     inboxRevision(incoming, [...notes].reverse()),
   );
+
   assert.deepEqual(settledThreads(incoming), []);
   assert.deepEqual(
     settledThreads([{ ...incoming[0], settlement: receivedDigest([id]) }]),

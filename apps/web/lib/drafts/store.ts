@@ -1,5 +1,7 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
+
 import { drafts, messages } from "@/db/schema";
+
 import type { Transaction } from "../db";
 import { replyInput } from "../inbox/validation";
 
@@ -7,6 +9,7 @@ export type ReplyDraft = Pick<
   typeof drafts.$inferSelect,
   "id" | "thread" | "source" | "version" | "body" | "editedBy"
 >;
+
 export async function lockThread(
   tx: Transaction,
   tenant: string,
@@ -16,6 +19,7 @@ export async function lockThread(
     sql`select pg_advisory_xact_lock(hashtextextended(${tenant + thread},0))`,
   );
 }
+
 export async function unanswered(
   tx: Transaction,
   thread: string,
@@ -27,8 +31,10 @@ export async function unanswered(
     .where(and(eq(messages.thread, thread), ne(messages.status, "failed")))
     .orderBy(desc(messages.created_at), desc(messages.id))
     .limit(1);
+
   return last?.id === source && last.status === "received";
 }
+
 // A suggestion is never mail. Callers may only add one for the latest unanswered message.
 export async function addReplyDraft(
   tx: Transaction,
@@ -41,10 +47,12 @@ export async function addReplyDraft(
   const body = replyInput.shape.text.parse(text);
   await lockThread(tx, tenantId, thread);
   if (!(await unanswered(tx, thread, source))) return;
+
   const added = await tx
     .insert(drafts)
     .values({ tenantId, teamId, thread, source, body })
     .onConflictDoNothing()
     .returning({ id: drafts.id, version: drafts.version });
+
   return added[0];
 }

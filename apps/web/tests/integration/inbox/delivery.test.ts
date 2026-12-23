@@ -1,21 +1,24 @@
-import { createTenant } from "../support/fixtures";
-import { test, assert, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+
 import { eq } from "drizzle-orm";
-import { scoped } from "@/lib/db";
+import { test, assert, vi } from "vitest";
+
 import { channels, messages } from "@/db/schema";
-import { seal } from "@/lib/workspace/vault";
+import { scoped } from "@/lib/db";
 import { deliver } from "@/lib/process";
+import { seal } from "@/lib/workspace/vault";
+
+import { createTenant } from "../support/fixtures";
 
 // The disposable CI database has no mail provider credentials or real mail.
 test("delivery uses the selected workspace and rejects stale jobs", async () => {
   const tenant = await createTenant();
-  const sender = "hello@example.org",
-    recipient = "customer@example.org";
-  const thread = randomUUID(),
-    id = randomUUID(),
-    stale = randomUUID(),
-    version = randomUUID();
+  const sender = "hello@example.org";
+  const recipient = "customer@example.org";
+  const thread = randomUUID();
+  const id = randomUUID();
+  const stale = randomUUID();
+  const version = randomUUID();
   const apiKey = "re_" + randomUUID();
   await scoped(tenant, async (tx) => {
     await tx.insert(channels).values({
@@ -30,6 +33,7 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
         secret: randomUUID(),
       }),
     });
+
     const base = {
       tenantId: tenant,
       thread,
@@ -38,6 +42,7 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
       sender,
       recipient,
     };
+
     await tx.insert(messages).values([
       {
         ...base,
@@ -65,15 +70,18 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
       assert.match(body.html, /Reply text/);
       assert.strictEqual(body.headers["In-Reply-To"], "<parent@example.org>");
       calls++;
+
       return Response.json({ id: randomUUID() });
     },
   );
+
   await deliver(tenant, version, id);
   await deliver(tenant, version, id); // Redelivered workflow step must not send twice.
   await deliver(tenant, randomUUID(), stale);
   const rows = await scoped(tenant, (tx) =>
     tx.select().from(messages).where(eq(messages.thread, thread)),
   );
+
   assert.strictEqual(calls, 1);
   assert.strictEqual(rows.find((m) => m.id === id)?.status, "sent");
   assert.strictEqual(rows.find((m) => m.id === stale)?.status, "failed");

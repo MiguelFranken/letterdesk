@@ -1,4 +1,5 @@
 import type { Message } from "./mail";
+
 export const samples: Message[] = [
   [
     "mira",

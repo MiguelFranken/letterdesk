@@ -1,16 +1,21 @@
 "use server";
+
 import { randomBytes } from "node:crypto";
-import { scopes } from "@letterdesk/api-contract";
-import { z } from "zod";
+
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
 import { apiKeys } from "@/db/schema";
-import { requireIdentity, tokenHash } from "@/lib/workspace/session";
-import { scoped } from "@/lib/db";
 import { disconnect } from "@/lib/api/access";
+import { scoped } from "@/lib/db";
+import { requireIdentity, tokenHash } from "@/lib/workspace/session";
+import { scopes } from "@letterdesk/api-contract";
+
 export async function issue(data: FormData) {
   const who = await requireIdentity();
   if (!who.owner) throw Error("Forbidden");
+
   const key = "ld_" + randomBytes(32).toString("base64url");
   await scoped(who.tenant, (tx) =>
     tx.insert(apiKeys).values({
@@ -23,16 +28,21 @@ export async function issue(data: FormData) {
       hash: tokenHash(key),
     }),
   );
+
   revalidatePath("/settings/developer");
+
   return key;
 }
+
 export async function revoke(kind: "key" | "app", id: string) {
   const who = await requireIdentity();
   if (kind === "key") {
     if (!who.owner) throw Error("Forbidden");
+
     await scoped(who.tenant, (tx) =>
       tx.delete(apiKeys).where(eq(apiKeys.id, z.uuid().parse(id))),
     );
   } else await disconnect(who.userId, id);
+
   revalidatePath("/settings/developer");
 }

@@ -1,12 +1,16 @@
 import type { MessageRow } from "@/db/schema";
+
 export function address(value: string) {
   const mail = (value.match(/<([^<>]+)>\s*$/)?.[1] ?? value)
     .trim()
     .toLowerCase();
+
   if (!/^[a-z0-9._%+~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(mail))
     throw Error("Invalid email address");
+
   return mail;
 }
+
 export function parentId(headers: Record<string, string> | null) {
   return (
     Object.entries(headers ?? {})
@@ -14,15 +18,19 @@ export function parentId(headers: Record<string, string> | null) {
       .trim() ?? null
   );
 }
+
 export function replyHeaders(id: string | null) {
   return id && !/[\r\n]/.test(id)
     ? { "In-Reply-To": id, References: id }
     : undefined;
 }
+
 export function subjectLine(subject: string) {
   const safe = subject.replace(/[\r\n]/g, " ");
+
   return /^re:/i.test(safe) ? safe : "Re: " + safe;
 }
+
 export type Message = Omit<
   MessageRow,
   "tenantId" | "providerId" | "internetId" | "created_at" | "autoSettlement"

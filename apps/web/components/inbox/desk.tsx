@@ -1,19 +1,15 @@
 "use client";
-import { ThreadDecisions } from "@/components/conversation/thread-decisions";
+
 import {
-  type Catalog,
-  type InboxFilters,
-  matchesFilters,
-} from "@/lib/decisions/types";
-import { ResizeHandle } from "@/components/workspace/resize-handle";
-import { useInboxPolling } from "./use-polling";
-import {
-  mailboxOf,
-  groupThreads,
-  searchThreads,
-  optimisticSettlement,
-  prependOnce,
-} from "@/lib/inbox/threads";
+  PanelLeftClose,
+  PanelLeftOpen,
+  BookOpen,
+  Settings,
+  LogOut,
+  RefreshCw,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
 import {
   startTransition,
   useOptimistic,
@@ -23,45 +19,50 @@ import {
   useEffect,
   useRef,
 } from "react";
-import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
-import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  BookOpen,
-  Settings,
-  LogOut,
-  RefreshCw,
-} from "lucide-react";
-import {
-  Brand,
-  ThemeToggle,
-  Tool,
-  initials,
-} from "@/components/workspace/controls";
-import { MailList } from "@/components/inbox/mail-list";
-import { ThreadEditor } from "../conversation/editor";
-import { History } from "../conversation/history";
-import { ConversationBar } from "../conversation/toolbar";
-import { EmptyConversation } from "../conversation/empty";
-import { cn } from "@letterdesk/ui/lib/utils";
-import { Welcome } from "../workspace/welcome";
-import { Button } from "@letterdesk/ui/components/button";
 
-import { Badge } from "@letterdesk/ui/components/badge";
-import type { InternalNote } from "@/db/schema";
-import { scheduledMessage } from "@/components/conversation/settlement-timer";
+import { sync } from "@/app/actions/channel-actions";
 import {
   cancelAutoSettlement,
   addNote,
   setSettled,
   reply,
 } from "@/app/actions/inbox-actions";
-import { sync } from "@/app/actions/channel-actions";
-import type { Message } from "@/lib/inbox/mail";
-
-import { samples } from "@/lib/inbox/samples";
 import { DraftPanel } from "@/components/agent/draft-panel";
+import { scheduledMessage } from "@/components/conversation/settlement-timer";
+import { ThreadDecisions } from "@/components/conversation/thread-decisions";
+import { MailList } from "@/components/inbox/mail-list";
+import {
+  Brand,
+  ThemeToggle,
+  Tool,
+  initials,
+} from "@/components/workspace/controls";
+import { ResizeHandle } from "@/components/workspace/resize-handle";
+import type { InternalNote } from "@/db/schema";
+import {
+  type Catalog,
+  type InboxFilters,
+  matchesFilters,
+} from "@/lib/decisions/types";
+import type { Message } from "@/lib/inbox/mail";
+import { samples } from "@/lib/inbox/samples";
+import {
+  mailboxOf,
+  groupThreads,
+  searchThreads,
+  optimisticSettlement,
+  prependOnce,
+} from "@/lib/inbox/threads";
+import { Badge } from "@letterdesk/ui/components/badge";
+import { Button } from "@letterdesk/ui/components/button";
+import { cn } from "@letterdesk/ui/lib/utils";
+
+import { ThreadEditor } from "../conversation/editor";
+import { EmptyConversation } from "../conversation/empty";
+import { History } from "../conversation/history";
+import { ConversationBar } from "../conversation/toolbar";
+import { Welcome } from "../workspace/welcome";
+import { useInboxPolling } from "./use-polling";
 
 export function Gate({ person }: { person?: { name: string; email: string } }) {
   const [demo, setDemo] = useState(false);
@@ -75,10 +76,13 @@ export function Gate({ person }: { person?: { name: string; email: string } }) {
         exit={() => setDemo(false)}
       />
     );
+
   return <Welcome person={person} demo={() => setDemo(true)} />;
 }
+
 const emptyNotes: InternalNote[] = [];
 const emptyIds: string[] = [];
+
 export function Desk({
   decisions,
   messages,
@@ -113,10 +117,10 @@ export function Desk({
   exit?: () => void;
 }) {
   const router = useRouter();
-  const [selected, select] = useState<string>(),
-    [query, search] = useState(""),
-    [note, notify] = useState(""),
-    [busy, run] = useTransition();
+  const [selected, select] = useState<string>();
+  const [query, search] = useState("");
+  const [note, notify] = useState("");
+  const [busy, run] = useTransition();
   const [local, setLocal] = useState<Message[]>([]);
   const [demoNotes, setDemoNotes] = useState<InternalNote[]>([]);
 
@@ -128,24 +132,30 @@ export function Desk({
     () => ({ settled: new Set(settledBase), pending: new Set<string>() }),
     [settledBase],
   );
+
   const [{ settled, pending }, previewSettlement] = useOptimistic(
     base,
     optimisticSettlement,
   );
+
   const [visibleMail, previewReply] = useOptimistic(
     messages,
     prependOnce<Message>,
   );
+
   const [visibleNotes, previewNote] = useOptimistic(
     demo ? demoNotes : notes,
     prependOnce<InternalNote>,
   );
+
   const groups = useMemo(
     () => groupThreads(demo ? [...local, ...messages] : visibleMail),
     [demo, local, messages, visibleMail],
   );
+
   const agentRef =
     useRef<import("@/components/conversation/reply-draft").AttachDraft>(null);
+
   const [agent, setAgent] = useState(false);
   const [collapsed, collapse] = useState(false);
   const [filters, setFilters] = useState<InboxFilters>({});
@@ -159,10 +169,12 @@ export function Desk({
       ),
     [groups, mailbox],
   );
+
   const filtering = Object.values(filters).some(Boolean);
   const matched = useMemo(() => {
     const results = searchThreads(groups, query);
     if (!filtering) return results;
+
     return results.filter(([latest]) =>
       matchesFilters(
         filters,
@@ -172,18 +184,23 @@ export function Desk({
       ),
     );
   }, [groups, query, filtering, filters, settled, decisions]);
+
   const { activeThreads, closed } = useMemo(() => {
-    const activeThreads: Message[][] = [],
-      closed: Message[][] = [];
+    const activeThreads: Message[][] = [];
+    const closed: Message[][] = [];
     if (filters.status === "settled") return { activeThreads: matched, closed };
+
     for (const ms of matched)
       (settled.has(ms[0].thread) ? closed : activeThreads).push(ms);
+
     return { activeThreads, closed };
   }, [matched, settled, filters.status]);
+
   const showClosed = query ? searchExpanded && closed.length > 0 : expanded;
   const threads = showClosed ? [...activeThreads, ...closed] : activeThreads;
   const thread =
     threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
+
   const current = thread.find((m) => m.status === "received");
   const scheduled = scheduledMessage(thread);
   const [cancelling, cancelTransition] = useTransition();
@@ -197,6 +214,7 @@ export function Desk({
     () => messages.find((m) => m.status === "pending"),
     [messages],
   );
+
   const hasCountdown = useMemo(() => !!scheduledMessage(messages), [messages]);
   const importing = note.startsWith("Importing");
   const [expired, setExpired] = useState<string>();
@@ -210,35 +228,46 @@ export function Desk({
     hasCountdown || importing || (waiting && pendingId !== slowed),
     onRevision,
   );
+
   useEffect(() => {
     if (!pendingId || !created) return;
+
     const remaining = Date.parse(created) + 120000 - Date.now();
     const expire = setTimeout(
       () => setExpired(pendingId),
       Math.max(0, remaining),
     );
+
     const slow = setTimeout(() => setSlowed(pendingId), 30000);
+
     return () => {
       clearTimeout(expire);
       clearTimeout(slow);
     };
   }, [pendingId, created]);
+
   useEffect(() => {
     if (!importing) return;
+
     const end = setTimeout(
       () => notify((prev) => (prev.startsWith("Importing") ? "" : prev)),
       30000,
     );
+
     return () => clearTimeout(end);
   }, [importing]);
+
   function refresh() {
     router.refresh();
     notify("");
   }
+
   const navigation = useRef(0);
+
   function changeState(ms: Message[]) {
     const id = ms[0].thread;
     if (pending.has(id)) return;
+
     const closing = !settled.has(id);
     const moving = closing && current?.thread === id;
     const turn = ++navigation.current;
@@ -251,13 +280,16 @@ export function Desk({
           : next?.[0].thread,
       );
     } else if (current?.thread === id) select(id);
+
     notify("");
     if (demo) {
       setDemoSettled((prev) =>
         closing ? [...prev, id] : prev.filter((x) => x !== id),
       );
+
       return;
     }
+
     startTransition(async () => {
       previewSettlement({ thread: id, settled: closing });
       try {
@@ -266,17 +298,22 @@ export function Desk({
           settled: closing,
           received: ms.filter((m) => m.status === "received").map((m) => m.id),
         });
+
         if (ok) return;
+
         notify("New mail arrived. Review the conversation before settling.");
       } catch {
         notify("Could not update the conversation. Try again.");
       }
+
       // Never pull an agent out of a different conversation on a late failure.
       if (moving && turn === navigation.current) select(id);
     });
   }
+
   const position = threads.indexOf(thread);
   const returnTo = useRef<string | null>(null);
+
   function open(id: string) {
     navigation.current++;
     select(id);
@@ -285,19 +322,24 @@ export function Desk({
         document.getElementById("subject")?.focus({ preventScroll: true });
     });
   }
+
   function back() {
     setAgent(false);
     navigation.current++;
     returnTo.current = current?.thread ?? "";
     select(undefined);
   }
+
   useEffect(() => {
     if (selected || returnTo.current === null) return;
+
     const row = document.getElementById("thread-" + returnTo.current);
     returnTo.current = null;
     (row ?? document.getElementById("mail-search"))?.focus();
   }, [selected]);
+
   const status = note || (offline ? "Can’t refresh the inbox. Retrying…" : "");
+
   return (
     <main className="flex h-dvh overflow-hidden bg-background max-md:flex-col">
       <aside
@@ -344,6 +386,7 @@ export function Desk({
           setExpanded={(value) => {
             if (query) setSearchExpanded(value);
             else setExpanded(value);
+
             if (!value && current && settled.has(current.thread))
               select(undefined);
           }}
@@ -401,6 +444,7 @@ export function Desk({
                                   ? "Importing " + n + " messages…"
                                   : "Up to date",
                               );
+
                               router.refresh();
                             } catch {
                               notify("Couldn’t load new messages. Try again.");
@@ -449,6 +493,7 @@ export function Desk({
                           headers: { "Content-Type": "application/json" },
                           body: "{}",
                         }).catch(() => null);
+
                         if (res?.ok) window.location.replace("/");
                         else notify("Sign out failed. Try again.");
                       })
@@ -490,6 +535,7 @@ export function Desk({
               collapsed
                 ? () => {
                     if (window.innerWidth < 1280) setAgent(false);
+
                     collapse(false);
                   }
                 : undefined
@@ -509,6 +555,7 @@ export function Desk({
                       ))
                     )
                       notify("The conversation has already changed.");
+
                     onRevision?.();
                   } catch {
                     notify("Could not stop automatic settlement. Try again.");
@@ -531,6 +578,7 @@ export function Desk({
                   setAgent(true);
                   select(current.thread);
                 }
+
                 agentRef.current?.(draft, show);
               }}
               canSend={connected && current.recipient === mailbox}

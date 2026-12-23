@@ -1,11 +1,5 @@
 "use client";
-import { GeneratedUi } from "./ui-registry";
-import type { AttachDraft } from "../conversation/reply-draft";
-import type { ReplyDraft } from "@/lib/drafts/store";
-import { reviewDraft, confirmDraft } from "@/app/actions/review-actions";
-import { draftStream, readDraft, type AgentBlock } from "@/lib/agent/stream";
-import { ResizeHandle } from "@/components/workspace/resize-handle";
-import { useImperativeHandle, useEffect, useRef, useState } from "react";
+
 import {
   Terminal,
   ArrowUp,
@@ -15,18 +9,26 @@ import {
   AlignLeft,
   LoaderCircle,
 } from "lucide-react";
+import { useImperativeHandle, useEffect, useRef, useState } from "react";
+
+import { reviewDraft, confirmDraft } from "@/app/actions/review-actions";
+import { ResizeHandle } from "@/components/workspace/resize-handle";
+import { draftStream, readDraft, type AgentBlock } from "@/lib/agent/stream";
+import type { ReplyDraft } from "@/lib/drafts/store";
+import { Button } from "@letterdesk/ui/components/button";
 import {
   Confirmation,
   ConfirmationActions,
   ConfirmationAction,
   ConfirmationRequest,
 } from "@letterdesk/ui/components/confirmation";
-import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 import { cn } from "@letterdesk/ui/lib/utils";
-import { Tool } from "../workspace/controls";
 
+import type { AttachDraft } from "../conversation/reply-draft";
+import { Tool } from "../workspace/controls";
 import { CopyButton } from "./copy-button";
+import { GeneratedUi } from "./ui-registry";
 
 type Turn = {
   request: string;
@@ -68,12 +70,14 @@ export function DraftPanel({
   const activeServers = servers.filter(
     (s) => s.status !== "reauthorization-required",
   );
+
   const [server, setServer] = useState(activeServers.length ? "all" : "");
   const [approval, setApproval] = useState<{
     ticket: string;
     prompts: string[];
     request: string;
   } | null>(null);
+
   const [turns, setTurns] = useState<Turn[]>([]);
   const [attached, setAttached] = useState<Parameters<AttachDraft>[0]>();
   const [card, setCard] = useState<number>();
@@ -89,34 +93,42 @@ export function DraftPanel({
   const stale =
     !!attached &&
     (attached.id !== suggestion?.id || attached.version !== suggestion.version);
+
   useImperativeHandle(ref, () => (draft, show) => {
     if (show) field.current?.focus();
     if (sending || (!show && draft.id !== attached?.id)) return;
     if (!show && attached?.body === draft.body) {
       setAttached(draft);
+
       return;
     }
+
     // A newer bubble edit wins even if Eve is still streaming a previous revision.
     revision.current++;
     setApproval(null);
     setAttached(draft);
     setCard(undefined);
   });
+
   const working = card === undefined ? attached?.body : turns[card].reply;
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
     if (open) field.current?.focus({ preventScroll: true });
   }, [open]);
+
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [open, turns.length, pending, error, approval]);
+
   function dismiss() {
     close();
     document.getElementById("agent-trigger")?.focus();
   }
+
   async function ask(value: string, allow?: boolean) {
     const request = value.trim();
     if (!request || active.current || sending || (stale && !approval)) return;
+
     const started = revision.current;
     const controller = new AbortController();
     active.current = controller;
@@ -128,6 +140,7 @@ export function DraftPanel({
       reply: "",
       attached: !!attached,
     });
+
     setApproval(null);
     setText("");
     setError("");
@@ -153,6 +166,7 @@ export function DraftPanel({
           AbortSignal.timeout(85000),
         ]),
       });
+
       if (!response.ok) {
         setError(
           response.status === 429
@@ -167,26 +181,35 @@ export function DraftPanel({
                     ? "The agent is not configured."
                     : "Couldn’t draft a reply. Try again.",
         );
+
         setText(request);
+
         return;
       }
+
       const data = await readDraft(response, ({ kind, text }) =>
         setPending(
           (previous) => previous && { ...previous, kind, reply: text },
         ),
       );
+
       if (started !== revision.current) {
         setError("Draft changed. Ask again using the latest text.");
         setText(request);
+
         return;
       }
+
       if (data.approval) {
         setApproval({ ...data.approval, request });
+
         return;
       }
+
       const reply = data.reply;
       const kind = data.kind ?? (data.ready ? "reply" : "text");
       if (kind === "reply") setCard(turns.length);
+
       setTurns((prev) => [
         ...prev,
         {
@@ -206,11 +229,13 @@ export function DraftPanel({
       field.current?.focus({ preventScroll: true });
     }
   }
+
   // Preserve the row, editor and scroll position when the canonical result arrives.
   const rows = pending ? [...turns, pending] : turns;
   const activeCard = pending?.kind === "reply" ? turns.length : card;
   const bubble =
     "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-selected px-3.5 py-2 whitespace-pre-wrap wrap-anywhere";
+
   return (
     <aside
       id="draft-panel"
@@ -286,6 +311,7 @@ export function DraftPanel({
             i,
           ) => {
             const streaming = i === turns.length;
+
             return (
               <div key={messageId} className="space-y-4">
                 <p className={bubble}>
@@ -333,6 +359,7 @@ export function DraftPanel({
                       setTurns((prev) =>
                         prev.filter((_, index) => index !== i),
                       );
+
                       setCard(undefined);
                     }}
                     send={async () => {
@@ -345,6 +372,7 @@ export function DraftPanel({
                             text: reply,
                             original: original ?? reply,
                           });
+
                           await confirmDraft(ticket);
                         } else
                           await sendReply(
@@ -352,11 +380,13 @@ export function DraftPanel({
                             messageId,
                             original ?? reply,
                           );
+
                         setTurns((prev) =>
                           prev.map((turn, index) =>
                             index === i ? { ...turn, sent: true } : turn,
                           ),
                         );
+
                         setCard(undefined);
                         setAttached(undefined);
                       } finally {
@@ -383,6 +413,7 @@ export function DraftPanel({
               <ConfirmationRequest>
                 {approval.prompts.map((prompt, index) => {
                   const [name, ...args] = prompt.split("\n");
+
                   return (
                     <div key={index}>
                       <div className="flex items-start gap-2 font-medium">

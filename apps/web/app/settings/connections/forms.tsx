@@ -1,11 +1,13 @@
 "use client";
-import { useState, useTransition } from "react";
 
 import { Copy, Check } from "lucide-react";
+import { useState, useTransition } from "react";
+
+import type { Channel, Mode } from "@/lib/channels/catalog";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+
 import { configure } from "../../actions/channel-actions";
-import type { Channel, Mode } from "@/lib/channels/catalog";
 
 export function ResendSettings({
   channel,
@@ -27,7 +29,9 @@ export function ResendSettings({
     (mode === "bridge" ? "bridge" : "resend") +
     "?workspace=" +
     tenant;
+
   const stored = channel?.mode === mode && channel.hasSecret;
+
   return (
     <form
       method="post"
@@ -44,12 +48,15 @@ export function ResendSettings({
               setStatus(
                 "Check the mailbox, key and signing secret. Reload if settings changed elsewhere.",
               );
+
               return;
             }
+
             for (const input of form.querySelectorAll<HTMLInputElement>(
               "input[type=password]",
             ))
               input.value = "";
+
             setStatus("Changes saved");
           } catch {
             setStatus("Couldn’t save changes. Sign in again and retry.");
@@ -170,6 +177,7 @@ export function ResendSettings({
 export function PasswordSettings() {
   const [status, setStatus] = useState("");
   const [busy, run] = useTransition();
+
   return (
     <details className="rounded-xl border bg-panel p-4 sm:p-5">
       <summary className="cursor-pointer font-medium">Change password</summary>
@@ -188,7 +196,9 @@ export function PasswordSettings() {
                 revokeOtherSessions: true,
               }),
             }).catch(() => null);
+
             if (response?.ok) form.reset();
+
             setStatus(
               response?.ok
                 ? "Password changed"

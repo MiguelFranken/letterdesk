@@ -1,5 +1,6 @@
-import { useState, useRef, useLayoutEffect } from "react";
 import { CheckCircle2, Mail, LoaderCircle } from "lucide-react";
+import { useState, useRef, useLayoutEffect } from "react";
+
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
 
@@ -34,6 +35,7 @@ export function AgentReply({
     const field = editor.current;
     if (streaming && field) field.scrollTop = field.scrollHeight;
   }, [streaming, text]);
+
   return (
     <section
       aria-busy={streaming}
@@ -100,8 +102,10 @@ export function AgentReply({
               onClick={async () => {
                 if (!confirm) {
                   setConfirm(true);
+
                   return;
                 }
+
                 setBusy(true);
                 setError(false);
                 try {

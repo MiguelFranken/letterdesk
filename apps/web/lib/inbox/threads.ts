@@ -8,6 +8,7 @@ export function groupThreads(messages: Message[]) {
     if (thread) thread.push(message);
     else groups.set(message.thread, [message]);
   }
+
   return [...groups.values()];
 }
 
@@ -18,22 +19,28 @@ const searchable = new WeakMap<Message, string>();
 function searchText(message: Message) {
   const cached = searchable.get(message);
   if (cached !== undefined) return cached;
+
   const text = [message.sender, message.subject, message.body]
     .join(" ")
     .toLowerCase();
+
   searchable.set(message, text);
+
   return text;
 }
 
 export function searchThreads(groups: Message[][], query: string) {
   if (!query) return groups;
+
   const term = query.toLowerCase();
+
   return groups.filter((group) =>
     group.some((message) => searchText(message).includes(term)),
   );
 }
 
 export type SettlementView = { settled: Set<string>; pending: Set<string> };
+
 export function optimisticSettlement(
   state: SettlementView,
   change: { thread: string; settled: boolean },
@@ -41,6 +48,7 @@ export function optimisticSettlement(
   const settled = new Set(state.settled);
   if (change.settled) settled.add(change.thread);
   else settled.delete(change.thread);
+
   return { settled, pending: new Set(state.pending).add(change.thread) };
 }
 

@@ -1,5 +1,6 @@
 import { createEditor, $getRoot } from "lexical";
 import { expect, it } from "vitest";
+
 import { nodes, $loadMarkdown, $saveMarkdown } from "../src/lib/markdown";
 
 function roundTrip(value: string) {
@@ -9,12 +10,14 @@ function roundTrip(value: string) {
       throw error;
     },
   });
+
   editor.update(
     () => {
       $loadMarkdown(value);
     },
     { discrete: true },
   );
+
   return editor.getEditorState().read(() => ({
     markdown: $saveMarkdown(),
     underlined: $getRoot()
@@ -33,6 +36,7 @@ it.each([
 ])("keeps instructions stable across editing sessions (%s)", (value) => {
   expect(roundTrip(value).markdown).toBe(value);
 });
+
 it("retains combined emphasis without interpreting C++ as underline", () => {
   const value = "**++Always++** ask about C++ and C++.";
   expect(roundTrip(value)).toEqual({ markdown: value, underlined: ["Always"] });

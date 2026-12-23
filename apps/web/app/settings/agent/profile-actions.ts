@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireIdentity } from "@/lib/workspace/session";
-import { scoped } from "@/lib/db";
+
 import { agentProfiles } from "@/db/schema";
+import { scoped } from "@/lib/db";
+import { requireIdentity } from "@/lib/workspace/session";
 
 const schema = z.object({
   kind: z.literal("profile"),
@@ -12,9 +13,11 @@ const schema = z.object({
   voice: z.string().max(20000),
   facts: z.string().max(20000),
 });
+
 export async function updateAgent(input: z.infer<typeof schema>) {
   const who = await requireIdentity();
   if (!who.owner) throw Error("Forbidden");
+
   const data = schema.parse(input);
   const { voice, facts } = data;
   await scoped(who.tenant, (tx) =>
@@ -26,6 +29,8 @@ export async function updateAgent(input: z.infer<typeof schema>) {
         set: { voice, facts },
       }),
   );
+
   revalidatePath("/settings", "layout");
+
   return null;
 }

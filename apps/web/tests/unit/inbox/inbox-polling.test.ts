@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+
 import { useInboxPolling } from "@/components/inbox/use-polling";
 
 const effects = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ test.each([
   const fetchRevision = vi.fn<() => Promise<Response>>(
     async () => new Response("b".repeat(64)),
   );
+
   vi.stubGlobal("fetch", fetchRevision);
   const refresh = vi.fn<() => void>();
 

@@ -1,15 +1,19 @@
 "use client";
-import { useState, useTransition } from "react";
+
 import { Users, UserPlus } from "lucide-react";
+import { useState, useTransition } from "react";
+
 import type { Roster, Command } from "@/lib/workspace/teams";
-import { changeTeam } from "../../actions/team-actions";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+
+import { changeTeam } from "../../actions/team-actions";
 
 export function TeamSettings({ groups, members, invites, owner }: Roster) {
   const [pending, start] = useTransition();
   const [invite, setInvite] = useState("");
   const [status, setStatus] = useState("");
+
   function run(action: Command) {
     setStatus("");
 
@@ -31,6 +35,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
       }
     });
   }
+
   return (
     <section className="mt-8">
       <h2 className="flex items-center gap-2 font-heading">
@@ -118,6 +123,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                           const last =
                             members.filter((person) => person.team === group.id)
                               .length === 1;
+
                           if (
                             last &&
                             !confirm(
@@ -125,6 +131,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                             )
                           )
                             return;
+
                           if (team === "new") {
                             const name = prompt("New team name")?.trim();
                             if (name)

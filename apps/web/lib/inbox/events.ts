@@ -1,5 +1,6 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { z } from "zod";
+
 import {
   decisionJobs,
   draftRuns,
@@ -7,6 +8,7 @@ import {
   drafts,
   messages,
 } from "@/db/schema";
+
 import { scoped, type Transaction } from "../db";
 import { lockPolicy, policyFor } from "../decisions/store";
 import { lockThread, unanswered } from "../drafts/store";
@@ -41,9 +43,11 @@ export async function pendingWork(
     .where(
       and(eq(messages.providerId, providerId), eq(messages.status, "received")),
     );
+
   if (!rows.length) return;
 
   const { source, thread, job } = rows[0];
+
   return {
     assessment: job === "queued" ? { source, thread } : undefined,
     drafts: rows.flatMap(({ draft }) => (draft ? [{ id: draft }] : [])),
@@ -58,6 +62,7 @@ type Context = {
   first: boolean;
   work: InboxWork;
 };
+
 type Handler = (context: Context) => Promise<void>;
 
 // Handlers share the insert transaction. Queue durable jobs here and leave
@@ -73,6 +78,7 @@ async function publish(event: InboxEvent, context: Context) {
 
 async function prepareFollowUp(context: Context) {
   if (context.first) return;
+
   await clearAssessment(context.tx, context.message.thread);
   await prepareDecisions(context);
 }
@@ -81,6 +87,7 @@ async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
   const { thread, source } = message;
   if (!first) {
     if (!(await unanswered(tx, thread, source))) return;
+
     await tx.delete(drafts).where(eq(drafts.thread, thread));
   }
 
@@ -115,6 +122,7 @@ async function prepareDecisions({
   const settle = !first && config.settle !== "off";
   const topic =
     config.topic !== "off" && config.tags.some((tag) => !tag.archived);
+
   if (!settle && !topic && config.priority === "off") return;
 
   if (settle) {
@@ -130,6 +138,7 @@ async function prepareDecisions({
     status: "queued",
     policy: version,
   });
+
   work.assessment = message;
 }
 
@@ -155,6 +164,7 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
         ),
       )
       .limit(1);
+
     // Returning this fallback UUID tells us the parent lookup missed,
     // including orphan replies, without another query.
     const newThread = crypto.randomUUID();
@@ -192,8 +202,11 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       first,
       work: { drafts: [] },
     };
+
     if (first) await publish("conversation.created", context);
+
     await publish("message.received", context);
+
     return context.work;
   });
 }

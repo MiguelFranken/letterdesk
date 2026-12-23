@@ -1,12 +1,14 @@
 "use client";
 
+import { ChevronRight, Plus } from "lucide-react";
 import { useState, useTransition } from "react";
+
+import type { Policy } from "@/lib/decisions/policy";
+import { fields } from "@/lib/decisions/types";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+
 import { configureDecisions } from "../../actions/decision-actions";
-import type { Policy } from "@/lib/decisions/policy";
-import { ChevronRight, Plus } from "lucide-react";
-import { fields } from "@/lib/decisions/types";
 
 const titles = {
   topic: "Tag conversations",
@@ -52,8 +54,10 @@ export function DecisionSettings({
     const saved = savedTag(tag);
     if (!saved) {
       update({ tags: policy.tags.filter((item) => item.id !== tag.id) });
+
       return;
     }
+
     editTag(tag.id, {
       name: tag.name.trim() || saved.name,
       criteria: tag.criteria.trim() || saved.criteria,
@@ -69,6 +73,7 @@ export function DecisionSettings({
       color: "#6366f1",
       archived: false,
     };
+
     update({ tags: [...policy.tags, tag] });
   }
 
@@ -97,6 +102,7 @@ export function DecisionSettings({
         ? "Settle resolved follow-ups after 60 seconds. You can cancel during the countdown."
         : "Check whether a follow-up still needs a reply.",
   };
+
   const changed = JSON.stringify(policy) !== JSON.stringify(saved);
 
   return (
@@ -202,6 +208,7 @@ function TagEditor({
   archive: () => void;
 }) {
   const [open, setOpen] = useState(isNew);
+
   return (
     <details
       className="group"

@@ -1,27 +1,32 @@
 import { randomUUID } from "node:crypto";
+
 import { expect, test, vi } from "vitest";
-import { createTenant, addMember } from "../support/fixtures";
-import { messages, teams } from "@/db/schema";
-import { scoped } from "@/lib/db";
-import { saveIncoming } from "@/lib/inbox/events";
-import { checkConversation } from "@/lib/check-conversation";
-import { catalog, metadata, saveMetadata } from "@/lib/decisions/store";
-import { defaults, type Policy } from "@/lib/decisions/policy";
+
 import {
   configureDecisions,
   editDecision,
 } from "@/app/actions/decision-actions";
 import { GET as revision } from "@/app/api/inbox/revision/route";
+import { messages, teams } from "@/db/schema";
+import { checkConversation } from "@/lib/check-conversation";
+import { scoped } from "@/lib/db";
+import { defaults, type Policy } from "@/lib/decisions/policy";
+import { catalog, metadata, saveMetadata } from "@/lib/decisions/store";
+import { saveIncoming } from "@/lib/inbox/events";
 import { inboxRevision } from "@/lib/inbox/revision";
+
+import { createTenant, addMember } from "../support/fixtures";
 
 const { identity, decide } = vi.hoisted(() => ({
   identity: vi.fn<() => Awaited<ReturnType<typeof addMember>>>(),
   decide: vi.fn<() => Promise<unknown>>(),
 }));
+
 vi.mock("@/lib/workspace/session", () => ({
   identity,
   requireIdentity: identity,
 }));
+
 vi.mock("eve/ai", () => ({ decide }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn<() => void>() }));
 
@@ -31,6 +36,7 @@ async function setup() {
   await scoped(tenant, (tx) =>
     tx.insert(teams).values({ tenantId: tenant, id: team, name: "Sales" }),
   );
+
   const owner = await addMember(tenant, team, randomUUID(), true);
   identity.mockReturnValue(owner);
 
@@ -108,6 +114,7 @@ test("first mail is classified once and suggestions and overrides reach the poll
     field: "priority",
     value: null,
   };
+
   expect(await editDecision({ ...edit, action: "accept" })).toBe(true);
   expect(await editDecision({ ...edit, action: "reset" })).toBe(false);
 
@@ -116,6 +123,7 @@ test("first mail is classified once and suggestions and overrides reach the poll
   expect(
     await editDecision({ ...edit, version: accepted.version, action: "reset" }),
   ).toBe(true);
+
   expect((await read()).data.priority).toBeUndefined();
 });
 
@@ -130,6 +138,7 @@ test("settings require ownership and cannot point to other workspaces", async ()
   expect(
     await configureDecisions({ ...config, zone: "Invalid" }, version!),
   ).toHaveProperty("error");
+
   const edit = {
     thread: first.thread,
     field: "topic",
@@ -137,6 +146,7 @@ test("settings require ownership and cannot point to other workspaces", async ()
     value: other.topic,
     action: "set",
   };
+
   await expect(editDecision(edit)).rejects.toThrow("Invalid selection");
   await expect(
     editDecision({ ...edit, thread: other.first.thread }),
@@ -153,8 +163,10 @@ test("manual changes during inference take precedence", async () => {
       version: null,
       value: null,
     });
+
     return { answers };
   });
+
   await run();
   expect((await read()).data.topic).toEqual({ by: "manual", value: null });
 });
@@ -170,6 +182,7 @@ test("configuration changes invalidate work and late mail cannot trigger settlem
     messageId: "<late@example.org>",
     createdAt: new Date(0).toISOString(),
   });
+
   await checkConversation(tenant, first.thread, late!.assessment!.source);
   expect(decide).not.toHaveBeenCalled();
 });
@@ -182,6 +195,7 @@ test("an unmatched parent creates a conversation and retries recover the same jo
     messageId: "<orphan@example.org>",
     parent: "<missing@example.org>",
   };
+
   const work = await saveIncoming(tenant, orphan);
   expect(work?.assessment?.thread).toBeDefined();
   expect(work?.assessment?.thread).not.toBe(first.thread);
@@ -203,8 +217,10 @@ test("policy cleanup retains explicit clears and leaves untouched versions stabl
       priority: { value: "urgent", by: "ai", suggestion },
       settle: { suggestion: { value: "yes", by: "ai" } },
     });
+
     await saveMetadata(tx, tenant, other, { topic: manual });
   });
+
   const stable = await scoped(tenant, (tx) => metadata(tx, other));
   const before = await read();
   await configureDecisions({ ...config, priority: "off" }, version!);
@@ -214,5 +230,6 @@ test("policy cleanup retains explicit clears and leaves untouched versions stabl
     topic: manual,
     priority: { value: "urgent", by: "ai" },
   });
+
   expect(await scoped(tenant, (tx) => metadata(tx, other))).toEqual(stable);
 });

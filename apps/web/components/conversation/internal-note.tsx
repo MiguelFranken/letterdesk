@@ -1,6 +1,8 @@
 import { Lock } from "lucide-react";
-import { Timestamp } from "../workspace/controls";
+
 import type { InternalNote } from "@/db/schema";
+
+import { Timestamp } from "../workspace/controls";
 
 export function NoteEntry({ note }: { note: InternalNote }) {
   return (
@@ -22,6 +24,7 @@ export function NoteEntry({ note }: { note: InternalNote }) {
     </article>
   );
 }
+
 export type NoteEditor = {
   body: string;
   setBody: (body: string) => void;

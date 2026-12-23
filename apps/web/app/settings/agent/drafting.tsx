@@ -1,10 +1,13 @@
 "use client";
+
+import { PenLine, Server, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { PenLine, Server, LoaderCircle } from "lucide-react";
+
+import type { draftSettings } from "@/db/schema";
 import { Button } from "@letterdesk/ui/components/button";
 import { MarkdownEditor } from "@letterdesk/ui/components/markdown-editor";
-import type { draftSettings } from "@/db/schema";
+
 import { saveDraftSettings } from "./draft-actions";
 
 type DraftConfig = typeof draftSettings.$inferSelect;
@@ -15,6 +18,7 @@ type Run = {
   started: string;
   finished: string | null;
 };
+
 export function DraftingSettings({
   groups,
   initial,
@@ -33,6 +37,7 @@ export function DraftingSettings({
   const [notice, setNotice] = useState("");
   const settings = configs.find((item) => item.teamId === team);
   const entries = history.filter((h) => h.settingsId === settings?.id);
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
@@ -123,6 +128,7 @@ export function DraftingSettings({
     </>
   );
 }
+
 const instructionLimit = 8000;
 
 function DraftForm({
@@ -139,6 +145,7 @@ function DraftForm({
   const [tooLong, setTooLong] = useState(false);
   const [enabled, toggle] = useState(settings.enabled);
   const [busy, start] = useTransition();
+
   return (
     <form
       className="space-y-6 text-ui"
@@ -146,6 +153,7 @@ function DraftForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (tooLong) return;
+
         const form = new FormData(e.currentTarget);
         start(async () => {
           try {
@@ -157,6 +165,7 @@ function DraftForm({
               instructions: String(form.get("instructions")),
               connectorIds: form.getAll("connectorIds").map(String),
             });
+
             notify(
               ok
                 ? "Draft settings saved."

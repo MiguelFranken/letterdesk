@@ -20,6 +20,7 @@ export function EmptyConversation({
       : connected || automatic
         ? Mail
         : LockKeyhole;
+
   return (
     <div className="m-auto flex max-w-sm flex-col items-center gap-2 p-6 text-center">
       <Icon size={22} className="mb-2 text-muted-foreground" />

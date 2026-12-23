@@ -1,6 +1,7 @@
 import { os } from "@orpc/server";
-import type { Actor } from "./access";
+
 import { inboxSnapshot } from "../inbox/snapshot";
+import type { Actor } from "./access";
 
 // This snapshot contains private notes and team suggestions. Mount only on session RPC.
 export const inbox = os

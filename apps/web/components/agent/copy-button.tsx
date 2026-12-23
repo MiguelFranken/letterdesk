@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
 
@@ -15,9 +15,12 @@ export function CopyButton({
   const [status, setStatus] = useState("Copy");
   useEffect(() => {
     if (status === "Copy") return;
+
     const timer = setTimeout(() => setStatus("Copy"), 2000);
+
     return () => clearTimeout(timer);
   }, [status]);
+
   return (
     <>
       <Button

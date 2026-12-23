@@ -1,30 +1,36 @@
-import { createRouterClient } from "@orpc/server";
-import { privateRouter } from "@/lib/api/inbox";
-import { saveChannel } from "@/lib/channels/resend";
-import { start } from "workflow/api";
 import { randomUUID } from "node:crypto";
+
+import { createRouterClient } from "@orpc/server";
 import { expect, vi, test } from "vitest";
-import { createTenant, addMember } from "./support/fixtures";
-import { scoped } from "@/lib/db";
-import { apiKeys, teams, messages } from "@/db/schema";
-import { tokenHash } from "@/lib/workspace/session";
+import { start } from "workflow/api";
+
 import { GET as rest } from "@/app/api/v1/[[...rest]]/route";
+import { apiKeys, teams, messages } from "@/db/schema";
+import { privateRouter } from "@/lib/api/inbox";
 import { direct } from "@/lib/api/router";
+import { saveChannel } from "@/lib/channels/resend";
+import { scoped } from "@/lib/db";
+import { tokenHash } from "@/lib/workspace/session";
 import { scopes } from "@letterdesk/api-contract";
+
+import { createTenant, addMember } from "./support/fixtures";
+
 vi.mock("workflow/api", () => ({ start: vi.fn<() => void>() }));
+
 test("developer API exposes scoped thread summaries and idempotent draft creation", async () => {
   const origin = "http://localhost:3000";
   vi.stubEnv("BETTER_AUTH_URL", origin);
-  const tenant = await createTenant(),
-    team = randomUUID(),
-    userId = randomUUID(),
-    secret = randomUUID();
+  const tenant = await createTenant();
+  const team = randomUUID();
+  const userId = randomUUID();
+  const secret = randomUUID();
   await scoped(tenant, (tx) =>
     tx.insert(teams).values({ tenantId: tenant, id: team, name: "Team" }),
   );
+
   await addMember(tenant, team, userId, true);
-  const thread = randomUUID(),
-    sourceId = randomUUID();
+  const thread = randomUUID();
+  const sourceId = randomUUID();
   await scoped(tenant, async (tx) => {
     await tx.insert(messages).values({
       tenantId: tenant,
@@ -36,6 +42,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
       recipient: "box@example.org",
       status: "received",
     });
+
     await tx.insert(apiKeys).values({
       tenantId: tenant,
       userId,
@@ -46,6 +53,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
       name: "test",
     });
   });
+
   const call = (path: string, body?: object, key: string = secret) =>
     rest(
       new Request(origin + "/api/v1/" + path, {
@@ -57,6 +65,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
         body: JSON.stringify(body),
       }),
     );
+
   const spec = await (await call("openapi.json", undefined, "")).json();
   expect(Object.keys(spec.paths)).toHaveLength(6);
   expect((await call("docs", undefined, "")).status).toBe(200);
@@ -70,9 +79,11 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
   expect((await client.messages.list({ threadId: thread })).items[0].body).toBe(
     "Private",
   );
+
   const input = { sourceId, text: "A draft", requestId: randomUUID() };
   const save = (text = input.text) =>
     call("threads/" + thread + "/drafts", { ...input, text });
+
   const [one, two] = await Promise.all([save(), save()]);
   expect(one.status).toBe(201);
   expect(await one.json()).toEqual(await two.json());
@@ -83,6 +94,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
     receivedDigest,
     settled: true,
   });
+
   expect((await client.threads.list({ needsReply: true })).items).toHaveLength(
     0,
   );
@@ -90,6 +102,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
   const snapshot = await createRouterClient(privateRouter, {
     context: { who: { tenant, team, actor: "web", scopes: [] } },
   }).inbox();
+
   expect(snapshot.messages).toHaveLength(1);
   expect(snapshot.suggestions).toHaveLength(1);
   expect(snapshot.settledIds).toEqual([thread]);
@@ -102,6 +115,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
     enabled: "on",
   }))
     form.set(k, v);
+
   expect(await saveChannel(tenant, form)).toBe(true);
   const reply = {
     threadId: thread,
@@ -109,6 +123,7 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
     text: "Response",
     requestId: randomUUID(),
   };
+
   const delivered = await client.messages.reply(reply);
   expect(await client.messages.reply(reply)).toEqual(delivered);
   expect(start).toHaveBeenCalledTimes(1);
@@ -118,8 +133,10 @@ test("developer API exposes scoped thread summaries and idempotent draft creatio
     threadId: thread,
     cursor: first.nextCursor!,
   });
+
   expect(second.items[0].id).toBe(sourceId);
 });
+
 test("preview docs use the deployment origin without any production credentials", async () => {
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("VERCEL_URL", "preview.example.org");
@@ -128,10 +145,70 @@ test("preview docs use the deployment origin without any production credentials"
     const spec = await rest(
       new Request("https://preview.example.org/api/v1/openapi.json"),
     );
+
     expect((await spec.json()).servers).toEqual([
       { url: "https://preview.example.org/api/v1" },
     ]);
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test("pagination preserves tied timestamps, partial Unicode bodies and false filters", async () => {
+  const tenant = await createTenant();
+  const client = direct({
+    tenant,
+    team: randomUUID(),
+    actor: "reader",
+    scopes,
+  });
+
+  const first = randomUUID();
+  const second = randomUUID();
+  const base = {
+    sender: "guest@example.org",
+    recipient: "team@example.org",
+    tenantId: tenant,
+    status: "received" as const,
+    subject: "Question",
+    created_at: new Date("2026-01-01T10:00:00Z"),
+  };
+
+  await scoped(tenant, (tx) =>
+    tx.insert(messages).values([
+      { ...base, thread: first, body: "🌊".repeat(12000) + "end" },
+      { ...base, thread: second, body: "Hello" },
+    ]),
+  );
+
+  const page = await client.threads.list({ limit: 1, state: "open" });
+  const next = await client.threads.list({
+    limit: 1,
+    cursor: page.nextCursor!,
+  });
+
+  expect(next.nextCursor).toBeNull();
+  expect(new Set([page.items[0].id, next.items[0].id])).toEqual(
+    new Set([first, second]),
+  );
+
+  expect((await client.threads.list({ needsReply: false })).items).toEqual([]);
+
+  const start = await client.messages.list({ threadId: first });
+  expect(start.items[0].truncated).toBe(true);
+  const end = await client.messages.list({
+    threadId: first,
+    cursor: start.nextCursor!,
+  });
+
+  expect(end.items[0]).toMatchObject({
+    body: "end",
+    offset: 12000,
+    truncated: false,
+  });
+
+  expect(end.nextCursor).toBeNull();
+  await expect(
+    client.threads.list({ cursor: "invalid" }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 });

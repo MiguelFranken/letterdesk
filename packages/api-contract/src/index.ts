@@ -13,6 +13,7 @@ import {
   nextCursor,
   write,
 } from "./schemas";
+
 export { scopes, agentScopes, type Scope } from "./scopes";
 export { replyText } from "./schemas";
 
@@ -25,6 +26,7 @@ const base = oc.errors({
   TOO_MANY_REQUESTS: {},
   SERVICE_UNAVAILABLE: {},
 });
+
 export const contract = {
   threads: {
     list: base
@@ -142,4 +144,5 @@ export const contract = {
       .output(z.strictObject({ id, version: id })),
   },
 };
+
 export type LetterdeskClient = RouterContractClient<typeof contract>;

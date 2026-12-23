@@ -1,8 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { Message } from "@letterdesk/ui/components/message";
+
 import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
+import { Message } from "@letterdesk/ui/components/message";
 
 it.each(["start", "end"] as const)(
   "renders %s-aligned messages through the UI package",
@@ -18,6 +19,7 @@ it.each(["start", "end"] as const)(
         ),
       ),
     );
+
     expect(html).toContain(`data-align="${align}"`);
     expect(html).toContain('data-slot="bubble-content"');
     expect(html).toContain("A &lt;message&gt;");

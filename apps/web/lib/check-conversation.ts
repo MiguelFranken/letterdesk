@@ -1,3 +1,10 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import { sleep } from "workflow";
+
+import { decisionJobs, decisionHistory, messages } from "@/db/schema";
+
+import { modelFor } from "./agent/models";
+import { scoped } from "./db";
 import { classify } from "./decisions/classify";
 import {
   lockPolicy,
@@ -6,11 +13,6 @@ import {
   saveMetadata,
 } from "./decisions/store";
 import { lockThread } from "./drafts/store";
-import { decisionJobs, decisionHistory, messages } from "@/db/schema";
-import { sleep } from "workflow";
-import { and, asc, eq, sql } from "drizzle-orm";
-import { scoped } from "./db";
-import { modelFor } from "./agent/models";
 import { receivedDigest } from "./inbox/revision";
 import { settle } from "./inbox/settlement";
 
@@ -20,9 +22,11 @@ export async function checkConversation(
   source: string,
 ) {
   "use workflow";
+
   // A replay of this workflow keeps the same claim token.
   const plan = await assess(tenant, thread, source, crypto.randomUUID());
   if (!plan) return;
+
   await sleep(new Date(plan.deadline));
   await finish(tenant, thread, source, plan.deadline, plan.digest);
 }
@@ -42,7 +46,9 @@ async function claim(
       .where(
         and(eq(decisionJobs.source, source), eq(decisionJobs.thread, thread)),
       );
+
     if (!job) return;
+
     const active = job.status === "running" || job.status === "queued";
     if (!active && job.status !== "scheduled") return;
     if (
@@ -51,6 +57,7 @@ async function claim(
       job.due.getTime() > Date.now()
     )
       return;
+
     const policy = await policyFor(tx);
     if (job.policy !== policy.version) return;
 
@@ -70,8 +77,10 @@ async function claim(
         asc(sql`${messages.id} = ${source}`),
         asc(messages.id),
       );
+
     const current = rows.find((m) => m.id === source);
     if (!current) return;
+
     const digest = receivedDigest(
       rows.filter((m) => m.status === "received").map((m) => m.id),
     );
@@ -83,16 +92,20 @@ async function claim(
       current.state !== "checking"
     )
       return { resume: { deadline: current.state, digest } };
+
     if (!active || rows.at(-1)?.id !== source || job.attempts >= 3) {
       await update
         .set({ status: "skipped" })
         .where(eq(decisionJobs.source, source));
+
       await tx
         .update(messages)
         .set({ autoSettlement: null })
         .where(eq(messages.id, source));
+
       return;
     }
+
     await update
       .set({
         attempt,
@@ -101,6 +114,7 @@ async function claim(
         status: "running",
       })
       .where(eq(decisionJobs.source, source));
+
     return {
       rows,
       policy,
@@ -118,12 +132,14 @@ async function assess(
   attempt: string,
 ) {
   "use step";
+
   const snapshot = await claim(tenant, thread, source, attempt);
   if (!snapshot) return;
   if (snapshot.resume) return snapshot.resume;
 
   const { policy, prior, rows, followUp, digest } = snapshot;
   const outcome = await classify(policy.config, prior.data, rows, followUp);
+
   return scoped(tenant, async (tx) => {
     await lockPolicy(tx, tenant);
     await lockThread(tx, tenant, thread);
@@ -137,16 +153,19 @@ async function assess(
           eq(decisionJobs.status, "running"),
         ),
       );
+
     if (!job) return;
 
     const latest = await metadata(tx, thread);
     const stale =
       prior.version !== latest.version ||
       policy.version !== (await policyFor(tx)).version;
+
     const deadline =
       outcome.close && !stale
         ? new Date(Date.now() + 60000).toISOString()
         : null;
+
     let status = "done";
     if (stale) status = "superseded";
     else if (outcome.failed) status = "failed";
@@ -164,6 +183,7 @@ async function assess(
         .where(
           and(eq(messages.id, source), eq(messages.autoSettlement, "checking")),
         );
+
     if (
       !stale &&
       !outcome.failed &&
@@ -183,6 +203,7 @@ async function assess(
         ...outcome,
       },
     });
+
     if (deadline) return { deadline, digest };
   });
 }
@@ -195,5 +216,6 @@ async function finish(
   digest: string,
 ) {
   "use step";
+
   await settle(tenant, thread, true, digest, { source, deadline });
 }

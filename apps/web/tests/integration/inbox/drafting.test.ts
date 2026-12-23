@@ -1,8 +1,14 @@
-import * as memory from "@/lib/agent/memory";
 import { randomUUID } from "node:crypto";
+
 import { expect, vi, test } from "vitest";
-import { createTenant, addMember } from "../support/fixtures";
-import { scoped } from "@/lib/db";
+
+import {
+  reviewDraft,
+  confirmDraft,
+  discardDraft,
+} from "@/app/actions/review-actions";
+import { POST } from "@/app/api/agent-context/route";
+import { saveDraftSettings } from "@/app/settings/agent/draft-actions";
 import {
   agentProfiles,
   draftSettings,
@@ -12,21 +18,19 @@ import {
   messages,
   mcpConnectors,
 } from "@/db/schema";
-import { saveIncoming as storeMail } from "@/lib/inbox/events";
-import { runDraft, deliver } from "@/lib/process";
+import * as memory from "@/lib/agent/memory";
 import { saveChannel, active } from "@/lib/channels/resend";
-import { saveDraftSettings } from "@/app/settings/agent/draft-actions";
-import {
-  reviewDraft,
-  confirmDraft,
-  discardDraft,
-} from "@/app/actions/review-actions";
-import { POST } from "@/app/api/agent-context/route";
+import { scoped } from "@/lib/db";
+import { saveIncoming as storeMail } from "@/lib/inbox/events";
 import { environment } from "@/lib/mcp/credentials";
 import { invoke } from "@/lib/mcp/store";
+import { runDraft, deliver } from "@/lib/process";
+
+import { createTenant, addMember } from "../support/fixtures";
 
 async function saveIncoming(...args: Parameters<typeof storeMail>) {
   const work = await storeMail(...args);
+
   return work?.drafts ?? [];
 }
 
@@ -36,10 +40,12 @@ const { session, start, create } = vi.hoisted(() => ({
   start: vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
   create: vi.fn<() => Promise<unknown>>(),
 }));
+
 vi.mock("@/lib/workspace/session", () => ({
   requireIdentity: session,
   identity: session,
 }));
+
 vi.mock("workflow/api", () => ({ start }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn<() => void>() }));
 vi.mock("eve/client", () => ({
@@ -51,12 +57,14 @@ vi.mock("eve/client", () => ({
 async function setup() {
   vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
   vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
-  const tenant = await createTenant(),
-    team = randomUUID();
+  const tenant = await createTenant();
+  const team = randomUUID();
   const [settings] = await scoped(tenant, async (tx) => {
     await tx.insert(teams).values({ tenantId: tenant, id: team, name: "Desk" });
+
     return tx.select().from(draftSettings);
   });
+
   const owner = await addMember(tenant, team, randomUUID(), true);
   session.mockReturnValue(owner);
   const address = "support@example.org";
@@ -69,6 +77,7 @@ async function setup() {
     secret: randomUUID(),
   }))
     form.set(k, v);
+
   await saveChannel(tenant, form);
   const mail = {
     id: randomUUID(),
@@ -80,12 +89,14 @@ async function setup() {
     parent: null,
     text: "When?",
   };
+
   create.mockResolvedValue({
     session: { end: async () => {} },
     delivery: {
       result: async () => ({ status: "completed", reply: "Wednesday" }),
     },
   });
+
   const config = {
     id: settings.id,
     version: settings.version,
@@ -94,8 +105,10 @@ async function setup() {
     connectorIds: [],
     instructions: "",
   };
+
   return { owner, tenant, team, settings, mail, config };
 }
+
 test("a new team gets one draft, edits require a fresh member-bound confirmation and delivery is idempotent", async () => {
   const { tenant, owner, settings, mail, config } = await setup();
   const instructions = "## Follow-up\n\n- **Confirm** the location";
@@ -108,10 +121,12 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
   expect(create).toHaveBeenCalledWith({
     message: expect.stringContaining(JSON.stringify(instructions)),
   });
+
   const [d] = await scoped(tenant, (tx) => tx.select().from(drafts));
   expect(d.body).toBe("Wednesday");
   const lastEditor = async () =>
     (await scoped(tenant, (tx) => tx.select().from(drafts)))[0].editedBy;
+
   session.mockReturnValue({ ...owner, name: "Alex Smith" });
   const review = await reviewDraft({ ...d, text: d.body });
   expect(await lastEditor()).toBeNull();
@@ -120,6 +135,7 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
     version: review.version,
     text: "First edit",
   });
+
   expect(await lastEditor()).toBe("Alex Smith");
   session.mockReturnValue({ ...owner, name: "Casey Jones" });
   const unchanged = await reviewDraft({
@@ -127,6 +143,7 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
     version: first.version,
     text: " First edit ",
   });
+
   expect(await lastEditor()).toBe("Alex Smith");
   const next = await reviewDraft({
     id: d.id,
@@ -134,6 +151,7 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
     text: "Wednesday at 2",
     original: d.body,
   });
+
   expect(await lastEditor()).toBe("Casey Jones");
   await expect(confirmDraft(first.ticket)).rejects.toThrow("Draft changed");
   session.mockReturnValue({ ...owner, userId: randomUUID() });
@@ -150,9 +168,11 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
       const body = JSON.parse(String(init.body));
       expect(body.text).toBe("Wednesday at 2");
       expect(body.headers["In-Reply-To"]).toBe(mail.messageId);
+
       return Response.json({ id: randomUUID() });
     },
   );
+
   vi.stubGlobal("fetch", send);
   const { version } = await active(tenant);
   const context = start.mock.calls[0][1][3];
@@ -165,10 +185,12 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
     "Wednesday at 2",
     d.body,
   );
+
   await deliver(tenant, version, d.id);
   expect(send).toHaveBeenCalledOnce();
   expect(await scoped(tenant, (tx) => tx.select().from(drafts))).toEqual([]);
 });
+
 test("new mail supersedes older runs and drafts, opt-out and tenant boundaries are respected", async () => {
   const { tenant, mail, config, owner } = await setup();
   const [old] = await saveIncoming(tenant, mail);
@@ -179,6 +201,7 @@ test("new mail supersedes older runs and drafts, opt-out and tenant boundaries a
     parent: mail.messageId,
     createdAt: new Date().toISOString(),
   });
+
   await runDraft(tenant, old.id);
   expect(create).not.toHaveBeenCalled();
   await runDraft(tenant, job.id);
@@ -194,6 +217,7 @@ test("new mail supersedes older runs and drafts, opt-out and tenant boundaries a
   expect(await saveIncoming(tenant, { ...mail, id: randomUUID() })).toEqual([]);
   expect(other.settings.enabled).toBe(true);
 });
+
 test("full thread snapshot and selected read tools are bound to an active run", async () => {
   const { tenant, owner, team, mail, config } = await setup();
   const [a, b] = await scoped(tenant, (tx) =>
@@ -217,16 +241,20 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       )
       .returning(),
   );
+
   await expect(
     saveDraftSettings({ ...config, connectorIds: [randomUUID()] }),
   ).rejects.toThrow("Unknown server");
+
   expect(await saveDraftSettings({ ...config, connectorIds: [a.id] })).toBe(
     true,
   );
+
   const [job] = await saveIncoming(tenant, mail);
   const [run] = await scoped(tenant, (tx) =>
     tx.update(draftRuns).set({ status: "running" }).returning(),
   );
+
   await scoped(tenant, (tx) =>
     tx.insert(messages).values(
       Array.from({ length: 18 }, (_, i) => ({
@@ -241,6 +269,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       })),
     ),
   );
+
   const scope = {
     ...owner,
     thread: run.thread,
@@ -248,6 +277,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
     server: "all",
     expires: Date.now() + 60000,
   };
+
   const read = (catalog: boolean, teamId = team) =>
     POST(
       new Request("https://example.org", {
@@ -261,18 +291,21 @@ test("full thread snapshot and selected read tools are bound to an active run", 
         }),
       }),
     );
+
   expect((await read(true, randomUUID())).status).toBe(403);
   const rows = await (await read(true)).json();
   expect(rows).toHaveLength(1);
   expect(rows[0].tools.map((t: { name: string }) => t.name)).toEqual([
     "search",
   ]);
+
   const profile = { facts: "## Hours\n\nWeekdays", voice: "**Brief**" };
   await scoped(tenant, (tx) =>
     tx
       .insert(agentProfiles)
       .values({ tenantId: tenant, teamId: team, ...profile }),
   );
+
   const data = await (await read(false)).json();
   expect(data.profile).toEqual(profile);
   expect(data.exchange).toHaveLength(19);
@@ -280,6 +313,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
   await expect(
     invoke(owner, b.id, b.version, undefined, scope),
   ).rejects.toThrow("Forbidden");
+
   await expect(
     invoke(
       owner,
@@ -289,6 +323,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       scope,
     ),
   ).rejects.toThrow("Forbidden");
+
   await expect(
     invoke(
       owner,
@@ -298,6 +333,7 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       scope,
     ),
   ).rejects.toThrow("Approval required");
+
   await expect(
     invoke(
       owner,
@@ -307,11 +343,14 @@ test("full thread snapshot and selected read tools are bound to an active run", 
       scope,
     ),
   ).rejects.toThrow("Approval required");
+
   await scoped(tenant, (tx) =>
     tx.update(draftRuns).set({ status: "completed" }),
   );
+
   expect((await read(true)).status).toBe(403);
 });
+
 test("model failures leave mail intact and record a failed run", async () => {
   const { tenant, mail } = await setup();
   create.mockRejectedValueOnce(Error("offline"));
@@ -320,6 +359,7 @@ test("model failures leave mail intact and record a failed run", async () => {
   expect(
     await scoped(tenant, (tx) => tx.select().from(draftRuns)),
   ).toMatchObject([{ status: "failed" }]);
+
   expect(
     await scoped(tenant, (tx) => tx.select().from(messages)),
   ).toMatchObject([{ status: "received" }]);

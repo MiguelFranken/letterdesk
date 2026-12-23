@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog as Primitive } from "@base-ui/react/dialog";
+
 import { cn } from "../lib/utils";
 
 export const Dialog = Primitive.Root;

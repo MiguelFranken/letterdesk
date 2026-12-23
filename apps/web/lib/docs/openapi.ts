@@ -1,9 +1,12 @@
-import { contract } from "@letterdesk/api-contract";
 import { OpenAPIGenerator } from "@orpc/openapi";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
+
+import { contract } from "@letterdesk/api-contract";
+
 const generator = new OpenAPIGenerator({
   converters: [new ZodToJsonSchemaConverter()],
 });
+
 export function generateSpec<V extends "3.1.0" | "3.2.0">(
   url: string,
   version: V,

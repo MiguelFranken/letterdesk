@@ -1,6 +1,7 @@
-import { renderMail, type Mail } from "@letterdesk/emails";
 import { Resend } from "resend";
 import { z } from "zod";
+
+import { renderMail, type Mail } from "@letterdesk/emails";
 
 export async function sendMail(to: string, mail: Mail) {
   const from = z.email().parse(process.env.LETTERDESK_FROM);
@@ -11,5 +12,6 @@ export async function sendMail(to: string, mail: Mail) {
     to: z.email().parse(to),
     from: `Letterdesk <${from}>`,
   });
+
   if (error) throw Error("System email delivery failed");
 }

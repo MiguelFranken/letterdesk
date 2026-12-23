@@ -1,5 +1,10 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "sortImports": {
+    "internalPattern": ["@/", "@letterdesk/"],
+    "newlinesBetween": true,
+    "sortSideEffects": false
+  },
   "printWidth": 80,
   "ignorePatterns": [
     "**/drizzle/**",

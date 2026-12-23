@@ -1,9 +1,5 @@
-import { catalog } from "../decisions/store";
-import { environment } from "@/lib/mcp/credentials";
-import { readChannel } from "@/lib/channels/resend";
-import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
-import { scoped } from "@/lib/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
+
 import {
   drafts,
   mcpConnectors,
@@ -11,6 +7,12 @@ import {
   notes,
   settlements,
 } from "@/db/schema";
+import { readChannel } from "@/lib/channels/resend";
+import { scoped } from "@/lib/db";
+import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
+import { environment } from "@/lib/mcp/credentials";
+
+import { catalog } from "../decisions/store";
 
 // One consistent view prevents a poll from observing half of an inbound commit.
 export async function inboxSnapshot(who: { tenant: string; team: string }) {
@@ -34,6 +36,7 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
           .from(messages)
           .leftJoin(settlements, eq(messages.thread, settlements.thread))
           .orderBy(desc(messages.created_at), desc(messages.id));
+
         const privateNotes = await database
           .select({
             id: notes.id,
@@ -43,6 +46,7 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
             created_at: notes.created_at,
           })
           .from(notes);
+
         return [
           rows,
           privateNotes,

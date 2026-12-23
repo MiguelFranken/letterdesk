@@ -1,11 +1,14 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import { ThemeProvider } from "next-themes";
+
 import "./globals.css";
+
 export const metadata = {
   title: "Letterdesk · Inbox",
   robots: { index: false, follow: false },
 };
+
 export default function Layout({
   children,
   settings,

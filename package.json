@@ -7,7 +7,7 @@
     "typecheck": "turbo run check-types",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
-    "format": "oxfmt --write",
+    "format": "oxfmt --write && oxlint --fix -c .oxlint-format.json && oxfmt --write",
     "format:check": "oxfmt --check",
     "dev": "turbo run dev",
     "build": "turbo run build",

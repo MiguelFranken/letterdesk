@@ -1,7 +1,9 @@
-import { test, assert, vi } from "vitest";
 import { randomBytes } from "node:crypto";
-import { seal, unseal } from "@/lib/workspace/vault";
+
+import { test, assert, vi } from "vitest";
+
 import { configSchema, resendAdapter } from "@/lib/channels/resend";
+import { seal, unseal } from "@/lib/workspace/vault";
 
 test("channel ciphertext binds the tenant and adapter, and summaries omit credentials", () => {
   vi.stubEnv("VAULT_KEY", randomBytes(32).toString("hex"));
@@ -11,6 +13,7 @@ test("channel ciphertext binds the tenant and adapter, and summaries omit creden
     address: "inbox@example.org",
     secret: "y".repeat(48),
   });
+
   const ciphertext = seal("one", "resend", data);
   assert.notStrictEqual(ciphertext, seal("one", "resend", data));
   assert.deepEqual(data, unseal("one", "resend", ciphertext));
@@ -22,10 +25,12 @@ test("channel ciphertext binds the tenant and adapter, and summaries omit creden
     configSchema.safeParse({ ...data, secret: "" }).success,
     false,
   );
+
   assert.strictEqual(
     configSchema.safeParse({ ...data, mode: "webhook" }).success,
     false,
   );
+
   assert.strictEqual(
     configSchema.safeParse({ ...data, mode: "manual", secret: "" }).success,
     true,

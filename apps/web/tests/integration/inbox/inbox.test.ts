@@ -1,26 +1,32 @@
 import { randomUUID, createHmac } from "node:crypto";
+
 import { expect, vi, test } from "vitest";
-import { createTenant } from "../support/fixtures";
-import { scoped } from "@/lib/db";
-import { decisionJobs, messages, notes, settlements } from "@/db/schema";
-import { active, saveChannel } from "@/lib/channels/resend";
-import { POST } from "@/app/api/webhooks/bridge/route";
-import { GET } from "@/app/api/inbox/revision/route";
+
 import { configure, sync } from "@/app/actions/channel-actions";
 import { addNote, setSettled, reply } from "@/app/actions/inbox-actions";
+import { GET } from "@/app/api/inbox/revision/route";
+import { POST } from "@/app/api/webhooks/bridge/route";
+import { decisionJobs, messages, notes, settlements } from "@/db/schema";
+import { active, saveChannel } from "@/lib/channels/resend";
+import { scoped } from "@/lib/db";
 import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
+
+import { createTenant } from "../support/fixtures";
 
 const { session, start } = vi.hoisted(() => ({
   session: vi.fn<() => { tenant: string; owner?: boolean; name?: string }>(),
   start: vi.fn<(workflow: unknown, args: string[]) => Promise<void>>(),
 }));
+
 vi.mock("@/lib/workspace/session", () => ({
   identity: session,
   requireIdentity: session,
 }));
+
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn<(path: string) => void>(),
 }));
+
 vi.mock("workflow/api", () => ({ start }));
 
 async function mailbox() {
@@ -36,6 +42,7 @@ async function mailbox() {
     enabled: "on",
   }))
     form.set(key, value);
+
   expect(await saveChannel(tenant, form)).toBe(true);
   const event = {
     id: randomUUID(),
@@ -47,12 +54,14 @@ async function mailbox() {
     parent: null,
     createdAt: new Date().toISOString(),
   };
+
   async function post(extra: Record<string, string> = {}, target = tenant) {
     const body = JSON.stringify({ ...event, ...extra });
     const time = Date.now().toString();
     const signature = createHmac("sha256", secret)
       .update(time + "." + body)
       .digest("hex");
+
     const res = await POST(
       new Request(
         "https://example.org/api/webhooks/bridge?workspace=" + target,
@@ -63,19 +72,23 @@ async function mailbox() {
         },
       ),
     );
+
     return res.status;
   }
+
   const rows = () => scoped(tenant, (tx) => tx.select().from(messages));
+
   return { tenant, post, rows, form };
 }
 
 test("concurrent retries deduplicate per tenant and signatures cannot cross workspaces", async () => {
-  const a = await mailbox(),
-    b = await mailbox();
+  const a = await mailbox();
+  const b = await mailbox();
   const id = randomUUID();
   expect(
     await Promise.all([a.post({ id }), a.post({ id }), b.post({ id })]),
   ).toEqual([204, 204, 204]);
+
   expect(await a.post({}, b.tenant)).toBe(401);
   expect(await a.rows()).toHaveLength(1);
   expect(await b.rows()).toHaveLength(1);
@@ -91,6 +104,7 @@ test("notes and settlement match the polling digest, late replies reopen only th
     received: [first.id],
     settled: true,
   };
+
   expect(await setSettled(snapshot)).toBe(true);
   await addNote({ thread: first.thread, body: "Private handoff" });
   const [note] = await scoped(tenant, (tx) => tx.select().from(notes));
@@ -104,6 +118,7 @@ test("notes and settlement match the polling digest, late replies reopen only th
     id: randomUUID(),
     messageId: "<next@example.org>",
   };
+
   await post(followUp);
   expect(await setSettled(snapshot)).toBe(false);
   expect(
@@ -111,10 +126,12 @@ test("notes and settlement match the polling digest, late replies reopen only th
       (await rows()).map((m) => ({ ...m, settlement: state.receivedDigest })),
     ),
   ).toEqual([]);
+
   await post({ ...followUp, id: randomUUID(), sender: "other@example.org" });
   expect((await rows()).filter((m) => m.thread === first.thread)).toHaveLength(
     2,
   );
+
   expect(new Set((await rows()).map((m) => m.thread)).size).toBe(2);
 });
 
@@ -157,9 +174,9 @@ test("only owners can reconfigure mail and manual sync queues unseen recipients 
   form.set("mode", "manual");
   expect(await configure(form)).toBe(true);
   const { version } = await active(tenant);
-  const to = ["support@example.org"],
-    oldest = randomUUID(),
-    newest = randomUUID();
+  const to = ["support@example.org"];
+  const oldest = randomUUID();
+  const newest = randomUUID();
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>().mockResolvedValueOnce(
@@ -173,6 +190,7 @@ test("only owners can reconfigure mail and manual sync queues unseen recipients 
       }),
     ),
   );
+
   expect(await sync()).toBe(2);
   expect(start.mock.calls.map((call) => call[1])).toEqual([
     [tenant, version, oldest],
@@ -181,30 +199,35 @@ test("only owners can reconfigure mail and manual sync queues unseen recipients 
 });
 
 test("another workspace cannot reply to, annotate or settle a known thread", async () => {
-  const a = await mailbox(),
-    b = await mailbox();
+  const a = await mailbox();
+  const b = await mailbox();
   await a.post();
   const [{ id, thread }] = await a.rows();
   session.mockReturnValue({ tenant: b.tenant, name: "Visitor" });
   await expect(reply(thread, "Hello", randomUUID())).rejects.toThrow(
     "Unknown thread",
   );
+
   await expect(addNote({ thread, body: "Handoff" })).rejects.toThrow(
     "Unknown thread",
   );
+
   expect(await setSettled({ thread, received: [id], settled: true })).toBe(
     false,
   );
+
   expect(await b.rows()).toEqual([]);
 });
 
+import { cancelAutoSettlement } from "@/app/actions/inbox-actions";
 import { checkConversation } from "@/lib/check-conversation";
 import { processInbox } from "@/lib/process";
-import { cancelAutoSettlement } from "@/app/actions/inbox-actions";
+
 const { decision, sleep } = vi.hoisted(() => ({
   decision: vi.fn<() => Promise<unknown>>(),
   sleep: vi.fn<(date: Date) => Promise<void>>(),
 }));
+
 vi.mock("eve/ai", () => ({ decide: decision }));
 vi.mock("workflow", () => ({ sleep }));
 
@@ -232,6 +255,7 @@ test.each([
       internetId: "<answer@example.org>",
     }),
   );
+
   const reply = {
     id: randomUUID(),
     parent: "<answer@example.org>",
@@ -239,6 +263,7 @@ test.each([
     createdAt: new Date(Date.now() + 1000).toISOString(),
     text: "Danke!",
   };
+
   await post(reply);
   await post(reply);
   const source = (await rows()).find((m) => m.providerId === reply.id)!;
@@ -246,6 +271,7 @@ test.each([
     tenant,
     { assessment: { thread: first.thread, source: source.id }, drafts: [] },
   ]);
+
   if (scenario === "error") decision.mockRejectedValueOnce(Error("offline"));
   else
     decision.mockResolvedValueOnce({
@@ -257,26 +283,32 @@ test.each([
         outstanding: { type: "boolean", probability: 0.02 },
       },
     });
+
   const timed = !["no", "error"].includes(scenario);
   sleep.mockImplementation(async (date) => {
     const pending = await rows();
     expect(pending.find((m) => m.id === source.id)?.autoSettlement).toBe(
       date.toISOString(),
     );
+
     expect(await (await GET()).text()).toBe(inboxRevision(pending));
     if (scenario === "cancel")
       await cancelAutoSettlement(source.id, date.toISOString());
+
     if (scenario === "new mail")
       await post({ ...reply, id: randomUUID(), text: "Another question?" });
   });
+
   await checkConversation(tenant, first.thread, source.id);
   expect(decision).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ model: "typesafe-ai/jev" }),
   );
+
   expect(sleep).toHaveBeenCalledTimes(timed ? 1 : 0);
   expect(
     (await rows()).find((m) => m.id === source.id)?.autoSettlement,
   ).toBeNull();
+
   const jobs = await scoped(tenant, (tx) => tx.select().from(decisionJobs));
   const job = jobs.find((item) => item.source === source.id);
   expect(job?.status).toBe(expectedStatus);

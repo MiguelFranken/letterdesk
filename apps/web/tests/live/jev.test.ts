@@ -1,4 +1,5 @@
 import { test, expect } from "vitest";
+
 import { classify } from "@/lib/decisions/classify";
 import { defaults, type Policy } from "@/lib/decisions/policy";
 
@@ -23,6 +24,7 @@ const policy: Policy = {
     },
   ],
 };
+
 const mail = (body: string, status = "received") => ({
   body,
   status,
@@ -40,6 +42,7 @@ async function evaluate(...items: ReturnType<typeof mail>[]) {
   expect(result.failed).toBe(false);
   expect(result.calls).toBe(1);
   expect(tokens).toBeGreaterThan(0);
+
   return result;
 }
 
@@ -55,6 +58,7 @@ test("recognizes resolution across languages", async () => {
     answer,
     mail("Danke, hat alles geklappt!"),
   );
+
   expect(result.close).toBe(true);
 });
 
@@ -64,6 +68,7 @@ test("thanks with a follow-up stays open", async () => {
     answer,
     mail("Thanks, but how long is a voucher valid?"),
   );
+
   expect(result.close).toBe(false);
 });
 
@@ -73,6 +78,7 @@ test("a promised investigation still needs action", async () => {
     mail("We will investigate and email you our findings tomorrow.", "sent"),
     mail("Thank you, I look forward to the update."),
   );
+
   expect(result.close).toBe(false);
 });
 
@@ -82,6 +88,7 @@ test("time-sensitive booking disruption receives elevated priority", async () =>
       "My class begins in 10 minutes. My confirmed reservation disappeared and the receptionist refuses entry. Please restore the booking immediately or I will miss the entire class.",
     ),
   );
+
   expect(result.data.topic?.value).toBe("b");
   expect(["urgent", "high"]).toContain(result.data.priority?.value);
 });
@@ -90,6 +97,7 @@ test("unrelated FYI stays uncategorized", async () => {
   const result = await evaluate(
     mail("Just FYI, I received the newsletter. No action needed."),
   );
+
   expect(result.data.topic?.value).toBeUndefined();
   expect(result.data.priority?.value).toBe("low");
 });

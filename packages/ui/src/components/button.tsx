@@ -1,6 +1,8 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
+
 import { cn } from "@letterdesk/ui/lib/utils";
+
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-ui font-medium whitespace-nowrap select-none motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4",
   {
@@ -22,6 +24,7 @@ const buttonVariants = cva(
     defaultVariants: { variant: "default", size: "default" },
   },
 );
+
 function Button({
   className,
   variant,
@@ -36,4 +39,5 @@ function Button({
     />
   );
 }
+
 export { Button, buttonVariants };

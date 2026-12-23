@@ -1,5 +1,7 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
+
 import { cn } from "@letterdesk/ui/lib/utils";
 
 export function ResizeHandle({ side }: { side: "left" | "right" }) {
@@ -20,6 +22,7 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
     } catch {
       /* Storage is optional. */
     }
+
     function measure() {
       const max = Math.max(
         min,
@@ -32,18 +35,22 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
           ),
         ),
       );
+
       pane.style.setProperty("--pane-max", max + "px");
       if (pane.offsetWidth) setBounds({ width: pane.offsetWidth, max });
     }
+
     const observer = new ResizeObserver(measure);
     observer.observe(pane);
     window.addEventListener("resize", measure);
     measure();
+
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [key, left, min]);
+
   function resize(value?: number) {
     const pane = handle.current!.parentElement!;
     pane.style.width =
@@ -51,6 +58,7 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
         ? ""
         : Math.max(min, Math.min(bounds.max, value)) + "px";
   }
+
   function save() {
     const width = handle.current!.parentElement!.style.width;
     try {
@@ -60,6 +68,7 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
       /* Keep the in-memory width. */
     }
   }
+
   return (
     <div
       ref={handle}
@@ -77,12 +86,14 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
       )}
       onPointerDown={(e) => {
         if (e.button !== 0 || drag.current) return;
+
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = {
           id: e.pointerId,
           x: e.clientX,
           width: e.currentTarget.parentElement!.offsetWidth,
         };
+
         setActive(true);
       }}
       onPointerMove={(e) => {
@@ -109,7 +120,9 @@ export function ResizeHandle({ side }: { side: "left" | "right" }) {
           ArrowLeft: width - direction * 16,
           ArrowRight: width + direction * 16,
         };
+
         if (!Object.hasOwn(steps, e.key)) return;
+
         e.preventDefault();
         e.stopPropagation();
         resize(steps[e.key]);

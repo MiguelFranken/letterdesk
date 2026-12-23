@@ -1,15 +1,15 @@
 "use server";
+
+import { and, eq, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { seal, unseal } from "@/lib/workspace/vault";
-import { queueReply } from "@/lib/api/commands";
 
 import { drafts } from "@/db/schema";
-import { and, eq, sql } from "drizzle-orm";
-import { replyInput } from "@/lib/inbox/validation";
-import { revalidatePath } from "next/cache";
-
+import { queueReply } from "@/lib/api/commands";
 import { scoped } from "@/lib/db";
+import { replyInput } from "@/lib/inbox/validation";
 import { requireIdentity } from "@/lib/workspace/session";
+import { seal, unseal } from "@/lib/workspace/vault";
 
 const reviewSchema = z.object({
   original: z.string().max(30000).optional(),
@@ -17,6 +17,7 @@ const reviewSchema = z.object({
   version: z.uuid(),
   text: replyInput.shape.text,
 });
+
 export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
   const { tenant, team, userId, name } = await requireIdentity();
   const { id, version, text, original } = reviewSchema.parse(data);
@@ -39,7 +40,9 @@ export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
       )
       .returning({ thread: drafts.thread }),
   );
+
   if (!saved) throw Error("Draft changed");
+
   const ticket = seal(tenant, "review:" + team + ":" + userId, {
     thread: saved.thread,
     original,
@@ -47,9 +50,12 @@ export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
     version: next,
     expires: Date.now() + 300000,
   });
+
   revalidatePath("/");
+
   return { ticket, version: next };
 }
+
 export async function discardDraft(id: string, version: string) {
   const { tenant, team } = await requireIdentity();
   const removed = await scoped(tenant, (tx) =>
@@ -64,9 +70,12 @@ export async function discardDraft(id: string, version: string) {
       )
       .returning({ id: drafts.id }),
   );
+
   if (!removed.length) throw Error("Draft changed");
+
   revalidatePath("/");
 }
+
 export async function confirmDraft(ticket: string) {
   const { tenant, team, userId } = await requireIdentity();
   const approved = z
@@ -84,6 +93,7 @@ export async function confirmDraft(ticket: string) {
         z.string().max(180000).parse(ticket),
       ),
     );
+
   await queueReply(
     tenant,
     approved.thread,
@@ -95,5 +105,6 @@ export async function confirmDraft(ticket: string) {
     undefined,
     { team, draft: approved.original },
   );
+
   revalidatePath("/");
 }

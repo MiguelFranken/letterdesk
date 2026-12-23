@@ -1,7 +1,9 @@
-import { invalidate, lockPolicy } from "../decisions/store";
 import { and, eq, isNotNull } from "drizzle-orm";
+
 import { decisionJobs, messages, settlements } from "@/db/schema";
+
 import { scoped, type Transaction } from "../db";
+import { invalidate, lockPolicy } from "../decisions/store";
 import { lockThread } from "../drafts/store";
 import { receivedDigest } from "./revision";
 
@@ -30,6 +32,7 @@ export async function settle(
       .from(messages)
       .where(and(eq(messages.thread, thread), eq(messages.status, "received")))
       .for("update");
+
     if (!rows.length) return false;
     if (receivedDigest(rows.map((m) => m.id)) !== digest) return false;
     if (
@@ -52,6 +55,7 @@ export async function settle(
           ),
         );
     }
+
     await clearAssessment(tx, thread);
     if (settled)
       await tx
@@ -70,6 +74,7 @@ export async function settle(
             eq(settlements.receivedDigest, digest),
           ),
         );
+
     return true;
   });
 }

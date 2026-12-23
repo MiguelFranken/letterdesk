@@ -1,33 +1,33 @@
 "use client";
-import { Fragment, useEffect, useState } from "react";
-import {
-  $getSelection,
-  $isRangeSelection,
-  $createParagraphNode,
-  FORMAT_TEXT_COMMAND,
-} from "lexical";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { ContentEditable } from "@lexical/react/LexicalContentEditable";
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { ListPlugin } from "@lexical/react/LexicalListPlugin";
-import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
-import {
-  $createHeadingNode,
-  $createQuoteNode,
-  $isHeadingNode,
-} from "@lexical/rich-text";
-import { $setBlocksType } from "@lexical/selection";
+
 import {
   ListNode,
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
   REMOVE_LIST_COMMAND,
 } from "@lexical/list";
+import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { ContentEditable } from "@lexical/react/LexicalContentEditable";
+import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { ListPlugin } from "@lexical/react/LexicalListPlugin";
+import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
+import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import {
+  $createHeadingNode,
+  $createQuoteNode,
+  $isHeadingNode,
+} from "@lexical/rich-text";
+import { $setBlocksType } from "@lexical/selection";
 import { $getNearestNodeOfType } from "@lexical/utils";
+import {
+  $getSelection,
+  $isRangeSelection,
+  $createParagraphNode,
+  FORMAT_TEXT_COMMAND,
+} from "lexical";
 import {
   Bold,
   Italic,
@@ -39,19 +39,22 @@ import {
   CodeXml,
   Text,
 } from "lucide-react";
-import { Button } from "./button";
+import { Fragment, useEffect, useState } from "react";
+
 import {
   nodes,
   transformers,
   $loadMarkdown,
   $saveMarkdown,
 } from "../lib/markdown";
+import { Button } from "./button";
 
 const marks = [
   ["bold", Bold, "Bold"],
   ["italic", Italic, "Italic"],
   ["underline", Underline, "Underline"],
 ] as const;
+
 const blocks = [
   ["h2", Heading2, "Heading"],
   ["bullet", List, "Bulleted list"],
@@ -68,6 +71,7 @@ function Toolbar({ label }: { label: string }) {
         editorState.read(() => {
           const selection = $getSelection();
           if (!$isRangeSelection(selection)) return;
+
           const node = selection.anchor.getNode();
           const block = node.getTopLevelElement();
           const list = $getNearestNodeOfType(node, ListNode);
@@ -84,6 +88,7 @@ function Toolbar({ label }: { label: string }) {
       ),
     [editor],
   );
+
   function toggle(key: (typeof blocks)[number][0]) {
     if (key === "bullet" || key === "number") {
       editor.dispatchCommand(
@@ -94,8 +99,10 @@ function Toolbar({ label }: { label: string }) {
             : INSERT_UNORDERED_LIST_COMMAND,
         undefined,
       );
+
       return;
     }
+
     editor.update(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection))
@@ -108,6 +115,7 @@ function Toolbar({ label }: { label: string }) {
         );
     });
   }
+
   return (
     <div
       role="group"
@@ -132,6 +140,7 @@ function Toolbar({ label }: { label: string }) {
                   editor.dispatchCommand(FORMAT_TEXT_COMMAND, key);
                 else toggle(key);
               };
+
               if (
                 editor
                   .getEditorState()
@@ -151,6 +160,7 @@ function Toolbar({ label }: { label: string }) {
 
 const area =
   "min-h-28 max-h-80 overflow-y-auto px-3 py-2.5 text-sm leading-6 wrap-anywhere outline-none";
+
 export function MarkdownEditor({
   name,
   label,
@@ -169,10 +179,12 @@ export function MarkdownEditor({
   const [value, setValue] = useState(defaultValue);
   const [source, setSource] = useState(false);
   const invalid = value.length > maxLength;
+
   function change(next: string) {
     setValue(next);
     onChange(next);
   }
+
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">

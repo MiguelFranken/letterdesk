@@ -1,5 +1,3 @@
-import type { Metadata } from "../lib/decisions/types";
-import type { Policy } from "../lib/decisions/policy";
 import { sql } from "drizzle-orm";
 import {
   pgTable,
@@ -17,21 +15,27 @@ import {
   pgPolicy,
 } from "drizzle-orm/pg-core";
 
+import type { Policy } from "../lib/decisions/policy";
+import type { Metadata } from "../lib/decisions/types";
 import { user } from "./auth";
+
 export * from "./auth";
 export const tenants = pgTable("tenants", {
   id: uuid().defaultRandom().primaryKey(),
   name: text().notNull(),
 });
+
 const tenantId = () =>
   uuid("tenant_id")
     .notNull()
     .references(() => tenants.id);
+
 const tenantPolicy = () =>
   pgPolicy("tenant_boundary", {
     using: sql`tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid`,
     withCheck: sql`tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid`,
   });
+
 export const teams = pgTable(
   "teams",
   {
@@ -45,6 +49,7 @@ export const teams = pgTable(
     tenantPolicy(),
   ],
 );
+
 export const invitations = pgTable(
   "team_invites",
   {
@@ -63,6 +68,7 @@ export const invitations = pgTable(
     tenantPolicy(),
   ],
 );
+
 export const membership = pgTable(
   "membership",
   {
@@ -87,6 +93,7 @@ export const membership = pgTable(
     }),
   ],
 );
+
 export const channels = pgTable(
   "channels",
   {
@@ -128,6 +135,7 @@ export const messages = pgTable(
     index("internet_id").on(t.internetId),
   ],
 );
+
 export type MessageRow = typeof messages.$inferSelect;
 
 // A snapshot of incoming IDs avoids reopening on webhook retries or hiding late arrivals.
@@ -161,6 +169,7 @@ export const notes = pgTable(
     index("inbox_note_ids").on(t.tenantId, t.id),
   ],
 );
+
 export type InternalNote = Omit<
   typeof notes.$inferSelect,
   "tenantId" | "created_at"
@@ -192,6 +201,7 @@ export type ToolPolicy = {
   reviewedRead?: boolean;
   mode: "off" | "ask" | "allow" | "chat";
 };
+
 export const mcpConnectors = pgTable(
   "mcp_connectors",
   {
@@ -231,6 +241,7 @@ export const mcpConnectors = pgTable(
     tenantPolicy(),
   ],
 );
+
 export const connectorAudit = pgTable(
   "connector_audit",
   {
@@ -248,6 +259,7 @@ const teamScope = () => ({
   tenantId: tenantId(),
   teamId: uuid("team_id").notNull(),
 });
+
 const scopedTeam = (
   t: Record<"tenantId" | "teamId", import("drizzle-orm/pg-core").AnyPgColumn>,
 ) => [
@@ -257,6 +269,7 @@ const scopedTeam = (
   }).onDelete("cascade"),
   tenantPolicy(),
 ];
+
 export const draftSettings = pgTable(
   "draft_settings",
   {
@@ -273,6 +286,7 @@ export const draftSettings = pgTable(
   },
   (t) => [...scopedTeam(t), unique().on(t.tenantId, t.teamId)],
 );
+
 export const draftRuns = pgTable(
   "draft_runs",
   {
@@ -293,6 +307,7 @@ export const draftRuns = pgTable(
     index("draft_replay").on(t.tenantId, t.source, t.status),
   ],
 );
+
 export const drafts = pgTable(
   "reply_drafts",
   {
@@ -330,6 +345,7 @@ export const apiKeys = pgTable(
     }),
   ],
 );
+
 export const apiReceipts = pgTable(
   "api_receipts",
   {
@@ -347,6 +363,7 @@ export const apiReceipts = pgTable(
     primaryKey({ columns: [t.tenantId, t.actor, t.requestId] }),
   ],
 );
+
 export const apiEvents = pgTable(
   "api_events",
   {
@@ -368,6 +385,7 @@ export const decisionPolicies = pgTable(
   },
   () => [tenantPolicy()],
 );
+
 export const threadDecisions = pgTable(
   "thread_decisions",
   {
@@ -378,6 +396,7 @@ export const threadDecisions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.thread] }), tenantPolicy()],
 );
+
 export const decisionJobs = pgTable(
   "decision_jobs",
   {
@@ -399,6 +418,7 @@ export const decisionJobs = pgTable(
     tenantPolicy(),
   ],
 );
+
 export const decisionHistory = pgTable(
   "decision_history",
   {

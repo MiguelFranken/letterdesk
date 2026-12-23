@@ -1,7 +1,10 @@
 "use client";
+
 import { useEffect, useState, useTransition } from "react";
-import { Textarea } from "@letterdesk/ui/components/textarea";
+
 import { Button } from "@letterdesk/ui/components/button";
+import { Textarea } from "@letterdesk/ui/components/textarea";
+
 import { teamMemory } from "./memory-actions";
 
 export function MemorySettings({
@@ -27,8 +30,10 @@ export function MemorySettings({
           setNotice(
             "Private Blob storage is not configured for this environment.",
           );
+
           return;
         }
+
         setSaved(data);
         setText(data.text);
         setNotice("");
@@ -36,13 +41,16 @@ export function MemorySettings({
       .catch(() => {
         if (active) setNotice("Could not load memory. Try reloading.");
       });
+
     return () => {
       active = false;
     };
   }, [team, reload]);
+
   function discard() {
     return !dirty || window.confirm("Discard unsaved memory changes?");
   }
+
   return (
     <section className="space-y-4 rounded-xl border bg-panel p-5">
       <div className="flex items-center justify-between gap-3">
@@ -115,12 +123,15 @@ export function MemorySettings({
           onClick={() =>
             start(async () => {
               if (!saved) return;
+
               try {
                 const next = await teamMemory(team, {
                   text,
                   revision: saved.revision,
                 });
+
                 if (!next) throw Error();
+
                 setSaved(next);
                 setNotice("Memory saved.");
               } catch {

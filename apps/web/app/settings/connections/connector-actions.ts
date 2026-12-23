@@ -1,8 +1,11 @@
 "use server";
-import { z } from "zod";
+
 import { revalidatePath } from "next/cache";
-import { requireIdentity } from "@/lib/workspace/session";
+import { z } from "zod";
+
 import { begin, manage, changeSchema } from "@/lib/mcp/store";
+import { requireIdentity } from "@/lib/workspace/session";
+
 const action = z.union([
   changeSchema,
   z.strictObject({
@@ -12,15 +15,19 @@ const action = z.union([
   }),
   z.object({ kind: z.literal("authorize"), id: z.uuid() }),
 ]);
+
 export async function connectorAction(input: z.infer<typeof action>) {
   const who = await requireIdentity();
   if (!who.owner) throw Error("Forbidden");
+
   const data = action.parse(input);
   const result =
     data.kind === "add" || data.kind === "authorize"
       ? { location: await begin(who, data.kind === "add" ? data : data.id) }
       : { message: await manage(who, data) };
+
   revalidatePath("/");
   revalidatePath("/settings", "layout");
+
   return result;
 }

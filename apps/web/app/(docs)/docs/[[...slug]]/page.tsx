@@ -1,15 +1,16 @@
-import { OpenAPIPage } from "@/components/docs/api-page";
-import { source } from "@/lib/docs/source";
 import {
   DocsBody,
   DocsDescription,
   DocsPage,
   DocsTitle,
 } from "fumadocs-ui/layouts/docs/page";
-import { notFound } from "next/navigation";
-import { getMDXComponents } from "@/components/docs/mdx";
-import type { Metadata } from "next";
 import { createRelativeLink } from "fumadocs-ui/mdx";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { OpenAPIPage } from "@/components/docs/api-page";
+import { getMDXComponents } from "@/components/docs/mdx";
+import { source } from "@/lib/docs/source";
 
 export default async function Page(props: {
   params: Promise<{ slug?: string[] }>;
@@ -27,6 +28,7 @@ export default async function Page(props: {
         </DocsBody>
       </DocsPage>
     );
+
   const { body: MDX, toc } = await page.data.load();
 
   return (

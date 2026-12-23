@@ -1,13 +1,17 @@
 "use client";
+
+import { Plus, KeyRound, Copy, Check } from "lucide-react";
 import { useState } from "react";
+
 import { scopes } from "@letterdesk/api-contract";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
-import { Plus, KeyRound, Copy, Check } from "lucide-react";
+
 import { issue } from "./access-actions";
 
 export function CopyValue({ value, label }: { value: string; label: string }) {
   const [status, setStatus] = useState("");
+
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-3 py-1 pr-1">
       <code className="min-w-0 flex-1 text-xs wrap-anywhere select-all">
@@ -29,6 +33,7 @@ export function CopyValue({ value, label }: { value: string; label: string }) {
           } catch {
             setStatus("Copy manually");
           }
+
           setTimeout(() => setStatus(""), 2000);
         }}
       >
@@ -37,6 +42,7 @@ export function CopyValue({ value, label }: { value: string; label: string }) {
     </div>
   );
 }
+
 const descriptions = {
   "threads:read": "Read subjects and thread status",
   "messages:read": "Read email content and addresses",
@@ -44,6 +50,7 @@ const descriptions = {
   "messages:send": "Send email directly to customers",
   "threads:write": "Settle and reopen conversations",
 };
+
 export function KeyForm({ empty }: { empty: boolean }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
@@ -63,6 +70,7 @@ export function KeyForm({ empty }: { empty: boolean }) {
         </Button>
       </div>
     );
+
   if (!open)
     return (
       <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
@@ -86,6 +94,7 @@ export function KeyForm({ empty }: { empty: boolean }) {
         </Button>
       </div>
     );
+
   return (
     <form
       className="space-y-5 p-4 sm:p-5"

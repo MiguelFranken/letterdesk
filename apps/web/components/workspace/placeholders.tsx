@@ -19,6 +19,7 @@ function Rows({ count }: { count: number }) {
     </div>
   );
 }
+
 export function InboxPlaceholder() {
   return (
     <div role="status" className="flex h-dvh overflow-hidden">
@@ -35,6 +36,7 @@ export function InboxPlaceholder() {
     </div>
   );
 }
+
 export function PanelPlaceholder() {
   return (
     <div role="status" className="min-w-0 flex-1 overflow-hidden">

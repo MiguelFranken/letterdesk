@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
 } from "drizzle-orm/pg-core";
+
 export const oauthClient = pgTable("oauthClient", {
   id: text().primaryKey(),
   clientId: text().notNull().unique(),
@@ -44,6 +45,7 @@ export const oauthClient = pgTable("oauthClient", {
   referenceId: text(),
   metadata: jsonb(),
 });
+
 export const oauthResource = pgTable("oauthResource", {
   id: text().primaryKey(),
   identifier: text().notNull().unique(),
@@ -61,6 +63,7 @@ export const oauthResource = pgTable("oauthResource", {
   policyVersion: integer(),
   metadata: jsonb(),
 });
+
 export const oauthClientResource = pgTable("oauthClientResource", {
   id: text().primaryKey(),
   clientId: text().notNull(),
@@ -68,6 +71,7 @@ export const oauthClientResource = pgTable("oauthClientResource", {
   metadata: jsonb(),
   createdAt: timestamp({ withTimezone: true }),
 });
+
 export const oauthRefreshToken = pgTable("oauthRefreshToken", {
   id: text().primaryKey(),
   token: text().notNull().unique(),
@@ -88,6 +92,7 @@ export const oauthRefreshToken = pgTable("oauthRefreshToken", {
   confirmation: jsonb(),
   scopes: text().array().notNull(),
 });
+
 export const oauthAccessToken = pgTable("oauthAccessToken", {
   id: text().primaryKey(),
   token: text().unique(),
@@ -105,6 +110,7 @@ export const oauthAccessToken = pgTable("oauthAccessToken", {
   confirmation: jsonb(),
   scopes: text().array().notNull(),
 });
+
 export const oauthConsent = pgTable("oauthConsent", {
   id: text().primaryKey(),
   clientId: text().notNull(),
@@ -116,6 +122,7 @@ export const oauthConsent = pgTable("oauthConsent", {
   createdAt: timestamp({ withTimezone: true }),
   updatedAt: timestamp({ withTimezone: true }),
 });
+
 export const oauthClientAssertion = pgTable("oauthClientAssertion", {
   id: text().primaryKey(),
   expiresAt: timestamp({ withTimezone: true }).notNull(),

@@ -6,6 +6,7 @@ export const timeZone = z
   .refine((value) => {
     try {
       new Intl.DateTimeFormat("en", { timeZone: value });
+
       return true;
     } catch {
       return false;

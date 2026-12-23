@@ -1,8 +1,11 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+
 import { messages, agentProfiles } from "@/db/schema";
+
 import { scoped, type Transaction } from "../db";
-import { guidance } from "./memory";
 import { samples } from "../inbox/samples";
+import { guidance } from "./memory";
+
 async function exchange(tx: Transaction, thread: string, full: boolean) {
   const query = tx
     .select({
@@ -21,7 +24,9 @@ async function exchange(tx: Transaction, thread: string, full: boolean) {
       ),
     )
     .orderBy(desc(messages.created_at), desc(messages.id));
+
   const rows = await (full ? query : query.limit(16));
+
   return rows.reverse();
 }
 
@@ -45,10 +50,12 @@ export async function snapshot(
               })
               .from(agentProfiles)
               .where(eq(agentProfiles.teamId, team));
+
             return { rows, profile };
           },
           "snapshot",
         );
+
   if (!rows.some((m) => m.status === "received")) return null;
 
   return {

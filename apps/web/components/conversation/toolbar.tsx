@@ -1,9 +1,4 @@
-import { SettlementTimer } from "./settlement-timer";
 import { X } from "lucide-react";
-
-import { useEffect, useState } from "react";
-
-import { cn } from "@letterdesk/ui/lib/utils";
 import {
   SquareMenu,
   PanelLeftOpen,
@@ -15,10 +10,13 @@ import {
   Check,
   Mail,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
+import { cn } from "@letterdesk/ui/lib/utils";
 
 import { Tool } from "../workspace/controls";
+import { SettlementTimer } from "./settlement-timer";
 
 export function ConversationBar({
   details,
@@ -53,13 +51,17 @@ export function ConversationBar({
 
   useEffect(() => {
     if (!showDetails) return;
+
     function close(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (document.querySelector('[role="menu"]')) return;
+
       setShowDetails(false);
       document.getElementById("details-trigger")?.focus();
     }
+
     window.addEventListener("keydown", close);
+
     return () => window.removeEventListener("keydown", close);
   }, [showDetails]);
 

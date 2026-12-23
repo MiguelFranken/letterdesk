@@ -1,6 +1,8 @@
 "use client";
-import { useTheme } from "next-themes";
+
 import { Moon, Sun, Mail, type LucideIcon } from "lucide-react";
+import { useTheme } from "next-themes";
+
 import { Button } from "@letterdesk/ui/components/button";
 import { cn } from "@letterdesk/ui/lib/utils";
 
@@ -14,6 +16,7 @@ export function Brand() {
     </div>
   );
 }
+
 export function Tool({
   label,
   icon: Icon,
@@ -42,8 +45,10 @@ export function Tool({
     </Button>
   );
 }
+
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
+
   return (
     <Button
       type="button"
@@ -58,6 +63,7 @@ export function ThemeToggle() {
     </Button>
   );
 }
+
 export function initials(name: string) {
   return name
     .trim()
@@ -66,6 +72,7 @@ export function initials(name: string) {
     .map((part) => Array.from(part)[0])
     .join("");
 }
+
 export function Avatar({
   email,
   own = false,
@@ -87,16 +94,19 @@ export function Avatar({
     </span>
   );
 }
+
 const day = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
+
 const time = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   timeZone: "UTC",
 });
+
 export function Timestamp({
   value,
   extended = false,
@@ -105,6 +115,7 @@ export function Timestamp({
   extended?: boolean;
 }) {
   const date = new Date(value);
+
   return (
     <time
       dateTime={value}

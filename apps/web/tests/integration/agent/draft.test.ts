@@ -1,11 +1,15 @@
-import { draftStream, readDraft } from "@/lib/agent/stream";
 import { randomUUID } from "node:crypto";
+
 import { expect, vi, test } from "vitest";
-import { addMember, createTenant } from "../support/fixtures";
-import { scoped } from "@/lib/db";
+
 import { POST as context } from "@/app/api/agent-context/route";
-import { messages, notes, teams, agentProfiles } from "@/db/schema";
 import { POST } from "@/app/api/draft/route";
+import { messages, notes, teams, agentProfiles } from "@/db/schema";
+import { draftStream, readDraft } from "@/lib/agent/stream";
+import { scoped } from "@/lib/db";
+
+import { addMember, createTenant } from "../support/fixtures";
+
 const { identity, create, end, attach, scopes } = vi.hoisted(() => ({
   scopes: vi.fn<(scope: unknown) => void>(),
   attach: vi.fn<(id: string) => unknown>(),
@@ -13,6 +17,7 @@ const { identity, create, end, attach, scopes } = vi.hoisted(() => ({
   create: vi.fn<(input: { message: string }) => Promise<unknown>>(),
   end: vi.fn<() => Promise<void>>(async () => {}),
 }));
+
 vi.mock("@/lib/workspace/session", () => ({ identity }));
 vi.mock("eve/client", () => ({
   Client: class {
@@ -22,6 +27,7 @@ vi.mock("eve/client", () => ({
     sessions = { create, attach };
   },
 }));
+
 function render(text: string) {
   return [
     {
@@ -38,7 +44,9 @@ function render(text: string) {
     },
   ];
 }
+
 const origin = "https://example.org";
+
 function ask(
   thread: string,
   extra = {},
@@ -59,13 +67,14 @@ function ask(
     }),
   );
 }
+
 test("drafts use fresh public mail from one workspace, without notes or failed messages", async () => {
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
   const team = randomUUID();
-  const tenant = await createTenant(),
-    other = await createTenant(),
-    thread = randomUUID();
+  const tenant = await createTenant();
+  const other = await createTenant();
+  const thread = randomUUID();
   expect((await ask(thread, {}, "https://other.example.org")).status).toBe(403);
   expect((await ask(thread, { exchange: [] })).status).toBe(400);
   expect((await ask(thread, { demo: true })).status).toBe(403);
@@ -78,6 +87,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     body: "First",
     status: "received" as const,
   };
+
   await scoped(tenant, async (tx) => {
     await tx.insert(teams).values({ tenantId: tenant, id: team, name: "Desk" });
     await tx.insert(agentProfiles).values({
@@ -86,14 +96,17 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       facts: "Closed Monday",
       voice: "Friendly",
     });
+
     await tx.insert(messages).values([
       { ...mail, tenantId: tenant },
       { ...mail, tenantId: tenant, body: "Failed", status: "failed" },
     ]);
+
     await tx
       .insert(notes)
       .values({ tenantId: tenant, thread, body: "Secret", author: "Me" });
   });
+
   identity.mockResolvedValue({ tenant: other, team });
   expect((await ask(thread)).status).toBe(404);
   expect(create).not.toHaveBeenCalled();
@@ -106,12 +119,14 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       result: async () => ({ status: "completed", reply: "Draft text" }),
     },
   });
+
   expect(await (await ask(thread)).json()).toEqual({ reply: "Draft text" });
   expect(end).toHaveBeenCalledOnce();
   expect(create.mock.calls[0][0].message).not.toContain("First");
   expect(scopes).toHaveBeenLastCalledWith(
     expect.objectContaining({ hasDraft: false }),
   );
+
   const currentDraft = "Edited by operator ".repeat(400);
   create.mockResolvedValueOnce({
     session: { end },
@@ -122,22 +137,27 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       }),
     },
   });
+
   expect(await (await ask(thread, { currentDraft })).json()).toEqual({
     kind: "reply",
     ready: true,
     reply: "Hello there!",
   });
+
   expect(scopes).toHaveBeenLastCalledWith(
     expect.objectContaining({ hasDraft: true }),
   );
+
   expect(JSON.parse(create.mock.calls[1][0].message)).toEqual({
     request: "Draft",
 
     currentDraft,
   });
+
   expect((await ask(thread, { currentDraft: "x".repeat(30001) })).status).toBe(
     400,
   );
+
   const first = Promise.withResolvers<string>();
   const gate = Promise.withResolvers<void>();
   create.mockResolvedValueOnce({
@@ -148,27 +168,33 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
           type: "content.delta",
           data: { kind: "reasoning", partId: "r", delta: "private" },
         };
+
         yield {
           type: "content.delta",
           data: { kind: "text", partId: "intro", delta: "Checking..." },
         };
+
         yield {
           type: "call.input",
           data: { name: "lookup", callId: "private", delta: "secret" },
         };
+
         yield {
           type: "call.input",
           data: { name: "render_ui", callId: "ui", delta: '{"type":"Reply",' },
         };
+
         yield {
           type: "call.input",
           data: { callId: "ui", delta: '"props":{"text":"Hello' },
         };
+
         await gate.promise;
         yield {
           type: "call.input",
           data: { callId: "ui", delta: ' world"}}' },
         };
+
         yield* render("Hello world");
         yield {
           type: "content.delta",
@@ -180,6 +206,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       }),
     },
   });
+
   const chunks: string[] = [];
   const streamed = readDraft(
     await ask(thread, {}, origin, draftStream),
@@ -188,6 +215,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       if (chunk.text === "Hello") first.resolve(chunk.kind);
     },
   );
+
   expect(await first.promise).toBe("reply");
   gate.resolve();
   expect(await streamed).toEqual({
@@ -195,6 +223,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     kind: "reply",
     ready: true,
   });
+
   expect(chunks).toEqual(["Checking...", "", "Hello", "Hello world"]);
   const load = async (key = process.env.LETTERDESK_EVE_SECRET) =>
     context(
@@ -212,11 +241,13 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
         }),
       }),
     );
+
   expect((await load("bad")).status).toBe(401);
   const result = await (await load()).json();
   expect(result.exchange).toMatchObject([
     { from: "customer", body: "First", subject: "Question" },
   ]);
+
   expect(result.profile).toEqual({ facts: "Closed Monday", voice: "Friendly" });
   await scoped(tenant, (tx) =>
     tx.insert(messages).values({
@@ -226,21 +257,24 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
       created_at: new Date(Date.now() + 10000),
     }),
   );
+
   await ask(thread, { history: [{ request: "Draft", reply: "Draft text" }] });
   expect((await (await load()).json()).exchange.at(-1).body).toBe("Latest");
   create.mockRejectedValueOnce(Error("private failure"));
   expect((await ask(thread)).status).toBe(502);
 });
+
 test("approval continues only the original member's scoped session", async () => {
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
-  const tenant = await createTenant(),
-    team = randomUUID(),
-    thread = randomUUID();
+  const tenant = await createTenant();
+  const team = randomUUID();
+  const thread = randomUUID();
   await scoped(tenant, async (tx) => {
     await tx
       .insert(teams)
       .values({ tenantId: tenant, id: team, name: "Sales" });
+
     await tx.insert(messages).values({
       tenantId: tenant,
       thread,
@@ -251,8 +285,9 @@ test("approval continues only the original member's scoped session", async () =>
       status: "received",
     });
   });
-  const first = await addMember(tenant, team, randomUUID()),
-    second = await addMember(tenant, team, randomUUID());
+
+  const first = await addMember(tenant, team, randomUUID());
+  const second = await addMember(tenant, team, randomUUID());
   identity.mockResolvedValue(first);
   expect((await ask(thread, { server: randomUUID() })).status).toBe(409);
   const catalog = await context(
@@ -270,6 +305,7 @@ test("approval continues only the original member's scoped session", async () =>
       }),
     }),
   );
+
   expect(await catalog.json()).toEqual([]);
   create.mockResolvedValue({
     session: { end },
@@ -287,12 +323,15 @@ test("approval continues only the original member's scoped session", async () =>
       }),
     },
   });
+
   const { approval } = await readDraft(
     await ask(thread, { server: "all" }, origin, draftStream),
     () => {},
   );
+
   expect(scopes.mock.lastCall?.[0]).not.toHaveProperty("server");
   if (!approval) throw Error("Expected approval");
+
   expect(approval.prompts).toEqual(["Allow lookup?"]);
   expect(end).not.toHaveBeenCalled();
   const decision = { ticket: approval.ticket, allow: true };
@@ -304,13 +343,16 @@ test("approval continues only the original member's scoped session", async () =>
     stream: () => [],
     result: async () => ({ status: "completed", reply: "Approved" }),
   }));
+
   attach.mockReturnValue({ respond, end });
   expect(await (await ask(thread, { server: "all", decision })).json()).toEqual(
     { reply: "Approved" },
   );
+
   expect(respond).toHaveBeenCalledWith([
     { interactionId: "action", optionId: "approve" },
   ]);
+
   expect(attach).toHaveBeenCalledWith("session");
   const next = await (await ask(thread, { server: "all" })).json();
   expect(
@@ -321,5 +363,6 @@ test("approval continues only the original member's scoped session", async () =>
       })
     ).json(),
   ).toEqual({ reply: "Tool request cancelled." });
+
   expect(respond).toHaveBeenCalledOnce();
 });

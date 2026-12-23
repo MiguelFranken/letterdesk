@@ -1,10 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
-import { eveChannel } from "eve/channels/eve";
+
 import type { AuthFn } from "eve/channels/auth";
+import { eveChannel } from "eve/channels/eve";
 
 const internal: AuthFn<Request> = async (request) => {
   const key = process.env.LETTERDESK_EVE_SECRET;
   if (!key || key.length < 32) return null;
+
   const supplied = Buffer.from(request.headers.get("authorization") ?? "");
   const expected = Buffer.from("Bearer " + key);
   if (
@@ -12,8 +14,10 @@ const internal: AuthFn<Request> = async (request) => {
     !timingSafeEqual(supplied, expected)
   )
     return null;
+
   const scope = JSON.parse(request.headers.get("x-letterdesk-scope") ?? "null");
   if (!scope?.userId || !scope.tenant) return null;
+
   return {
     attributes: {
       scope: request.headers.get("x-letterdesk-scope") ?? "",
@@ -25,4 +29,5 @@ const internal: AuthFn<Request> = async (request) => {
     principalType: "user",
   };
 };
+
 export default eveChannel({ auth: internal });

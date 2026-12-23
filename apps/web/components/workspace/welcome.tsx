@@ -1,6 +1,5 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+
 import {
   BookOpen,
   ArrowRight,
@@ -10,12 +9,16 @@ import {
   Mail,
   Users,
 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, useTransition } from "react";
+
+import { onboard, confirmAddress } from "@/app/actions/team-actions";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
-import { onboard, confirmAddress } from "@/app/actions/team-actions";
 
 type Person = { name: string; email: string };
+
 function Preview({ team, name }: { team: string; name: string }) {
   return (
     <aside
@@ -71,6 +74,7 @@ function Preview({ team, name }: { team: string; name: string }) {
     </aside>
   );
 }
+
 function Entry({
   label,
   ...props
@@ -86,6 +90,7 @@ function Entry({
     </label>
   );
 }
+
 export function Welcome({
   person,
   demo,
@@ -114,6 +119,7 @@ export function Welcome({
         setVerification(token);
         history.replaceState(null, "", location.pathname);
       }
+
       const code = new URLSearchParams(location.hash.slice(1)).get("invite");
       if (code) {
         sessionStorage.setItem("invite", code);
@@ -123,16 +129,20 @@ export function Welcome({
             "You’re invited. Sign in or create an account with the invited email address.",
           );
       }
+
       const saved = sessionStorage.getItem("invite");
       if (saved) {
         setInvite(saved);
         choose("join");
       }
     }
+
     readMailLink();
     window.addEventListener("hashchange", readMailLink);
+
     return () => window.removeEventListener("hashchange", readMailLink);
   }, [person]);
+
   const title = verification
     ? "Confirm your email"
     : done
@@ -142,6 +152,7 @@ export function Welcome({
         : register
           ? "Create your account"
           : "Open your inbox";
+
   const subtitle = verification
     ? "Only continue if you requested this Letterdesk account."
     : done
@@ -151,6 +162,7 @@ export function Welcome({
         : register
           ? "Use your own login to work together in one inbox."
           : "Sign in to your Letterdesk workspace.";
+
   return (
     <main className="min-h-dvh bg-background p-2 sm:p-3">
       <div className="grid min-h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl border bg-panel lg:grid-cols-[minmax(28rem,44%)_1fr] lg:p-2">
@@ -198,6 +210,7 @@ export function Welcome({
                     const ok = await confirmAddress(verification).catch(
                       () => false,
                     );
+
                     setVerification("");
                     if (ok) inform("Email confirmed. Sign in to continue.");
                     else
@@ -238,6 +251,7 @@ export function Welcome({
                     const ok = await onboard(
                       mode === "create" ? { mode, name: team } : { mode, code },
                     ).catch(() => false);
+
                     if (!ok)
                       showError(
                         mode === "join"
@@ -346,6 +360,7 @@ export function Welcome({
                         }),
                       },
                     ).catch(() => null);
+
                     if (
                       response?.status === 403 &&
                       (await response.json().catch(() => null))?.code ===
@@ -434,6 +449,7 @@ export function Welcome({
                     headers: { "Content-Type": "application/json" },
                     body: "{}",
                   }).catch(() => null);
+
                   if (res?.ok) location.replace("/");
                   else showError("Couldn’t log out. Try again.");
                 } else {

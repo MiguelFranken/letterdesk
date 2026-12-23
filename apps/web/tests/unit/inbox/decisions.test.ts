@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import { classify } from "@/lib/decisions/classify";
 import { defaults, policySchema, type Policy } from "@/lib/decisions/policy";
 import { display, matchesFilters } from "@/lib/decisions/types";
@@ -6,6 +7,7 @@ import { display, matchesFilters } from "@/lib/decisions/types";
 const decide = vi.hoisted(() =>
   vi.fn<(request: { questions: unknown }) => Promise<unknown>>(),
 );
+
 vi.mock("eve/ai", () => ({ decide }));
 
 const tag = {
@@ -15,6 +17,7 @@ const tag = {
   archived: false,
   color: "#aabbcc",
 };
+
 const policy: Policy = {
   ...defaults,
   tags: [tag],
@@ -38,6 +41,7 @@ function answer(values: Record<string, string | number>) {
         : { type: "choice", choice: value },
     ]),
   );
+
   decide.mockResolvedValueOnce({ answers, usage: { totalTokens: 10 } });
 }
 
@@ -70,6 +74,7 @@ test("lowering urgent priority requires review", async () => {
     [mail],
     false,
   );
+
   expect(result.tokens).toBe(10);
   expect(result.data.topic?.suggestion?.value).toBe(tag.id);
   expect(result.data.priority?.value).toBe("urgent");
@@ -83,6 +88,7 @@ test("settlement suggestion preserves the topic and a current urgent answer veto
     matches: 0.1,
     priority: "unknown",
   });
+
   const previous = { topic: { value: tag.id, by: "ai" as const } };
   const suggestion = await classify(
     { ...policy, settle: "suggest" },
@@ -90,6 +96,7 @@ test("settlement suggestion preserves the topic and a current urgent answer veto
     [mail, mail],
     true,
   );
+
   expect(suggestion.close).toBe(false);
   expect(suggestion.data.settle?.suggestion?.value).toBe("yes");
   expect(suggestion.data.topic).toEqual(previous.topic);
@@ -100,6 +107,7 @@ test("settlement suggestion preserves the topic and a current urgent answer veto
     matches: 0.1,
     priority: "urgent",
   });
+
   const conflict = await classify(policy, previous, [mail, mail], true);
   expect(conflict.close).toBe(false);
   expect(conflict.data.priority?.value).toBe("urgent");
@@ -115,6 +123,7 @@ test("never close on missing context, failed delivery or manual response", async
     const result = await classify(defaults, {}, history, true);
     expect(result.close).toBe(false);
   }
+
   expect(decide).not.toHaveBeenCalled();
 });
 
@@ -141,6 +150,7 @@ test("inbox labels and filters distinguish unset and medium priority", () => {
       },
     },
   };
+
   expect(display(catalog, "topic", tag.id)).toBe("Vouchers");
   expect(display(catalog, "priority", "urgent")).toBe("Urgent");
   expect(display(catalog, "priority", "normal")).toBe("Medium");
@@ -150,6 +160,7 @@ test("inbox labels and filters distinguish unset and medium priority", () => {
   expect(matchesFilters({ priority: "normal" }, "inbox", false, data)).toBe(
     true,
   );
+
   expect(matchesFilters({ priority: "none" }, "inbox", false)).toBe(true);
   expect(matchesFilters({ priority: "normal" }, "inbox", false)).toBe(false);
 
@@ -159,6 +170,7 @@ test("inbox labels and filters distinguish unset and medium priority", () => {
     status: "settled",
     priority: "normal",
   };
+
   expect(matchesFilters(filters, "sales", true, data)).toBe(true);
   expect(matchesFilters(filters, "sales", false, data)).toBe(false);
   expect(matchesFilters(filters, "support", true, data)).toBe(false);
@@ -175,6 +187,7 @@ test("a forced topic choice needs independent evidence of a match", async () => 
       [mail],
       false,
     );
+
     expect(result.calls).toBe(1);
     expect(result.data.priority?.value).toBe("normal");
     expect(result.data.topic?.value).toBe(
@@ -203,7 +216,9 @@ test("missing and malformed probabilities fail the entire batch", async () => {
       resolved: 1,
       priority: "high",
     };
+
     if (outstanding !== undefined) values.outstanding = outstanding;
+
     answer(values);
     const result = await classify(
       { ...defaults, priority: "automatic" },
@@ -211,6 +226,7 @@ test("missing and malformed probabilities fail the entire batch", async () => {
       [mail, mail],
       true,
     );
+
     expect(result.failed).toBe(true);
     expect(result.close).toBe(false);
     expect(result.data).toEqual({});

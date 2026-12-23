@@ -1,12 +1,15 @@
 import { and, eq } from "drizzle-orm";
+import { ArrowUpRight, Blocks } from "lucide-react";
+
 import { apiKeys, oauthConsent, oauthClient } from "@/db/schema";
+import { resource } from "@/lib/api/access";
 import { scoped, db } from "@/lib/db";
 import { requireIdentity } from "@/lib/workspace/session";
-import { ArrowUpRight, Blocks } from "lucide-react";
-import { KeyForm, CopyValue } from "./key-form";
-import { revoke } from "./access-actions";
 import { Button } from "@letterdesk/ui/components/button";
-import { resource } from "@/lib/api/access";
+
+import { revoke } from "./access-actions";
+import { KeyForm, CopyValue } from "./key-form";
+
 export async function Developer() {
   const who = await requireIdentity();
   const [keys, apps] = await Promise.all([
@@ -26,6 +29,7 @@ export async function Developer() {
         ),
       ),
   ]);
+
   return (
     <div className="space-y-8 text-ui">
       <section className="space-y-3">

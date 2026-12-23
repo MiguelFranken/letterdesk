@@ -1,16 +1,16 @@
 "use server";
+
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { queueReply, settle } from "@/lib/api/commands";
-import { lockThread } from "@/lib/drafts/store";
-import { lockPolicy } from "@/lib/decisions/store";
-import { receivedDigest } from "@/lib/inbox/revision";
 import { decisionJobs, messages, notes } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
-import { noteInput, settlementInput } from "@/lib/inbox/validation";
-import { revalidatePath } from "next/cache";
-
+import { queueReply, settle } from "@/lib/api/commands";
 import { scoped } from "@/lib/db";
+import { lockPolicy } from "@/lib/decisions/store";
+import { lockThread } from "@/lib/drafts/store";
+import { receivedDigest } from "@/lib/inbox/revision";
+import { noteInput, settlementInput } from "@/lib/inbox/validation";
 import { requireIdentity } from "@/lib/workspace/session";
 
 export async function reply(
@@ -29,16 +29,20 @@ export async function reply(
     z.uuid().optional().parse(source),
     { team, draft: z.string().max(30000).optional().parse(original) },
   );
+
   revalidatePath("/");
 }
+
 export async function setSettled(input: unknown) {
   const { tenant } = await requireIdentity();
   const { thread, settled, received } = settlementInput.parse(input);
   const digest = receivedDigest(received);
   const ok = await settle(tenant, thread, settled, digest);
   revalidatePath("/");
+
   return ok;
 }
+
 export async function addNote(input: unknown) {
   const { tenant, name } = await requireIdentity();
   const data = noteInput.parse(input);
@@ -50,9 +54,12 @@ export async function addNote(input: unknown) {
         and(eq(messages.thread, data.thread), eq(messages.status, "received")),
       )
       .limit(1);
+
     if (!parent) throw Error("Unknown thread");
+
     await tx.insert(notes).values({ ...data, tenantId: tenant, author: name });
   });
+
   revalidatePath("/");
 }
 
@@ -67,6 +74,7 @@ export async function cancelAutoSettlement(source: string, deadline: string) {
       .select({ thread: messages.thread })
       .from(messages)
       .where(eq(messages.id, source));
+
     if (!message) return false;
 
     await lockThread(tx, tenant, message.thread);
@@ -77,6 +85,7 @@ export async function cancelAutoSettlement(source: string, deadline: string) {
         and(eq(messages.id, source), eq(messages.autoSettlement, deadline)),
       )
       .returning({ id: messages.id });
+
     if (!updated.length) return false;
 
     await tx
@@ -88,6 +97,7 @@ export async function cancelAutoSettlement(source: string, deadline: string) {
           eq(decisionJobs.status, "scheduled"),
         ),
       );
+
     return true;
   });
 }

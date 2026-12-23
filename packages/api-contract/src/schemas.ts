@@ -12,11 +12,13 @@ export const summary = z.strictObject({
   state,
   needsReply: z.boolean(),
 });
+
 export const parent = { threadId: id };
 export const page = {
   cursor: z.string().max(512).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 };
+
 export const nextCursor = z.string().nullable();
 export const replyText = z.string().trim().min(1).max(30000);
 export const write = z.strictObject({

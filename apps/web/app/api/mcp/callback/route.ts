@@ -1,8 +1,10 @@
-import { identity } from "@/lib/workspace/session";
 import { finish } from "@/lib/mcp/store";
+import { identity } from "@/lib/workspace/session";
+
 export async function GET(req: Request) {
   const who = await identity();
   if (!who?.owner) return new Response(null, { status: 403 });
+
   const params = new URL(req.url).searchParams;
   let status = "failed";
   try {
@@ -16,6 +18,7 @@ export async function GET(req: Request) {
   } catch {
     /* No OAuth error details in redirects. */
   }
+
   return new Response(null, {
     status: 303,
     headers: {

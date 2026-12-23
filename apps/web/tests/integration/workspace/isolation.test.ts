@@ -1,9 +1,12 @@
-import { createTenant } from "../support/fixtures";
-import { test, assert, expect } from "vitest";
 import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
-import { db, scoped } from "@/lib/db";
+import { test, assert, expect } from "vitest";
+
 import { messages, notes, settlements, channels } from "@/db/schema";
+import { db, scoped } from "@/lib/db";
+
+import { createTenant } from "../support/fixtures";
 
 test("runtime role isolates tenant rows and transaction scopes", async () => {
   const tenant = await createTenant();
@@ -14,6 +17,7 @@ test("runtime role isolates tenant rows and transaction scopes", async () => {
       (await runtime.select({ tenant: table.tenantId }).from(table)).length,
       0,
     );
+
     assert.strictEqual(
       (
         await scoped(other, (tx) =>
@@ -23,6 +27,7 @@ test("runtime role isolates tenant rows and transaction scopes", async () => {
       0,
     );
   }
+
   const thread = randomUUID();
   await expect(
     scoped(other, (tx) =>
@@ -31,11 +36,13 @@ test("runtime role isolates tenant rows and transaction scopes", async () => {
         .values({ tenantId: tenant, thread, body: "test", author: "test" }),
     ),
   ).rejects.toMatchObject({ cause: { code: "42501" } });
+
   await expect(
     scoped(tenant, async (tx) => {
       await tx
         .insert(notes)
         .values({ tenantId: tenant, thread, body: "test", author: "test" });
+
       assert.strictEqual(
         (
           await tx
@@ -45,9 +52,11 @@ test("runtime role isolates tenant rows and transaction scopes", async () => {
         ).length,
         1,
       );
+
       throw Error("rollback fixture");
     }),
   ).rejects.toThrow("rollback fixture");
+
   assert.strictEqual(
     (await runtime.select({ id: notes.id }).from(notes)).length,
     0,

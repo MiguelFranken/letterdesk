@@ -1,32 +1,37 @@
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+
 import {
   mcpConnectors as servers,
   connectorAudit,
   membership,
   type ToolPolicy,
 } from "@/db/schema";
+
 import { scoped, type Transaction } from "../db";
+import { checkDraftAccess } from "../drafts/scope";
 import { seal, unseal } from "../workspace/vault";
+import { readServer, type Call } from "./client";
 import {
   credentials,
   destination,
   environment,
   type Server,
 } from "./credentials";
-import { readServer, type Call } from "./client";
 import { checkDestination } from "./network";
-import { checkDraftAccess } from "../drafts/scope";
-import { z } from "zod";
 
 type Attempt = {
   pending?: { state: string; user: string; expires: number; initial?: boolean };
 };
+
 export type Actor = { tenant: string; userId: string };
 const kind = (row: Server) => "connector:" + row.environment + ":" + row.id;
 const encrypt = (row: Server, data: Attempt) =>
   seal(row.tenantId, kind(row), data);
+
 const decrypt = (row: Server) =>
   unseal(row.tenantId, kind(row), row.config) as Attempt;
+
 const matches = (who: Actor, id: string) =>
   and(
     eq(servers.tenantId, who.tenant),
@@ -34,6 +39,7 @@ const matches = (who: Actor, id: string) =>
     eq(servers.environment, environment()),
     eq(servers.provider, "connect"),
   );
+
 export async function member(tx: Transaction, who: Actor, admin = false) {
   const [m] = await tx
     .select()
@@ -44,9 +50,12 @@ export async function member(tx: Transaction, who: Actor, admin = false) {
         eq(membership.userId, who.userId),
       ),
     );
+
   if (!m || (admin && !m.owner)) throw Error("Forbidden");
+
   return m;
 }
+
 async function audit(
   tx: Transaction,
   who: Actor,
@@ -60,6 +69,7 @@ async function audit(
     event,
   });
 }
+
 async function locked(tx: Transaction, who: Actor, id: string, admin = true) {
   await member(tx, who, admin);
   const [row] = await tx
@@ -67,9 +77,12 @@ async function locked(tx: Transaction, who: Actor, id: string, admin = true) {
     .from(servers)
     .where(matches(who, id))
     .for("update");
+
   if (!row) throw Error("Unknown connector");
+
   return row;
 }
+
 async function save(
   tx: Transaction,
   who: Actor,
@@ -81,11 +94,14 @@ async function save(
     .update(servers)
     .set({ ...patch, updated: new Date(), version: crypto.randomUUID() })
     .where(matches(who, row.id));
+
   await audit(tx, who, row.id, event);
 }
+
 export async function list(who: Actor, admin = false) {
   return scoped(who.tenant, async (tx) => {
     await member(tx, who, admin);
+
     return tx
       .select({
         id: servers.id,
@@ -107,12 +123,15 @@ export async function list(who: Actor, admin = false) {
       .orderBy(servers.name);
   });
 }
+
 type NewServer = {
   name: string;
   url: string;
 };
+
 export async function begin(who: Actor, input: NewServer | string) {
   const id = typeof input === "string" ? input : crypto.randomUUID();
+
   return scoped(who.tenant, async (tx) => {
     await member(tx, who, true);
     if (typeof input !== "string") {
@@ -129,6 +148,7 @@ export async function begin(who: Actor, input: NewServer | string) {
         config: "",
       });
     }
+
     const row = await locked(tx, who, id);
     const state = id + "." + crypto.randomUUID();
     const data: Attempt = {
@@ -139,11 +159,13 @@ export async function begin(who: Actor, input: NewServer | string) {
         expires: Date.now() + 600000,
       },
     };
+
     try {
       const callback = new URL(
         "/api/mcp/callback",
         process.env.BETTER_AUTH_URL,
       );
+
       callback.searchParams.set("state", state);
       const url = await credentials(row, who.userId).start(callback.href);
       await checkDestination(url.url);
@@ -158,6 +180,7 @@ export async function begin(who: Actor, input: NewServer | string) {
         },
         "authorization.started",
       );
+
       return url;
     } catch {
       await save(
@@ -167,10 +190,12 @@ export async function begin(who: Actor, input: NewServer | string) {
         { status: "failed", config: "" },
         "authorization.failed",
       );
+
       return null;
     }
   });
 }
+
 async function discover(
   row: Server,
   who: Actor,
@@ -181,8 +206,10 @@ async function discover(
   const reviewed =
     call &&
     row.tools.some((t) => t.name === call.name && t.reviewedRead && t.readOnly);
+
   return readServer(row.url, bearer, call, reviewed, chatOnly);
 }
+
 function policies(
   tools: Awaited<ReturnType<typeof readServer>>["tools"],
   previous: ToolPolicy[],
@@ -192,12 +219,14 @@ function policies(
     const old = previous.find((p) => p.name === t.name);
     const reviewedRead =
       old?.reviewedRead === true && t.annotations?.readOnlyHint === undefined;
+
     const readOnly = t.annotations?.readOnlyHint ?? reviewedRead;
     // Refreshes must never silently expand an existing allowlist.
     const mode =
       old?.mode === "allow" && !readOnly
         ? "off"
         : (old?.mode ?? (initial ? (readOnly ? "allow" : "chat") : "off"));
+
     return {
       name: t.name,
       readOnly,
@@ -206,8 +235,10 @@ function policies(
     } satisfies ToolPolicy;
   });
 }
+
 export async function finish(who: Actor, state: string, denied = false) {
   const id = z.uuid().parse(state.split(".")[0]);
+
   return scoped(who.tenant, async (tx) => {
     const row = await locked(tx, who, id);
     const data = decrypt(row);
@@ -218,9 +249,11 @@ export async function finish(who: Actor, state: string, denied = false) {
       data.pending.state !== state
     )
       throw Error("Invalid state");
+
     try {
       if (denied || data.pending.expires < Date.now())
         throw Error("Invalid authorization");
+
       const { tools } = await discover(row, who);
       await save(
         tx,
@@ -233,6 +266,7 @@ export async function finish(who: Actor, state: string, denied = false) {
         },
         "authorization.completed",
       );
+
       return true;
     } catch {
       await save(
@@ -242,10 +276,12 @@ export async function finish(who: Actor, state: string, denied = false) {
         { status: "failed", config: "" },
         "authorization.failed",
       );
+
       return false;
     }
   });
 }
+
 export const changeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.enum(["test", "disable", "remove"]), id: z.uuid() }),
   z.object({
@@ -263,24 +299,33 @@ export const changeSchema = z.discriminatedUnion("kind", [
       .max(500),
   }),
 ]);
+
 export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
   return scoped(who.tenant, async (tx) => {
     const row = await locked(tx, who, input.id);
     if (input.kind === "configure") {
       if (row.version !== input.version) throw Error("Stale settings");
+
       const tools = row.tools.map((t) => {
         const mode = input.modes.find((x) => x.name === t.name)?.mode ?? "off";
         if (mode === "allow" && !t.readOnly) throw Error("Approval required");
+
         return { ...t, mode };
       });
+
       await save(tx, who, row, { name: input.name, tools }, "configured");
+
       return "Permissions saved.";
     }
+
     if (input.kind === "disable") {
       if (row.status !== "connected") throw Error("Not connected");
+
       await save(tx, who, row, { status: "disabled" }, "disabled");
+
       return "Connector disabled.";
     }
+
     if (input.kind === "remove") {
       let revoked = false;
       try {
@@ -288,22 +333,28 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
       } catch {
         /* remote grant may have expired */
       }
+
       if (!revoked && row.provider === "connect" && row.status !== "failed") {
         await save(tx, who, row, { status: "disabled" }, "revoke.failed");
+
         return "Disabled. Revocation failed. Retry removal.";
       }
+
       await tx.delete(servers).where(matches(who, row.id));
       await audit(tx, who, row.id, revoked ? "revoked" : "removed.locally");
+
       return revoked
         ? "Connector removed."
         : "Removed locally. Revoke remaining access at the provider.";
     }
+
     if (
       !["disabled", "connected", "reauthorization-required"].includes(
         row.status,
       )
     )
       throw Error("Authorize first");
+
     try {
       const { tools } = await discover(row, who);
       await save(
@@ -317,6 +368,7 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
         },
         "tested",
       );
+
       return "Connected. Tools refreshed.";
     } catch {
       await save(
@@ -326,10 +378,12 @@ export async function manage(who: Actor, input: z.infer<typeof changeSchema>) {
         { status: "reauthorization-required" },
         "test.failed",
       );
+
       return "Connection failed. Reconnect and try again.";
     }
   });
 }
+
 export async function invoke(
   who: Actor,
   id: string,
@@ -343,16 +397,20 @@ export async function invoke(
       if (!settings.connectorIds.includes(id) || call?.approved)
         throw Error("Forbidden");
     }
+
     const row = await locked(tx, who, id, false);
     if (row.status !== "connected" || version !== row.version)
       throw Error("Connector unavailable");
+
     const enabled = row.tools.filter((t) =>
       drafting ? t.mode === "allow" && t.readOnly : t.mode !== "off",
     );
+
     const chatOnly =
       !drafting &&
       !!call &&
       enabled.some((t) => t.mode === "chat" && t.name === call.name);
+
     if (
       call &&
       !chatOnly &&
@@ -363,6 +421,7 @@ export async function invoke(
       )
     )
       throw Error("Approval required");
+
     try {
       const result = await discover(row, who, call, chatOnly);
       await audit(
@@ -377,6 +436,7 @@ export async function invoke(
               : "tool.read"
             : "discovery",
       );
+
       return {
         ...result,
         tools: result.tools.filter((t) =>
@@ -398,6 +458,7 @@ export async function invoke(
           "access.failed",
         );
       else await audit(tx, who, id, "tool.failed");
+
       return null;
     }
   });

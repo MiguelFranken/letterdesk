@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronDown, Tag } from "lucide-react";
-import { Button } from "@letterdesk/ui/components/button";
+import { useState, useTransition } from "react";
+
 import { editDecision } from "@/app/actions/decision-actions";
 import {
   type Catalog,
@@ -13,6 +13,7 @@ import {
   labels,
   levels,
 } from "@/lib/decisions/types";
+import { Button } from "@letterdesk/ui/components/button";
 
 type Props = { catalog: Catalog; thread: string };
 
@@ -122,8 +123,10 @@ export function ThreadDecisions({
   ) {
     if (field === "settle" && action === "accept") {
       settle();
+
       return;
     }
+
     start(async () => {
       try {
         const saved = await editDecision({
@@ -133,6 +136,7 @@ export function ThreadDecisions({
           value,
           version: record?.version ?? null,
         });
+
         setNotice(saved ? "" : "Thread changed. Review the latest values.");
         refresh?.();
       } catch {
@@ -197,6 +201,7 @@ export function ThreadDecisions({
 export function priorityOptions(catalog: Catalog) {
   return ["none", ...levels.toReversed()].map((value) => {
     const label = display(catalog, "priority", value === "none" ? null : value);
+
     return {
       value,
       label,
@@ -242,11 +247,13 @@ function ValuePicker({
             ),
           })),
       ];
+
   const current = options.find((option) => option.value === (value ?? "none"));
 
   function select(next: string) {
     setOpen(false);
     if (busy) return;
+
     choose(next === "none" ? null : next);
   }
 
@@ -281,7 +288,9 @@ function ValuePicker({
             onKeyDown={(event) => {
               if (!priority || event.metaKey || event.ctrlKey || event.altKey)
                 return;
+
               if (!/^[0-4]$/.test(event.key)) return;
+
               event.preventDefault();
               select(options[Number(event.key)].value);
             }}

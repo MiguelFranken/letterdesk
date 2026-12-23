@@ -1,13 +1,17 @@
 import { expect, vi, it, afterEach } from "vitest";
+
 import workspace from "@/agent/connections/workspace";
 import { context } from "@/agent/lib/context";
+
 vi.mock("@/agent/lib/context", () => ({
   context: vi.fn<typeof context>(),
 }));
+
 vi.mock("eve/connections", async (orig) => ({
   ...(await orig<typeof import("eve/connections")>()),
   defineDynamic: (fn: unknown) => fn,
 }));
+
 afterEach(() => vi.unstubAllEnvs());
 it("filters the live Eve catalog and enforces chat permissions", async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://desk.example.org");
@@ -18,6 +22,7 @@ it("filters the live Eve catalog and enforces chat permissions", async () => {
     principalType: "user",
     attributes: { scope },
   };
+
   const resolve = workspace as unknown as (ctx: unknown) => Promise<
     Record<
       string,
@@ -34,10 +39,12 @@ it("filters the live Eve catalog and enforces chat permissions", async () => {
       }
     >
   >;
+
   const ctx = {
     session: { id: "session", auth: { current } },
     memo: (_: unknown, load: () => unknown) => load(),
   };
+
   const id = "01234567-89ab-4cde-8fed-0123456789ab";
   vi.mocked(context).mockResolvedValue([
     {
@@ -54,6 +61,7 @@ it("filters the live Eve catalog and enforces chat permissions", async () => {
     },
     { id: "empty", tools: [] },
   ]);
+
   const result = await resolve(ctx);
   const [slug] = Object.keys(result);
   expect(Object.keys(result)).toEqual(["mcp-" + id.replaceAll("-", "")]);
@@ -63,27 +71,34 @@ it("filters the live Eve catalog and enforces chat permissions", async () => {
     instanceKey: id + ":v1",
     tools: { allow: ["read", "modify", "edit", "find_workshops"] },
   });
+
   expect(conn.approval.request({ toolName: slug + "__modify" })).toBe(
     "not-applicable",
   );
+
   expect(conn.approval.request({ toolName: slug + "__read" })).toBe(
     "not-applicable",
   );
+
   expect(conn.approval.request({ toolName: slug + "__find_workshops" })).toBe(
     "user-approval",
   );
+
   expect(conn.approval.request({ toolName: slug + "__edit" })).toBe(
     "user-approval",
   );
+
   expect(conn.approval.request({ toolName: slug + "__hidden" })).toBe("denied");
   expect(
     conn.approval.prompt({ toolName: slug + "__edit", input: { quantity: 1 } }),
   ).toContain("quantity");
+
   const answer = (principal: typeof current) =>
     conn.approval.response({
       request: { principal: current },
       response: { principal },
     }).status;
+
   expect(answer(current)).toBe("allowed");
   expect(answer({ ...current, principalId: "workspace.pat" })).toBe("rejected");
   expect(answer({ ...current, principalId: "another.alex" })).toBe("rejected");

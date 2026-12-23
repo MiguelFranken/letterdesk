@@ -1,16 +1,16 @@
 "use client";
 
-import * as React from "react";
 import {
   MessageScroller as MessageScrollerPrimitive,
   useMessageScroller,
   useMessageScrollerScrollable,
   useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller";
-import { cn } from "@letterdesk/ui/lib/utils";
+import { ArrowDownIcon } from "lucide-react";
+import * as React from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
-import { ArrowDownIcon } from "lucide-react";
+import { cn } from "@letterdesk/ui/lib/utils";
 
 function MessageScrollerProvider(
   props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>,

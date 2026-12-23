@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+
 import { defineConfig } from "vitest/config";
 
 if (process.env.CI || process.env.VERCEL)
@@ -16,6 +17,7 @@ if (!credentials.some((key) => process.env[key])) {
     }
   }
 }
+
 if (!credentials.some((key) => process.env[key]))
   throw Error("Set AI_GATEWAY_API_KEY or refresh the local Vercel OIDC token.");
 

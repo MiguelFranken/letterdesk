@@ -1,13 +1,17 @@
-import { test, assert } from "vitest";
 import { createHmac } from "node:crypto";
+
+import { test, assert } from "vitest";
+
 import { verifyBridge } from "@/lib/channels/ingress";
 
 test("bridge rejects unsigned, altered, stale and malformed payloads before database access", async () => {
   const secret = "fixture".repeat(8);
+
   function post(body: string, time = Date.now(), signed = body) {
     const signature = createHmac("sha256", secret)
       .update(time + "." + signed)
       .digest("hex");
+
     return verifyBridge(
       new Request("https://example.org", {
         method: "POST",
@@ -25,6 +29,7 @@ test("bridge rejects unsigned, altered, stale and malformed payloads before data
       },
     );
   }
+
   assert.strictEqual(await post("{}", Date.now(), "tampered"), 401);
   assert.strictEqual(await post("{}", Date.now() - 400000), 401);
   assert.strictEqual(await post("{}"), 422);
@@ -38,9 +43,11 @@ test("bridge rejects unsigned, altered, stale and malformed payloads before data
     parent: null,
     createdAt: new Date().toISOString(),
   };
+
   assert.strictEqual(
     await post(JSON.stringify({ ...event, recipient: "other@example.org" })),
     403,
   );
+
   assert.deepEqual(await post(JSON.stringify(event)), event);
 });

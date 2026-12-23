@@ -1,15 +1,19 @@
-import { afterEach, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+
+import { afterEach, it, expect, vi } from "vitest";
+
 import {
   credentials,
   environment,
   subject,
   type Server,
 } from "@/lib/mcp/credentials";
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
+
 it("provisions by URL with the installed Connect adapter, then revalidates one subject for different members", async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://desk.example.org");
   vi.stubEnv(
@@ -20,6 +24,7 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
       ).toString("base64url") +
       ".test",
   );
+
   const row = {
     environment: environment(),
     provider: "connect",
@@ -28,6 +33,7 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
     providerUid: "oauth/ld-test",
     url: "https://tools.example.org/mcp",
   } as Server;
+
   const callback = "https://desk.example.org/api/mcp/callback?state=test";
   const calls: string[] = [];
   const bodies: Record<string, unknown>[] = [];
@@ -43,28 +49,35 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
         { error: { code: "not_found", message: "Not found" } },
         { status: 404 },
       );
+
     if (path.endsWith("/managed/oauth")) {
       return Response.json({ id: "scl_test" });
     }
+
     if (path.endsWith("/authorize/scl_test")) {
       return Response.json({
         url: "https://connect.vercel.com/authorize",
         deviceCode: "ABCD",
       });
     }
+
     if (path.endsWith("/token/scl_test"))
       return Response.json({
         token: "opaque",
         expiresAt: Date.now() + 3600000,
       });
+
     if (init.method === "DELETE") return new Response(null, { status: 204 });
+
     throw Error("Unexpected request");
   });
+
   const owner = credentials(row, "owner");
   expect(await owner.start(callback)).toEqual({
     url: "https://connect.vercel.com/authorize",
     code: "ABCD",
   });
+
   expect(await owner.access()).toBe("opaque");
   expect(await credentials(row, "member").access()).toBe("opaque");
   expect(await owner.revoke()).toBe(true);
@@ -72,6 +85,7 @@ it("provisions by URL with the installed Connect adapter, then revalidates one s
     serverUrl: row.url,
     projectUid: row.providerUid,
   });
+
   expect(bodies[2].returnUrl).toBe(callback);
   expect(subjects).toEqual(Array(5).fill(subject(row)));
   expect(subject(row).type).toBe("user");

@@ -1,5 +1,6 @@
-import type { Policy } from "./policy";
 import type { DecisionQuestion } from "eve/ai";
+
+import type { Policy } from "./policy";
 
 export type Choice = Extract<DecisionQuestion, { type: "choice" }>;
 
@@ -62,6 +63,7 @@ export function topicQuestion(tags: Policy["tags"], hasTopic: boolean) {
   for (const [index, tag] of tags.entries()) {
     criteria["tag" + index] = tag.name;
   }
+
   if (hasTopic) criteria.keep = "Same topic or just thanking support.";
 
   return choose(

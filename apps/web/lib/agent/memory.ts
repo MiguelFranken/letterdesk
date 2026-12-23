@@ -1,13 +1,15 @@
-import { modelFor } from "./models";
 import { get, put } from "@vercel/blob";
 import { generateText, Output } from "ai";
 import { z } from "zod";
+
+import { modelFor } from "./models";
 
 export const memoryText = z.string().max(12000);
 const documentSchema = z.object({
   text: memoryText,
   recent: z.array(z.uuid()).max(100),
 });
+
 export type Memory = z.infer<typeof documentSchema> & { revision: string };
 
 export function configured() {
@@ -15,6 +17,7 @@ export function configured() {
     process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID,
   );
 }
+
 function path(tenant: string, team: string) {
   return `memory/v1/${z.uuid().parse(tenant)}/${z.uuid().parse(team)}.json`;
 }
@@ -28,8 +31,10 @@ export async function readMemory(
     useCache: false,
     abortSignal: AbortSignal.timeout(3000),
   });
+
   if (!result) return { text: "", recent: [], revision: "" };
   if (result.statusCode !== 200) throw Error("Unexpected memory response");
+
   return {
     ...documentSchema.parse(await new Response(result.stream).json()),
     revision: result.blob.etag,
@@ -49,11 +54,13 @@ export async function saveMemory(tenant: string, team: string, data: Memory) {
       abortSignal: AbortSignal.timeout(5000),
     },
   );
+
   return result.etag;
 }
 
 export async function guidance(tenant: string, team: string) {
   if (!configured()) return;
+
   try {
     return (await readMemory(tenant, team)).text || undefined;
   } catch {
@@ -69,8 +76,10 @@ export async function learn(
   draft?: string,
 ) {
   if (!configured() || draft?.trim() === sent.trim()) return;
+
   const current = await readMemory(tenant, team);
   if (current.recent.includes(id) || current.text.length >= 12000) return;
+
   const { output } = await generateText({
     model: modelFor("generation"),
     abortSignal: AbortSignal.timeout(45000),
@@ -82,6 +91,7 @@ export async function learn(
     }),
     output: Output.object({ schema: z.object({ lesson: z.string() }) }),
   });
+
   const lesson = output.lesson.trim();
   if (
     !lesson ||
@@ -90,8 +100,10 @@ export async function learn(
     current.text.includes(lesson)
   )
     return;
+
   const text = [current.text, "- " + lesson].filter(Boolean).join("\n");
   if (text.length > 12000) return;
+
   // Never replay a stale suggestion over an owner's edit.
   await saveMemory(tenant, team, {
     text,

@@ -1,20 +1,25 @@
-import { connectApp } from "../support/oauth";
 import { randomUUID } from "node:crypto";
+
 import { test, vi, expect } from "vitest";
-import { POST } from "@/app/api/auth/[...all]/route";
+
 import {
   confirmAddress,
   onboard,
   changeTeam,
 } from "@/app/actions/team-actions";
+import { POST } from "@/app/api/auth/[...all]/route";
 import { identity } from "@/lib/workspace/session";
+
+import { connectApp } from "../support/oauth";
 
 const headers = vi.hoisted(() => vi.fn<() => Headers>());
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn<(path: string) => void>(),
 }));
+
 vi.mock("next/headers", () => ({ headers }));
 const origin = "http://localhost:3000";
+
 function request(path: string, body: object, source = origin) {
   return POST(
     new Request(origin + "/api/auth/" + path, {
@@ -28,6 +33,7 @@ function request(path: string, body: object, source = origin) {
     }),
   );
 }
+
 test("registration requires a confirmed address before onboarding and sign-out revokes access", async () => {
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("BETTER_AUTH_SECRET", randomUUID());
@@ -38,16 +44,19 @@ test("registration requires a confirmed address before onboarding and sign-out r
     password: randomUUID(),
     name: "Owner",
   };
+
   const fetchMail = vi.fn<
     (url: unknown, options: RequestInit) => Promise<Response>
   >(async (_url: unknown, _options: RequestInit) =>
     Response.json({ id: randomUUID() }),
   );
+
   vi.stubGlobal("fetch", fetchMail);
   expect(
     (await request("sign-up/email", credentials, "https://other.example.org"))
       .status,
   ).toBe(403);
+
   expect((await request("sign-up/email", credentials)).status).toBe(200);
   expect(fetchMail).toHaveBeenCalledTimes(1);
   const mail = JSON.parse(String(fetchMail.mock.calls[0][1].body));
@@ -62,6 +71,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
     .getSetCookie()
     .map((v) => v.split(";")[0])
     .join("; ");
+
   headers.mockReturnValue(new Headers({ cookie }));
   expect(await identity()).toBeNull();
   expect(await onboard({ mode: "create", name: "Support" })).toBe(true);
@@ -70,6 +80,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
   await connectApp(origin, cookie, who!.userId, who!.tenant);
   const { issue, revoke } =
     await import("@/app/settings/access/access-actions");
+
   const { apiKeys } = await import("@/db/schema");
   const { scoped } = await import("@/lib/db");
   const { authenticate } = await import("@/lib/api/access");
@@ -80,6 +91,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
   const req = new Request(origin, {
     headers: { authorization: "Bearer " + secret },
   });
+
   expect(await authenticate(req)).toMatchObject({ tenant: who!.tenant });
   const [key] = await scoped(who!.tenant, (tx) => tx.select().from(apiKeys));
   await revoke("key", key.id);
@@ -91,9 +103,11 @@ test("registration requires a confirmed address before onboarding and sign-out r
     fetch: async (input, init) => {
       const request = new Request(input, init);
       request.headers.set("origin", origin);
+
       return rpc(request);
     },
   });
+
   expect((await client.threads.list({})).items).toEqual([]);
   await connectApp(origin, cookie, who!.userId, who!.tenant, true);
   const { roster } = await import("@/lib/workspace/teams");
@@ -102,10 +116,12 @@ test("registration requires a confirmed address before onboarding and sign-out r
     team: who!.team,
     email: "member@example.org",
   };
+
   fetchMail.mockRejectedValueOnce(Error("offline"));
   await expect(changeTeam(invite)).rejects.toThrow(
     "Invitation delivery failed",
   );
+
   expect((await roster(who!.tenant, true)).invites).toHaveLength(0);
   expect(await changeTeam(invite)).toBe(true);
   expect((await roster(who!.tenant, true)).invites).toHaveLength(1);
@@ -116,6 +132,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
       body: "{}",
     }),
   );
+
   expect(logout.ok).toBe(true);
   expect(await identity()).toBeNull();
 });
@@ -127,5 +144,6 @@ test("auth endpoints reject unlisted flows and invalid signup names before sendi
     (await request("sign-up/email", { name: " ", email: "test@example.org" }))
       .status,
   ).toBe(400);
+
   expect(await confirmAddress("")).toBe(false);
 });

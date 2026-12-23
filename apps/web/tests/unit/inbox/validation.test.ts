@@ -1,6 +1,9 @@
-import { test, assert } from "vitest";
 import { randomUUID } from "node:crypto";
+
+import { test, assert } from "vitest";
+
 import { inbound, replyInput, emailEvent } from "@/lib/inbox/validation";
+
 test("validate mailbox, timestamp and threading headers", () => {
   const m = {
     id: randomUUID(),
@@ -12,6 +15,7 @@ test("validate mailbox, timestamp and threading headers", () => {
     messageId: null,
     createdAt: new Date().toISOString(),
   };
+
   assert.ok(inbound.safeParse(m).success);
   for (const change of [
     { sender: "bad" },
@@ -21,6 +25,7 @@ test("validate mailbox, timestamp and threading headers", () => {
   ])
     assert.strictEqual(inbound.safeParse({ ...m, ...change }).success, false);
 });
+
 test("validate reply IDs, length and normalized body", () => {
   const m = { thread: randomUUID(), id: randomUUID(), text: " Hi " };
   assert.strictEqual(replyInput.parse(m).text, "Hi");
@@ -34,6 +39,7 @@ test("validate reply IDs, length and normalized body", () => {
       replyInput.safeParse({ ...m, ...change }).success,
       false,
     );
+
   assert.strictEqual(
     emailEvent.safeParse({ type: "email.received", data: { email_id: "bad" } })
       .success,

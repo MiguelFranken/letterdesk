@@ -1,10 +1,12 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+
 import {
   decisionPolicies,
   threadDecisions,
   decisionJobs,
   messages,
 } from "@/db/schema";
+
 import type { Transaction } from "../db";
 import { defaults, type Policy } from "./policy";
 import type { Metadata } from "./types";
@@ -12,7 +14,9 @@ import type { Metadata } from "./types";
 export async function policyFor(tx: Transaction) {
   const [p] = await tx.select().from(decisionPolicies);
   if (!p) return { config: defaults, version: null };
+
   const { topic, priority, settle, tags, zone } = p.config;
+
   return {
     config: { topic, priority, settle, tags, zone },
     version: p.version,
@@ -24,12 +28,14 @@ export async function metadata(tx: Transaction, thread: string) {
     .select()
     .from(threadDecisions)
     .where(eq(threadDecisions.thread, thread));
+
   return { version: row?.version ?? null, data: row?.data ?? {} };
 }
 
 export async function catalog(tx: Transaction) {
   const { config, version } = await policyFor(tx);
   const records = await tx.select().from(threadDecisions);
+
   return {
     version,
     tags: config.tags.map(({ id, name, color, archived }) => ({
@@ -70,6 +76,7 @@ export async function invalidate(tx: Transaction, thread: string) {
         inArray(decisionJobs.status, ["queued", "running", "scheduled"]),
       ),
     );
+
   await clearSuggestions(tx, thread);
 }
 
@@ -77,6 +84,7 @@ export async function invalidate(tx: Transaction, thread: string) {
 // (value: null) and applied decisions, and only rotate affected versions.
 function clearSuggestions(tx: Transaction, thread?: string) {
   const { data } = threadDecisions;
+
   return tx
     .update(threadDecisions)
     .set({
@@ -108,15 +116,19 @@ export async function replacePolicy(
       target: decisionPolicies.tenantId,
       set: { config, version },
     });
+
   await tx
     .update(decisionJobs)
     .set({ status: "superseded" })
     .where(inArray(decisionJobs.status, ["queued", "running", "scheduled"]));
+
   await tx
     .update(messages)
     .set({ autoSettlement: null })
     .where(isNotNull(messages.autoSettlement));
+
   await clearSuggestions(tx);
+
   return version;
 }
 

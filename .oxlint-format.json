@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "jsPlugins": ["./tooling/spacing.mjs"],
+  "rules": {
+    "letterdesk/module-spacing": "error",
+    "one-var": ["error", "never"]
+  },
+  "ignorePatterns": [
+    "**/drizzle/**",
+    "**/coverage/**",
+    "**/.next/**",
+    ".agents/**",
+    "**/next-env.d.ts"
+  ]
+}

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import {
   ChartNoAxesColumnIncreasing,
@@ -13,9 +12,12 @@ import {
   Tag,
   X,
 } from "lucide-react";
+import Link from "next/link";
+
+import { type Catalog, type InboxFilters } from "@/lib/decisions/types";
 import { Button } from "@letterdesk/ui/components/button";
 import { cn } from "@letterdesk/ui/lib/utils";
-import { type Catalog, type InboxFilters } from "@/lib/decisions/types";
+
 import { priorityOptions } from "../conversation/thread-decisions";
 
 type Props = {
@@ -34,6 +36,7 @@ type Group = {
 
 const row =
   "flex min-h-[34px] cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-ui outline-none data-highlighted:bg-selected data-popup-open:bg-selected pointer-coarse:min-h-10";
+
 const panel =
   "rounded-xl border border-input bg-elevated p-1.5 text-body shadow-lg outline-none";
 
@@ -55,6 +58,7 @@ function groups(channels: string[], catalog?: Catalog): Group[] {
       options: channels.map((address) => ({ value: address, label: address })),
     },
   ];
+
   if (!catalog) return result;
 
   result.push({
@@ -63,6 +67,7 @@ function groups(channels: string[], catalog?: Catalog): Group[] {
     icon: <ChartNoAxesColumnIncreasing size={16} />,
     options: priorityOptions(catalog),
   });
+
   result.push({
     field: "topic",
     name: "Category",
@@ -81,6 +86,7 @@ function groups(channels: string[], catalog?: Catalog): Group[] {
       { value: "none", label: "Unclassified" },
     ],
   });
+
   return result;
 }
 
@@ -170,6 +176,7 @@ function FilterGroup({
       </Menu.Portal>
     </Menu.SubmenuRoot>
   );
+
   return searchable ? (
     <Menu.FilterProvider>{submenu}</Menu.FilterProvider>
   ) : (
@@ -183,6 +190,7 @@ export function FilterMenu({
   ...props
 }: Props & { channels: string[]; demo: boolean }) {
   const active = Object.values(props.filters).some(Boolean);
+
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -231,13 +239,16 @@ export function FilterMenu({
 
 export function FilterChips({ filters, catalog, onChange }: Props) {
   if (!Object.values(filters).some(Boolean)) return null;
+
   return (
     <div className="mx-4 mb-2 flex flex-wrap gap-1">
       {groups([], catalog).map(({ field, name, options }) => {
         const value = filters[field];
         if (!value) return null;
+
         const label =
           options.find((option) => option.value === value)?.label ?? value;
+
         return (
           <button
             key={field}

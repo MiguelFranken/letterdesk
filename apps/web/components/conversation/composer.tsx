@@ -1,12 +1,11 @@
-import { useState, useTransition } from "react";
-
-import { type NoteEditor } from "./internal-note";
-
-import { cn } from "@letterdesk/ui/lib/utils";
 import { Reply, ArrowUp, Lock, LoaderCircle } from "lucide-react";
+import { useState, useTransition } from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
+import { cn } from "@letterdesk/ui/lib/utils";
+
+import { type NoteEditor } from "./internal-note";
 
 export function Composer({
   internal,
@@ -34,6 +33,7 @@ export function Composer({
   const canSubmit = privateMode
     ? Boolean(internal.body.trim())
     : enabled && Boolean(draft.trim());
+
   const replyLabel = demo ? "Simulate reply" : "Send reply";
   const submitLabel = privateMode ? "Add note" : replyLabel;
   const status = demo ? "Demo only · nothing will be sent" : note;
@@ -43,8 +43,10 @@ export function Composer({
     if (pending || !canSubmit) return;
     if (!privateMode) {
       send();
+
       return;
     }
+
     save(async () => {
       setNoteError(false);
       try {
