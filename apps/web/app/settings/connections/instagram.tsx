@@ -158,8 +158,11 @@ export function InstagramSettings({
           <div className="grid gap-3 border-t pt-4">
             <h3 className="font-medium">Message recovery</h3>
             <p className="text-muted-foreground">
-              Check for missed text messages every two minutes while the inbox
-              is open. Enabling this also checks the last 30 minutes. Workspace
+              Check for missed text messages every two minutes{" "}
+              {process.env.CRON_SECRET
+                ? "in the background"
+                : "while the inbox is open"}
+              . Enabling this also checks the last 30 minutes. Workspace
               automations apply.
             </p>
             <form
