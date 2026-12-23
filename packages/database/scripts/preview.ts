@@ -7,24 +7,16 @@ import { Client } from "pg";
 import { z } from "zod";
 
 import { checkHistory, migrationsFolder } from "../src/history";
+import {
+  project,
+  parent,
+  preview,
+  previewExpiry,
+  validateExpiry,
+} from "../src/preview";
 import { verifyGrants, verifyProjection } from "../src/verify";
 
-const project = "winter-water-55783147";
-const parent = "br-jolly-lab-bhlj2kfs";
 const database = "letterdesk_preview";
-const lifetime = 24 * 60 * 60 * 1000;
-
-const preview = z.object({
-  id: z.string().regex(/^br-/),
-  name: z.string(),
-  project_id: z.literal(project),
-  // Schema-only branches can be detached roots after the copy completes.
-  parent_id: z.literal(parent).nullish(),
-  created_at: z.string(),
-  init_source: z.literal("parent-schema"),
-  default: z.literal(false),
-  expires_at: z.string(),
-});
 
 function neon(...args: Array<string>) {
   // The CLI response can contain passwords, even for branch creation.
@@ -101,18 +93,6 @@ async function prepare(id: string) {
   }
 }
 
-function validateExpiry(branch: z.infer<typeof preview>) {
-  const created = Date.parse(branch.created_at);
-  const expires = Date.parse(branch.expires_at);
-  if (!(
-    expires > Date.now() &&
-    expires <= created + lifetime &&
-    expires <= Date.now() + lifetime
-  )) {
-    throw Error("Invalid Neon preview expiry");
-  }
-}
-
 async function main() {
   const [, , number, action] = process.argv;
   if (
@@ -131,10 +111,6 @@ async function main() {
   const match = branches.find((item) => item.name === name);
   if (match) {
     const branch = preview.parse(match);
-    if (branch.id === parent) {
-      throw Error("Refusing to modify the parent branch");
-    }
-
     if (action === "--close") {
       neon("branches", "delete", branch.id);
       console.log("Closed preview", branch.name);
@@ -151,9 +127,6 @@ async function main() {
   }
 
   // Set the TTL atomically, even if the CI runner dies before setup finishes.
-  const expiry = new Date(Date.now() + lifetime);
-  expiry.setUTCMilliseconds(0);
-
   const response = neon(
     "branches",
     "create",
@@ -163,11 +136,11 @@ async function main() {
     "--name",
     name,
     "--expires-at",
-    expiry.toISOString(),
+    previewExpiry(),
   );
 
   const { branch } = z.object({ branch: preview }).parse(JSON.parse(response));
-  if (branch.name !== name || branch.id === parent) {
+  if (branch.name !== name) {
     throw Error("Unexpected preview branch");
   }
 
