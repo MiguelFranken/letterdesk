@@ -41,20 +41,7 @@ type Turn = {
   attached?: boolean;
 };
 
-export function DraftPanel({
-  ref,
-  suggestion,
-  recipient,
-  enabled,
-  sendReply,
-  servers,
-  thread,
-  subject,
-  open,
-  desktopOnly,
-  demo,
-  close,
-}: {
+type DraftSessionProps = {
   ref: React.Ref<AttachDraft>;
   suggestion?: ReplyDraft;
   recipient: string;
@@ -64,10 +51,60 @@ export function DraftPanel({
   thread: string;
   subject: string;
   open: boolean;
-  desktopOnly: boolean;
   demo: boolean;
+  dismiss: () => void;
+};
+
+export function DraftPanel({
+  messageId,
+  desktopOnly,
+  close,
+  ...session
+}: Omit<DraftSessionProps, "dismiss"> & {
+  messageId: string;
+  desktopOnly: boolean;
   close: () => void;
 }) {
+  function dismiss() {
+    close();
+    document.getElementById("agent-trigger")?.focus();
+  }
+
+  return (
+    <aside
+      id="draft-panel"
+      inert={!session.open}
+      aria-label="Reply agent"
+      className={cn(
+        "agent-pane relative flex min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
+        desktopOnly && "max-md:hidden",
+      )}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          dismiss();
+        }
+      }}
+    >
+      <ResizeHandle side="right" />
+      {/* Keep the measured pane mounted while resetting per-message state. */}
+      <DraftSession key={messageId} {...session} dismiss={dismiss} />
+    </aside>
+  );
+}
+
+function DraftSession({
+  ref,
+  suggestion,
+  recipient,
+  enabled,
+  sendReply,
+  servers,
+  thread,
+  subject,
+  open,
+  demo,
+  dismiss,
+}: DraftSessionProps) {
   const disconnected = servers.filter(
     (s) => s.status === "reauthorization-required",
   );
@@ -131,11 +168,6 @@ export function DraftPanel({
       log.current.scrollTop = log.current.scrollHeight;
     }
   }, [open, turns.length, pending, error, approval]);
-
-  function dismiss() {
-    close();
-    document.getElementById("agent-trigger")?.focus();
-  }
 
   function toggleThread() {
     // Earlier replies and generated cards can contain the entire exchange.
@@ -265,21 +297,7 @@ export function DraftPanel({
     "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-selected px-3.5 py-2 whitespace-pre-wrap wrap-anywhere";
 
   return (
-    <aside
-      id="draft-panel"
-      inert={!open}
-      aria-label="Reply agent"
-      className={cn(
-        "agent-pane relative flex min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
-        desktopOnly && "max-md:hidden",
-      )}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          dismiss();
-        }
-      }}
-    >
-      <ResizeHandle side="right" />
+    <>
       <header className="flex min-h-toolbar items-center gap-2 border-b px-4">
         <h2 className="flex-1 font-medium">Ask AI</h2>
         <IconButton icon={X} label="Close agent" onClick={dismiss} />
@@ -588,6 +606,6 @@ export function DraftPanel({
           </Button>
         </div>
       </form>
-    </aside>
+    </>
   );
 }

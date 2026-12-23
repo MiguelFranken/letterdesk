@@ -24,7 +24,6 @@ import { sync } from "@/app/actions/channel-actions";
 import {
   cancelAutoSettlement,
   addNote,
-  setSettled,
   reply,
 } from "@/app/actions/inbox-actions";
 import { DraftPanel } from "@/components/agent/draft-panel";
@@ -41,6 +40,7 @@ import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
 import { displayAddress } from "@/lib/inbox/mail";
 import { samples } from "@/lib/inbox/samples";
+import type { SettlementChange } from "@/lib/inbox/threads";
 import {
   mailboxOf,
   groupThreads,
@@ -102,6 +102,10 @@ export function Gate({ person }: { person?: { name: string; email: string } }) {
 const emptyNotes: Array<InternalNote> = [];
 const emptyIds: Array<string> = [];
 
+type SettlementMode =
+  | { demo: true; settle?: never }
+  | { demo?: false; settle: (change: SettlementChange) => Promise<boolean> };
+
 export function Desk({
   decisions,
   messages,
@@ -114,12 +118,13 @@ export function Desk({
   suggestions = [],
   notes = emptyNotes,
   onRevision,
+  settle,
   settledIds = emptyIds,
   revision,
   bridge = false,
   webhook,
   servers = [],
-  demo = false,
+  demo,
   exit,
 }: {
   decisions?: Catalog;
@@ -138,9 +143,8 @@ export function Desk({
   bridge?: boolean;
   webhook: boolean;
   servers?: Array<{ id: string; name: string; status?: string }>;
-  demo?: boolean;
   exit?: () => void;
-}) {
+} & SettlementMode) {
   const router = useRouter();
   const [selected, select] = useState<string>();
   const [query, search] = useState("");
@@ -345,7 +349,7 @@ export function Desk({
     startTransition(async () => {
       previewSettlement({ thread: id, settled: closing });
       try {
-        const ok = await setSettled({
+        const ok = await settle({
           thread: id,
           settled: closing,
           received: ms.flatMap((m) => (m.status === "received" ? [m.id] : [])),
@@ -433,7 +437,7 @@ export function Desk({
           channels={channels}
           names={names}
           filters={filters}
-          demo={demo}
+          demo={!!demo}
           filter={(value) => {
             navigation.current++;
             setFilters(value);
@@ -687,7 +691,7 @@ export function Desk({
           )}
           <ThreadEditor
             current={current}
-            demo={demo}
+            demo={!!demo}
             enabled={demo || canReply}
             note={note}
             editing={(id) => {
@@ -743,10 +747,10 @@ export function Desk({
               await reply(current.thread, body, id, current.id, original);
             }
           }}
-          key={current.id}
+          messageId={current.id}
           thread={current.thread}
           subject={current.subject}
-          demo={demo}
+          demo={!!demo}
           open={agent}
           desktopOnly={!selected}
           close={() => setAgent(false)}

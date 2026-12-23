@@ -8,13 +8,17 @@ import {
   HydrationBoundary,
   QueryClientProvider,
   QueryClient,
+  useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import type { DehydratedState } from "@tanstack/react-query";
 import { useState, useCallback, useEffect } from "react";
 
 import { pollInstagram } from "@/app/actions/channel-actions";
+import { setSettled } from "@/app/actions/inbox-actions";
 import type { privateRouter } from "@/lib/api/inbox";
+import { confirmSettlement } from "@/lib/inbox/threads";
+import type { SettlementChange } from "@/lib/inbox/threads";
 
 import { Desk } from "./desk";
 
@@ -47,9 +51,31 @@ function LiveInbox({ account }: { account: Account }) {
     return createTanstackQueryUtils(client);
   });
 
-  const { data, refetch } = useSuspenseQuery(
-    api.inbox.queryOptions({ input: undefined, staleTime: Infinity }),
-  );
+  const cache = useQueryClient();
+  const options = api.inbox.queryOptions({
+    input: undefined,
+    staleTime: Infinity,
+  });
+
+  const { data, refetch } = useSuspenseQuery(options);
+
+  async function settle(change: SettlementChange) {
+    if (!(await setSettled(change))) {
+      return false;
+    }
+
+    // Hydration applies the refreshed route after commit. Bridge that gap
+    // before React drops the preview, without masking the newer snapshot.
+    const { queryKey } = options;
+    await cache.cancelQueries({ queryKey });
+    cache.setQueryData(
+      queryKey,
+      (snapshot) => snapshot && confirmSettlement(snapshot, change),
+      { updatedAt: cache.getQueryState(queryKey)?.dataUpdatedAt },
+    );
+
+    return true;
+  }
 
   const refresh = useCallback(() => {
     // A second revision check must not cancel a slow inbox download.
@@ -81,5 +107,7 @@ function LiveInbox({ account }: { account: Account }) {
     };
   }, [data.recoverInstagram, refresh]);
 
-  return <Desk {...data} account={account} onRevision={refresh} />;
+  return (
+    <Desk {...data} account={account} onRevision={refresh} settle={settle} />
+  );
 }

@@ -51,6 +51,41 @@ export function searchThreads(groups: Array<Array<Message>>, query: string) {
   );
 }
 
+export type SettlementChange = {
+  thread: string;
+  settled: boolean;
+  received: Array<string>;
+};
+
+export function confirmSettlement<
+  T extends { messages: Array<Message>; settledIds: Array<string> },
+>(snapshot: T, change: SettlementChange): T {
+  const { thread, received, settled } = change;
+  if (snapshot.settledIds.includes(thread) === settled) {
+    return snapshot;
+  }
+
+  // A poll may already have delivered a new reply while the action ran.
+  const expected = new Set(received);
+  for (const message of snapshot.messages) {
+    if (message.thread === thread && message.status === "received") {
+      if (!expected.delete(message.id)) {
+        return snapshot;
+      }
+    }
+  }
+
+  if (expected.size) {
+    return snapshot;
+  }
+
+  const settledIds = settled
+    ? [...snapshot.settledIds, thread]
+    : snapshot.settledIds.filter((id) => id !== thread);
+
+  return { ...snapshot, settledIds };
+}
+
 export type SettlementView = { settled: Set<string>; pending: Set<string> };
 
 export function optimisticSettlement(
