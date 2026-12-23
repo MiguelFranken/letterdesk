@@ -39,6 +39,7 @@ import { matchesFilters } from "@/lib/decisions/types";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
+import { displayAddress } from "@/lib/inbox/mail";
 import { samples } from "@/lib/inbox/samples";
 import {
   mailboxOf,
@@ -107,6 +108,7 @@ export function Desk({
   mailbox,
   channelMode,
   instagram,
+  names,
   account,
   connected,
   suggestions = [],
@@ -125,6 +127,7 @@ export function Desk({
   mailbox?: string;
   channelMode?: Mode;
   instagram?: string;
+  names?: Record<string, string>;
   account?: { name: string; email: string };
   connected: boolean;
   suggestions?: Array<ReplyDraft>;
@@ -428,6 +431,7 @@ export function Desk({
           }}
           count={activeThreads.length}
           channels={channels}
+          names={names}
           filters={filters}
           demo={demo}
           filter={(value) => {
@@ -719,7 +723,7 @@ export function Desk({
           servers={servers}
           ref={agentRef}
           suggestion={suggestion}
-          recipient={current.sender}
+          recipient={current.senderLabel ?? displayAddress(current.sender)}
           enabled={demo || canReply}
           sendReply={async (body, id, original) => {
             if (demo) {

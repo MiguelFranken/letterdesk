@@ -1,6 +1,7 @@
 import { test, assert } from "vitest";
 
 import type { Message } from "@/lib/inbox/mail";
+import { avatarInitial, displayAddress } from "@/lib/inbox/mail";
 import {
   groupThreads,
   mailboxOf,
@@ -28,6 +29,16 @@ const outgoing: Message = {
   body: "Yes",
   status: "pending",
 };
+
+test("Instagram handles are searchable and initials skip leading punctuation", () => {
+  const sender = "instagram:12345678";
+  const senderLabel = displayAddress(sender, { [sender]: "@_test.user_" });
+  const groups = [[{ ...incoming, sender, senderLabel }]];
+  assert.deepEqual(searchThreads(groups, "TEST.user"), groups);
+  assert.equal(avatarInitial(senderLabel), "t");
+  assert.equal(displayAddress(sender), "Instagram · 5678");
+  assert.equal(displayAddress(incoming.sender), incoming.sender);
+});
 
 test("group once in inbox order and match older mail across reply directions", () => {
   const second = {
