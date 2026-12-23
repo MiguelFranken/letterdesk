@@ -78,6 +78,8 @@ export function ThreadEditor({
           id: crypto.randomUUID(),
           sender: current.recipient,
           recipient: current.sender,
+          senderLabel: current.recipientLabel,
+          recipientLabel: current.senderLabel,
           created_at: new Date().toISOString(),
           body: draft.trim(),
           status: demo ? "sent" : "pending",

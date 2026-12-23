@@ -35,4 +35,21 @@ export function subjectLine(subject: string) {
 export type Message = Omit<
   MessageRow,
   "tenantId" | "providerId" | "internetId" | "created_at" | "autoSettlement"
-> & { created_at: string; autoSettlement?: string | null };
+> & {
+  created_at: string;
+  autoSettlement?: string | null;
+  senderLabel?: string;
+  recipientLabel?: string;
+};
+
+export function displayAddress(value: string, names?: Record<string, string>) {
+  if (!value.startsWith("instagram:")) {
+    return value;
+  }
+
+  return names?.[value] ?? "Instagram · " + value.slice(-4);
+}
+
+export function avatarInitial(label: string) {
+  return Array.from(label.replace(/^@[^a-zA-Z0-9]*/, ""))[0] ?? "I";
+}

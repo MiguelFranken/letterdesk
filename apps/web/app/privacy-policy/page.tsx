@@ -51,17 +51,19 @@ const sections = [
         <p>
           When you send a direct message to a connected professional account,
           Meta sends Letterdesk the message text, time, message ID, account ID
-          and an identifier for the sender. We use these details to group the
-          conversation, prevent duplicates and deliver replies through Meta.
-          Attachments appear as a notice in the inbox. Letterdesk does not
+          and an identifier for the sender. We also request your Instagram
+          username so inbox members can identify you. We use these details to
+          group the conversation, prevent duplicates and deliver replies through
+          Meta. Attachments appear as a notice in the inbox. Letterdesk does not
           download the media or import the account’s entire chat history.
         </p>
         <p>
           A workspace owner connects an account through Meta’s login screen. We
           request basic Instagram profile and messaging permissions. We store
           the selected username and account ID, and encrypt the access token. We
-          use it to subscribe to messages and send replies. We do not ask for
-          your Instagram password.
+          use it to subscribe to messages and send replies. If message recovery
+          is enabled, Letterdesk checks recent conversations for missed texts
+          while the inbox is open. We do not ask for your Instagram password.
         </p>
         <p>
           Owners can disconnect under Settings → Channels → Instagram. This

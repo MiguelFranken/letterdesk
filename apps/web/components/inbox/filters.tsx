@@ -15,12 +15,14 @@ import {
 import Link from "next/link";
 
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
+import { displayAddress } from "@/lib/inbox/mail";
 import { Button } from "@letterdesk/ui/components/button";
 import { cn } from "@letterdesk/ui/lib/utils";
 
 import { priorityOptions } from "../conversation/thread-decisions";
 
 type Props = {
+  names?: Record<string, string>;
   filters: InboxFilters;
   catalog?: Catalog;
   onChange: (filters: InboxFilters) => void;
@@ -40,7 +42,11 @@ const row =
 const panel =
   "rounded-xl border border-input bg-elevated p-1.5 text-body shadow-lg outline-none";
 
-function groups(channels: Array<string>, catalog?: Catalog): Array<Group> {
+function groups(
+  channels: Array<string>,
+  catalog?: Catalog,
+  names?: Record<string, string>,
+): Array<Group> {
   const result: Array<Group> = [
     {
       field: "status",
@@ -55,7 +61,10 @@ function groups(channels: Array<string>, catalog?: Catalog): Array<Group> {
       field: "channel",
       name: "Channel",
       icon: <Mail size={16} />,
-      options: channels.map((address) => ({ value: address, label: address })),
+      options: channels.map((address) => ({
+        value: address,
+        label: displayAddress(address, names),
+      })),
     },
   ];
 
@@ -220,7 +229,7 @@ export function FilterMenu({
           className="z-50"
         >
           <Menu.Popup className={cn(panel, "w-[200px] whitespace-nowrap")}>
-            {groups(channels, props.catalog).map((group) => (
+            {groups(channels, props.catalog, props.names).map((group) => (
               <FilterGroup
                 key={group.field}
                 group={group}
@@ -240,35 +249,37 @@ export function FilterMenu({
   );
 }
 
-export function FilterChips({ filters, catalog, onChange }: Props) {
+export function FilterChips({ filters, catalog, names, onChange }: Props) {
   if (!Object.values(filters).some(Boolean)) {
     return null;
   }
 
   return (
     <div className="mx-4 mb-2 flex flex-wrap gap-1">
-      {groups([], catalog).map(({ field, name, options }) => {
-        const value = filters[field];
-        if (!value) {
-          return null;
-        }
+      {groups(filters.channel ? [filters.channel] : [], catalog, names).map(
+        ({ field, name, options }) => {
+          const value = filters[field];
+          if (!value) {
+            return null;
+          }
 
-        const label =
-          options.find((option) => option.value === value)?.label ?? value;
+          const label =
+            options.find((option) => option.value === value)?.label ?? value;
 
-        return (
-          <button
-            key={field}
-            type="button"
-            aria-label={"Clear " + name + " filter " + label}
-            onClick={() => onChange({ ...filters, [field]: undefined })}
-            className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-identity/10 px-2 py-1 text-xs text-identity"
-          >
-            <span className="truncate">{label}</span>
-            <X size={12} className="shrink-0" />
-          </button>
-        );
-      })}
+          return (
+            <button
+              key={field}
+              type="button"
+              aria-label={"Clear " + name + " filter " + label}
+              onClick={() => onChange({ ...filters, [field]: undefined })}
+              className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-identity/10 px-2 py-1 text-xs text-identity"
+            >
+              <span className="truncate">{label}</span>
+              <X size={12} className="shrink-0" />
+            </button>
+          );
+        },
+      )}
     </div>
   );
 }

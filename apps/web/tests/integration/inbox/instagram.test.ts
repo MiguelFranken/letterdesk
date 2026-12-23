@@ -9,6 +9,7 @@ import {
   destination,
   disconnect,
   instagram,
+  instagramHandles,
   refreshSubscription,
 } from "@/lib/channels/instagram";
 import { beginLogin, finishLogin } from "@/lib/channels/instagram-login";
@@ -245,6 +246,34 @@ test("recovery keeps its cursor on provider errors and advances on quiet inboxes
   ).toBe("idle");
 
   expect(api).toHaveBeenCalledTimes(3);
+});
+
+test("profile labels include only connected inbox participants and preserve routing IDs", async () => {
+  const { tenant, api, post, rows } = await setup();
+  await post([dm("first"), dm("second", "456")]);
+  const participants = [
+    { id: "123", username: "_test.user_" },
+    { id: "888", username: "other" },
+  ];
+
+  api
+    .mockResolvedValueOnce(
+      Response.json({ data: [{ participants: { data: participants } }] }),
+    )
+    .mockResolvedValueOnce(Response.json({ id: "456", username: "second" }));
+
+  expect(await instagramHandles(tenant)).toEqual({
+    ["instagram:" + credentials.accountId]: "@letterdesk_test",
+    "instagram:123": "@_test.user_",
+    "instagram:456": "@second",
+  });
+
+  expect((await rows()).map((row) => row.sender).sort()).toEqual([
+    "instagram:123",
+    "instagram:456",
+  ]);
+
+  expect(await instagramHandles(await createTenant())).toEqual({});
 });
 
 test("concurrent DMs share one thread per sender and retries deduplicate", async () => {

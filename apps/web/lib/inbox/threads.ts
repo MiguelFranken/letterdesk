@@ -25,7 +25,12 @@ function searchText(message: Message) {
     return cached;
   }
 
-  const text = [message.sender, message.subject, message.body]
+  const text = [
+    message.sender,
+    message.senderLabel,
+    message.subject,
+    message.body,
+  ]
     .join(" ")
     .toLowerCase();
 

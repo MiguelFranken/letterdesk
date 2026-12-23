@@ -10,6 +10,7 @@ import { memo, useEffect, useRef } from "react";
 
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { Message } from "@/lib/inbox/mail";
+import { avatarInitial, displayAddress } from "@/lib/inbox/mail";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -40,6 +41,7 @@ export function MailList({
   select,
   actions,
   channels,
+  names,
   filters,
   filter,
   demo,
@@ -58,6 +60,7 @@ export function MailList({
   active?: string;
   select: (id: string) => void;
   channels: Array<string>;
+  names?: Record<string, string>;
   filters: InboxFilters;
   filter: (value: InboxFilters) => void;
   demo: boolean;
@@ -156,10 +159,16 @@ export function MailList({
           filters={filters}
           catalog={decisions}
           channels={channels}
+          names={names}
           onChange={filter}
         />
       </div>
-      <FilterChips filters={filters} catalog={decisions} onChange={filter} />
+      <FilterChips
+        filters={filters}
+        catalog={decisions}
+        names={names}
+        onChange={filter}
+      />
       <h1 className="sr-only">Inbox {count}</h1>
       <nav
         aria-label="Conversations"
@@ -235,16 +244,22 @@ const ThreadPreview = memo(function ThreadPreview({
 }) {
   const latest = ms[0];
   const scheduled = scheduledMessage(ms);
-  const sender = ms.find((m) => m.status === "received")?.sender;
+  const incoming = ms.find((m) => m.status === "received");
+  const sender =
+    incoming?.senderLabel ?? displayAddress(incoming?.sender ?? "");
+
+  const settledTitle = incoming?.sender.startsWith("instagram:")
+    ? sender
+    : latest.subject;
 
   return (
     <>
       <span className="flex w-full items-center gap-2">
         <span className="grid size-5 shrink-0 place-items-center rounded-full bg-identity/10 text-[11px] font-medium text-identity uppercase">
-          {sender?.[0]}
+          {avatarInitial(sender)}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-body group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
-          {done ? latest.subject || "(No subject)" : sender}
+          {done ? settledTitle || "(No subject)" : sender}
         </span>
         <span className="group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
           {!done && scheduled ? (

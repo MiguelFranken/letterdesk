@@ -1,7 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { channels, instagramRoutes } from "@letterdesk/database/schema";
+import {
+  channels,
+  instagramRoutes,
+  messages,
+} from "@letterdesk/database/schema";
 
 import { db, scoped } from "../db";
 import { seal } from "../workspace/vault";
@@ -418,6 +422,81 @@ export async function finishRecovery(
       .set({ config: seal(tenant, "instagram", config) })
       .where(instagram.match(tenant));
   });
+}
+
+const participant = z.object({
+  id: account,
+  username: z.string().regex(/^[a-zA-Z0-9._]{1,30}$/),
+});
+
+export async function instagramHandles(tenant: string) {
+  const channel = await instagram.readChannel(tenant);
+  const names: Record<string, string> = {};
+  if (!channel?.enabled) {
+    return names;
+  }
+
+  const { config } = channel;
+  const own = instagramAddress(config.accountId);
+  names[own] = "@" + config.username;
+
+  // Only resolve senders already present in this workspace's connected inbox.
+  const senders = await scoped(tenant, (tx) =>
+    tx
+      .select({ sender: messages.sender })
+      .from(messages)
+      .where(and(eq(messages.status, "received"), eq(messages.recipient, own)))
+      .groupBy(messages.sender)
+      .orderBy(desc(sql`max(${messages.created_at})`)),
+  );
+
+  const missing = new Set(senders.map((row) => row.sender));
+  if (!missing.size) {
+    return names;
+  }
+
+  const headers = authorization(config.accessToken);
+  const conversations = await request(
+    config.accountId +
+      "/conversations?platform=instagram&fields=participants&limit=50",
+    z.object({
+      data: z.array(
+        z.object({
+          participants: z.object({ data: z.array(z.unknown()) }).nullish(),
+        }),
+      ),
+    }),
+    { headers },
+  ).catch(() => null);
+
+  for (const thread of conversations?.data ?? []) {
+    for (const entry of thread.participants?.data ?? []) {
+      const profile = participant.safeParse(entry).data;
+      if (profile && missing.delete(instagramAddress(profile.id))) {
+        names[instagramAddress(profile.id)] = "@" + profile.username;
+      }
+    }
+  }
+
+  // Bound requests if Meta omits users from the participant list.
+  await Promise.all(
+    [...missing].slice(0, 5).map(async (sender) => {
+      const id = account.safeParse(sender.replace(/^instagram:/, "")).data;
+      if (!id || instagramAddress(id) !== sender) {
+        return;
+      }
+
+      const profile = await request(id + "?fields=id,username", participant, {
+        headers,
+      }).catch(() => null);
+
+      if (profile?.id === id) {
+        names[sender] = "@" + profile.username;
+      }
+    }),
+  );
+
+  return names;
 }
 
 export async function recentConversations(config: Config, since: number) {
