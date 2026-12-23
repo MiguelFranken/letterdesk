@@ -72,7 +72,8 @@ Vercel builds independently. Production waits up to ten minutes after compilatio
 
 - Run `pnpm exec shadcn add <component> --cwd packages/ui --dry-run` to preview a primitive. Remove `--dry-run` to install it.
 - Use `pnpm --filter @letterdesk/ui add <dependency>` for UI dependencies and `pnpm --filter @letterdesk/ui check-types` to check the package alone.
-- Run `pnpm check` for cached lint, formatting and both TypeScript checks. Use `pnpm dev` for development and `pnpm build` for a cached production build.
+- See [architecture and database review](docs/architecture.md) for module ownership, event handlers and query measurements.
+- Run `pnpm format` to apply Oxc fixes and `pnpm check` for lint, formatting and TypeScript checks. Use `pnpm dev` for development and `pnpm build` for a cached production build.
 - Run `pnpm test:coverage` for a fresh test run including disposable PostgreSQL. Integration and coverage tasks bypass Turbo caching.
 
 ## Code quality
