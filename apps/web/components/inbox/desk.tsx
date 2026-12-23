@@ -34,7 +34,6 @@ import { ThreadDecisions } from "@/components/conversation/thread-decisions";
 import { MailList } from "@/components/inbox/mail-list";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
-import type { InternalNote } from "@/db/schema";
 import { matchesFilters } from "@/lib/decisions/types";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { ReplyDraft } from "@/lib/drafts/store";
@@ -47,6 +46,7 @@ import {
   optimisticSettlement,
   prependOnce,
 } from "@/lib/inbox/threads";
+import type { InternalNote } from "@letterdesk/database/schema";
 import { Avatar, initials } from "@letterdesk/ui/components/avatar";
 import { Badge } from "@letterdesk/ui/components/badge";
 import { Button } from "@letterdesk/ui/components/button";

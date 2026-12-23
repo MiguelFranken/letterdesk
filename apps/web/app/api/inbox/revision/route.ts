@@ -1,11 +1,21 @@
 import { sql } from "drizzle-orm";
 
-import { drafts, messages, notes, settlements } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { identity } from "@/lib/workspace/session";
+import {
+  drafts,
+  messages,
+  notes,
+  settlements,
+} from "@letterdesk/database/schema";
 
 export async function GET() {
-  const headers = { "Cache-Control": "private, no-store" };
+  const headers = new Headers({ "Cache-Control": "private, no-store" });
+  const revision = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (revision) {
+    headers.set("X-Letterdesk-Revision", revision);
+  }
+
   const who = await identity();
   if (!who) {
     return new Response(null, { status: 401, headers });

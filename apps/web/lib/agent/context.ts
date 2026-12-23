@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
-import { messages, agentProfiles } from "@/db/schema";
+import { messages, agentProfiles } from "@letterdesk/database/schema";
 
 import { scoped } from "../db";
 import type { Transaction } from "../db";

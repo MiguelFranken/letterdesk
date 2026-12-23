@@ -1,8 +1,8 @@
 import { test, expect } from "vitest";
 
 import { classify } from "@/lib/decisions/classify";
-import { defaults } from "@/lib/decisions/policy";
-import type { Policy } from "@/lib/decisions/policy";
+import { defaults } from "@letterdesk/database/policy";
+import type { Policy } from "@letterdesk/database/policy";
 
 const policy: Policy = {
   ...defaults,

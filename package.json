@@ -19,11 +19,12 @@
     "test:coverage": "turbo run test:coverage",
     "start": "pnpm --filter @letterdesk/web run start",
     "test:watch": "pnpm --filter @letterdesk/web run test:watch",
-    "db:generate": "pnpm --filter @letterdesk/web run db:generate",
-    "db:migrate": "pnpm --filter @letterdesk/web run db:migrate",
-    "db:check": "pnpm --filter @letterdesk/web run db:check",
+    "db:generate": "pnpm --filter @letterdesk/database run db:generate",
+    "db:migrate": "pnpm --filter @letterdesk/database run db:migrate",
+    "db:check": "pnpm --filter @letterdesk/database run db:check",
+    "db:preview": "pnpm --filter @letterdesk/database run db:preview",
     "db:provision": "pnpm --filter @letterdesk/web run db:provision",
-    "db:setup-runtime": "pnpm --filter @letterdesk/web run db:setup-runtime"
+    "db:setup-runtime": "pnpm --filter @letterdesk/database run db:setup-runtime"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.4.0",

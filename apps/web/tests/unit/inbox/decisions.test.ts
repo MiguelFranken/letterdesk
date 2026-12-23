@@ -1,9 +1,9 @@
 import { expect, test, vi } from "vitest";
 
 import { classify } from "@/lib/decisions/classify";
-import { defaults, policySchema } from "@/lib/decisions/policy";
-import type { Policy } from "@/lib/decisions/policy";
 import { display, matchesFilters } from "@/lib/decisions/types";
+import { defaults, policySchema } from "@letterdesk/database/policy";
+import type { Policy } from "@letterdesk/database/policy";
 
 const decide = vi.hoisted(() =>
   vi.fn<(request: { questions: unknown }) => Promise<unknown>>(),

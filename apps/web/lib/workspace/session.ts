@@ -16,8 +16,8 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { z } from "zod";
 
-import * as schema from "@/db/auth";
-import { membership, tenants } from "@/db/schema";
+import * as schema from "@letterdesk/database/auth";
+import { membership, tenants } from "@letterdesk/database/schema";
 
 import { db } from "../db";
 import { sendMail } from "./system-mail";

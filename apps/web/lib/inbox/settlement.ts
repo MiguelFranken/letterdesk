@@ -1,6 +1,10 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { decisionJobs, messages, settlements } from "@/db/schema";
+import {
+  decisionJobs,
+  messages,
+  settlements,
+} from "@letterdesk/database/schema";
 
 import { scoped } from "../db";
 import type { Transaction } from "../db";

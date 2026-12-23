@@ -4,16 +4,16 @@ import { and, eq, sql } from "drizzle-orm";
 import { Client } from "eve/client";
 import { z } from "zod";
 
-import { rateLimit } from "@/db/auth";
-import { messages } from "@/db/schema";
 import { draftStream } from "@/lib/agent/stream";
 import { AgentUiStream } from "@/lib/agent/ui-stream";
 import { db, scoped } from "@/lib/db";
 import { samples } from "@/lib/inbox/samples";
 import { list } from "@/lib/mcp/store";
 import { identity } from "@/lib/workspace/session";
-import { timeZone } from "@/lib/workspace/time-zone";
 import { seal, unseal } from "@/lib/workspace/vault";
+import { rateLimit } from "@letterdesk/database/auth";
+import { messages } from "@letterdesk/database/schema";
+import { timeZone } from "@letterdesk/database/time-zone";
 
 export const maxDuration = 90;
 const input = z.strictObject({

@@ -5,7 +5,6 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { start } from "workflow/api";
 import { z } from "zod";
 
-import { drafts, messages, apiReceipts } from "@/db/schema";
 import { configured } from "@/lib/agent/memory";
 import { active } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
@@ -15,6 +14,7 @@ import { subjectLine } from "@/lib/inbox/mail";
 import { replyInput } from "@/lib/inbox/validation";
 import { deliver } from "@/lib/process";
 import { seal } from "@/lib/workspace/vault";
+import { drafts, messages, apiReceipts } from "@letterdesk/database/schema";
 
 import { clearAssessment } from "../inbox/settlement";
 import type { Actor } from "./access";

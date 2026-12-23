@@ -12,7 +12,7 @@ import {
   membership,
   invitations,
   user,
-} from "@/db/schema";
+} from "@letterdesk/database/schema";
 
 import { scoped } from "../db";
 import type { Transaction } from "../db";

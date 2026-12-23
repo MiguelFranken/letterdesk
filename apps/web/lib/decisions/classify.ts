@@ -1,8 +1,9 @@
 import { decide } from "eve/ai";
 import type { DecisionState, DecisionQuestion } from "eve/ai";
 
+import type { Policy } from "@letterdesk/database/policy";
+
 import { modelFor } from "../agent/models";
-import type { Policy } from "./policy";
 import {
   topicQuestion,
   priority,

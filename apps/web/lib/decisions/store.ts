@@ -1,15 +1,15 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
+import { defaults } from "@letterdesk/database/policy";
+import type { Policy } from "@letterdesk/database/policy";
 import {
   decisionPolicies,
   threadDecisions,
   decisionJobs,
   messages,
-} from "@/db/schema";
+} from "@letterdesk/database/schema";
 
 import type { Transaction } from "../db";
-import { defaults } from "./policy";
-import type { Policy } from "./policy";
 import type { Metadata } from "./types";
 
 export async function policyFor(tx: Transaction) {

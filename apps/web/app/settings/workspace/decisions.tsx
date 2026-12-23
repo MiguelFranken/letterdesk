@@ -3,8 +3,8 @@
 import { ChevronRight, Plus } from "lucide-react";
 import { useState, useTransition } from "react";
 
-import type { Policy } from "@/lib/decisions/policy";
 import { fields } from "@/lib/decisions/types";
+import type { Policy } from "@letterdesk/database/policy";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { Client } from "eve/client";
 
-import { draftRuns } from "@/db/schema";
+import { draftRuns } from "@letterdesk/database/schema";
 
 import { scoped } from "../db";
 import type { Transaction } from "../db";

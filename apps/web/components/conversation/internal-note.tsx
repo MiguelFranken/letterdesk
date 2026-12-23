@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 
-import type { InternalNote } from "@/db/schema";
+import type { InternalNote } from "@letterdesk/database/schema";
 import { Timestamp } from "@letterdesk/ui/components/timestamp";
 
 export function NoteEntry({ note }: { note: InternalNote }) {

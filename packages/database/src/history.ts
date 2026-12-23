@@ -1,9 +1,15 @@
+import { fileURLToPath } from "node:url";
+
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import type { Client } from "pg";
 
+export const migrationsFolder = fileURLToPath(
+  new URL("../drizzle", import.meta.url),
+);
+
 export function pendingMigrations(
   applied: Array<{ created_at: string; hash: string }>,
-  expected = readMigrationFiles({ migrationsFolder: "./drizzle" }),
+  expected = readMigrationFiles({ migrationsFolder }),
 ) {
   for (const [i, migration] of expected.entries()) {
     if (i && migration.folderMillis <= expected[i - 1].folderMillis) {

@@ -10,6 +10,13 @@ import {
 } from "@/app/actions/review-actions";
 import { POST } from "@/app/api/agent-context/route";
 import { saveDraftSettings } from "@/app/settings/agent/draft-actions";
+import * as memory from "@/lib/agent/memory";
+import { saveChannel, active } from "@/lib/channels/resend";
+import { scoped } from "@/lib/db";
+import { saveIncoming as storeMail } from "@/lib/inbox/events";
+import { environment } from "@/lib/mcp/credentials";
+import { invoke } from "@/lib/mcp/store";
+import { runDraft, deliver } from "@/lib/process";
 import {
   agentProfiles,
   draftSettings,
@@ -18,14 +25,7 @@ import {
   teams,
   messages,
   mcpConnectors,
-} from "@/db/schema";
-import * as memory from "@/lib/agent/memory";
-import { saveChannel, active } from "@/lib/channels/resend";
-import { scoped } from "@/lib/db";
-import { saveIncoming as storeMail } from "@/lib/inbox/events";
-import { environment } from "@/lib/mcp/credentials";
-import { invoke } from "@/lib/mcp/store";
-import { runDraft, deliver } from "@/lib/process";
+} from "@letterdesk/database/schema";
 
 import { createTenant, addMember } from "../support/fixtures";
 

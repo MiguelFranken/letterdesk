@@ -4,8 +4,8 @@ import { PenLine, Server, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
-import type { draftSettings } from "@/db/schema";
 import { textField } from "@/lib/form";
+import type { draftSettings } from "@letterdesk/database/schema";
 import { Button } from "@letterdesk/ui/components/button";
 import { MarkdownEditor } from "@letterdesk/ui/patterns/editor/markdown-editor";
 

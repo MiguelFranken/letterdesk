@@ -74,32 +74,49 @@ export default async function setup(project: TestProject) {
       }
     }
 
-    const env = { ...process.env, ...postgres };
-    for (let i = 0; i < 2; i++) {
-      await run(process.execPath, ["--import", "tsx", "db/migrate.ts"], {
-        env,
-      });
-    }
+    const env = { ...process.env, ...postgres, VERCEL_ENV: "test" };
+    const script = (name: string, ...args: Array<string>) =>
+      run(
+        process.execPath,
+        ["--import", "tsx", "../../packages/database/scripts/" + name, ...args],
+        { env },
+      );
 
-    await run(process.execPath, ["db/setup-runtime.mjs"], { env });
-    const verify = () =>
-      run(process.execPath, ["--import", "tsx", "db/check-production.ts"], {
-        env: { ...env, VERCEL_ENV: "production" },
-      });
+    const migrate = () => script("migrate.ts", "--verify");
+    const verify = () => script("check-production.ts", "--verify");
 
-    // Reproduce a missing inbox column even when the ledger looks current.
-    const rename = (from: string, to: string) =>
+    // Concurrent installs must serialize on the same ledger.
+    await Promise.all([script("migrate.ts"), script("migrate.ts")]);
+    await script("setup-runtime.mjs");
+    await migrate();
+    await rejects(
+      script("migrate.ts", "--production"),
+      /Unexpected production database/,
+    );
+
+    const execute = (statement: string) =>
       run("docker", [
         "exec",
         id,
         "psql",
+        "-v",
+        "ON_ERROR_STOP=1",
         "-U",
         "postgres",
         "-c",
-        `alter table workspace_messages rename column ${from} to ${to}`,
+        statement,
       ]);
 
+    await execute("revoke select on decision_jobs from letterdesk_runtime");
+    await rejects(migrate, /Missing or unsafe runtime grants/);
+    await execute("grant select on decision_jobs to letterdesk_runtime");
+
+    // Reproduce a missing inbox column even when the ledger looks current.
+    const rename = (from: string, to: string) =>
+      execute(`alter table workspace_messages rename column ${from} to ${to}`);
+
     await rename("auto_settlement", "missing_inbox_column");
+    await rejects(migrate, /Migration failed/);
     await rejects(verify, /Production schema check failed/);
     await rename("missing_inbox_column", "auto_settlement");
     await verify();

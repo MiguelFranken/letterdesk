@@ -1,9 +1,9 @@
 import { Mail, Check, TriangleAlert, LoaderCircle } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
-import type { InternalNote } from "@/db/schema";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
+import type { InternalNote } from "@letterdesk/database/schema";
 import { Avatar } from "@letterdesk/ui/components/avatar";
 import { Badge } from "@letterdesk/ui/components/badge";
 import { cn } from "@letterdesk/ui/lib/utils";

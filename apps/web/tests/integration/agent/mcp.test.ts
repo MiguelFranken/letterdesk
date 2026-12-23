@@ -3,8 +3,13 @@ import { z } from "zod";
 
 import { POST as gateway } from "@/app/api/mcp/gateway/route";
 import { connectorAction } from "@/app/settings/connections/connector-actions";
-import { membership, teams, mcpConnectors, agentProfiles } from "@/db/schema";
 import type * as originalModule from "@/lib/mcp/network";
+import {
+  membership,
+  teams,
+  mcpConnectors,
+  agentProfiles,
+} from "@letterdesk/database/schema";
 
 const { subjectIds, revoke } = vi.hoisted(() => ({
   subjectIds: [] as Array<string>,

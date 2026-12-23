@@ -1,7 +1,11 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { sleep } from "workflow";
 
-import { decisionJobs, decisionHistory, messages } from "@/db/schema";
+import {
+  decisionJobs,
+  decisionHistory,
+  messages,
+} from "@letterdesk/database/schema";
 
 import { modelFor } from "./agent/models";
 import { scoped } from "./db";

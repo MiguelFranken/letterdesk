@@ -3,7 +3,12 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import { z } from "zod";
 
-import { checkHistory } from "./history";
+import { checkHistory, migrationsFolder } from "../src/history";
+import {
+  assertProductionTarget,
+  verifyGrants,
+  verifyProjection,
+} from "../src/verify";
 
 async function main() {
   const connectionString = z
@@ -19,9 +24,18 @@ async function main() {
     url.searchParams.set("sslmode", "verify-full");
   }
 
-  const client = new Client({ connectionString: url.href });
+  const production = process.argv.includes("--production");
+  const client = new Client({
+    connectionString: url.href,
+    connectionTimeoutMillis: 10_000,
+  });
+
   await client.connect();
   try {
+    if (production) {
+      await assertProductionTarget(client);
+    }
+
     await client.query(
       "select pg_advisory_lock(hashtext('letterdesk:migrations'))",
     );
@@ -32,17 +46,28 @@ async function main() {
       "select to_regclass('drizzle.__drizzle_migrations') as existing",
     );
 
-    if (existing) {
-      await checkHistory(client);
+    if (production && !existing) {
+      throw Error("Production ledger is missing");
     }
+
+    const pending = existing ? await checkHistory(client) : undefined;
 
     if (process.argv.includes("--rolling")) {
       await client.query("set letterdesk.rolling = 'on'");
     }
 
-    await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
+    if (pending !== 0) {
+      await migrate(drizzle(client), { migrationsFolder });
+    }
+
     if (await checkHistory(client)) {
       throw Error("Incomplete migration history");
+    }
+
+    if (production || process.argv.includes("--verify")) {
+      await verifyGrants(client);
+      await verifyProjection(client);
+      console.log("Runtime grants and projection verified");
     }
 
     console.log("Migrations complete");

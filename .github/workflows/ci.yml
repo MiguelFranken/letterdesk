@@ -39,7 +39,7 @@ jobs:
         run: |
           pnpm db:check
           pnpm db:generate
-          test -z "$(git status --porcelain -- apps/web/drizzle)"
+          test -z "$(git status --porcelain -- packages/database/drizzle)"
       - name: Run workspace checks and all Vitest projects
         run: |
           pnpm check &
@@ -55,39 +55,19 @@ jobs:
           }
           JS
 
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      TURBO_TELEMETRY_DISABLED: "1"
-      NEXT_TELEMETRY_DISABLED: "1"
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: pnpm/action-setup@v6
-        with:
-          cache: true
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/cache@v6
-        with:
-          path: apps/web/.next/cache
-          key: next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/app/**', 'apps/web/components/**', 'apps/web/lib/**', 'apps/web/db/**', 'apps/web/package.json', 'packages/*/src/**', 'packages/*/package.json', 'packages/*/tsconfig.json', 'turbo.json', 'pnpm-workspace.yaml', 'apps/web/*.config.*', 'apps/web/tsconfig.json') }}
-          restore-keys: |
-            next-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: pnpm build
-
-  migrate:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, build]
+  release:
+    name: Letterdesk production release
+    needs: check
+    # A skipped GitHub job can be treated as passing. Fail explicitly instead.
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: production-migrations
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Require successful validation
+        env:
+          CHECK_RESULT: ${{ needs.check.result }}
+        run: test "$CHECK_RESULT" = success
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -96,8 +76,27 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - uses: pnpm/action-setup@v6
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Apply and verify production migrations
+      - run: pnpm --filter @letterdesk/database install --frozen-lockfile --ignore-scripts
+      - name: Reject stale commits before migration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Apply pending migrations and verify runtime access
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: pnpm db:migrate
+        run: pnpm --filter @letterdesk/database run db:migrate --production
+      - name: Reject superseded releases before promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+
+  smoke:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the promoted production commit
+        run: node tooling/smoke.mjs

@@ -1,6 +1,6 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 
-import { drafts, messages } from "@/db/schema";
+import { drafts, messages } from "@letterdesk/database/schema";
 
 import type { Transaction } from "../db";
 import { replyInput } from "../inbox/validation";

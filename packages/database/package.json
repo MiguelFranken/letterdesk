@@ -1,0 +1,33 @@
+{
+  "name": "@letterdesk/database",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": "./src/schema.ts",
+    "./auth": "./src/auth.ts",
+    "./oauth": "./src/oauth.ts",
+    "./history": "./src/history.ts",
+    "./policy": "./src/policy.ts",
+    "./time-zone": "./src/time-zone.ts"
+  },
+  "scripts": {
+    "check-types": "tsrs --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:check": "drizzle-kit check",
+    "db:preview": "tsx scripts/preview.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:setup-runtime": "node scripts/setup-runtime.mjs",
+    "db:preflight": "tsx scripts/check-production.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "catalog:",
+    "pg": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:",
+    "tsx": "catalog:"
+  }
+}

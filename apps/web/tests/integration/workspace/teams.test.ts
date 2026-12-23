@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { test, assert, expect } from "vitest";
 
-import { invitations, user } from "@/db/schema";
 import { db, scoped } from "@/lib/db";
 import { enter, manage, roster } from "@/lib/workspace/teams";
+import { invitations, user } from "@letterdesk/database/schema";
 
 test("team boundaries, invitation lifecycle and roster changes", async () => {
   const runtime = db();
@@ -22,7 +22,7 @@ test("team boundaries, invitation lifecycle and roster changes", async () => {
 
   await enter(owner.id, owner.email, { mode: "create", name: "Support" });
   await enter(other.id, other.email, { mode: "create", name: "Other" });
-  const { membership } = await import("@/db/schema");
+  const { membership } = await import("@letterdesk/database/schema");
   const { sql } = await import("drizzle-orm");
   const [row] = await runtime.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id',${owner.id},true)`);

@@ -1,4 +1,4 @@
-import type { MessageRow } from "@/db/schema";
+import type { MessageRow } from "@letterdesk/database/schema";
 
 export function address(value: string) {
   const mail = (value.match(/<([^<>]+)>\s*$/)?.[1] ?? value)

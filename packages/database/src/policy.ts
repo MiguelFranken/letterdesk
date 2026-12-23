@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { timeZone } from "@/lib/workspace/time-zone";
+import { timeZone } from "./time-zone";
 
 const mode = z.enum(["off", "suggest", "automatic"]);
 
@@ -50,3 +50,11 @@ export const defaults: Policy = {
   zone: "UTC",
   tags: [],
 };
+
+export type Value = { value: string | null; by: "manual" | "ai" };
+export type Metadata = Partial<
+  Record<
+    "topic" | "priority" | "settle",
+    Partial<Value> & { suggestion?: Value }
+  >
+>;

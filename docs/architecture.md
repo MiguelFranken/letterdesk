@@ -2,21 +2,22 @@
 
 ## Where changes belong
 
-| Location                                          | Responsibility                                                                                      |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `apps/web/app`                                    | Next.js routes, authentication at the boundary, server actions and settings grouped by feature      |
-| `apps/web/components`                             | Inbox, conversation, agent, documentation and workspace views with application state                |
-| `apps/web/lib/inbox`                              | Thread grouping, search, events, snapshots, revisions, validation and settlement                    |
-| `apps/web/lib/decisions`                          | Jev questions, policy, decision evaluation and persistence                                          |
-| `apps/web/lib/agent` and `lib/drafts`             | Model selection, context, memory, streams and persisted draft jobs                                  |
-| `apps/web/agent`                                  | Eve's discovered instructions, channels, tools and telemetry                                        |
-| `apps/web/lib/api`                                | Public read and write operations, opaque cursors, authorization and session-only RPC                |
-| `apps/web/lib/channels` and `lib/mcp`             | Mail adapters and external tool connections respectively                                            |
-| `apps/web/lib/workspace`                          | Membership, session, encrypted configuration and account mail                                       |
-| `apps/web/db`                                     | Schema, provisioning and migration checks. Drizzle owns the migration ledger in `apps/web/drizzle`. |
-| `packages/api-contract` and `packages/api-client` | Public schemas, permissions, operations and typed transport                                         |
-| `packages/emails`                                 | Account and reply rendering. Credentials and delivery stay in the app.                              |
-| `packages/ui`                                     | Design tokens, controls and reusable interaction patterns. See [DESIGN.md](../DESIGN.md).           |
+| Location                                          | Responsibility                                                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `apps/web/app`                                    | Next.js routes, authentication at the boundary, server actions and settings grouped by feature |
+| `apps/web/components`                             | Inbox, conversation, agent, documentation and workspace views with application state           |
+| `apps/web/lib/inbox`                              | Thread grouping, search, events, snapshots, revisions, validation and settlement               |
+| `apps/web/lib/decisions`                          | Jev questions, policy, decision evaluation and persistence                                     |
+| `apps/web/lib/agent` and `lib/drafts`             | Model selection, context, memory, streams and persisted draft jobs                             |
+| `apps/web/agent`                                  | Eve's discovered instructions, channels, tools and telemetry                                   |
+| `apps/web/lib/api`                                | Public read and write operations, opaque cursors, authorization and session-only RPC           |
+| `apps/web/lib/channels` and `lib/mcp`             | Mail adapters and external tool connections respectively                                       |
+| `apps/web/lib/workspace`                          | Membership, session, encrypted configuration and account mail                                  |
+| `apps/web/db`                                     | Operator provisioning with application-specific encryption and channel adapters                |
+| `packages/database`                               | Drizzle schema, journal, persisted types, permissions and release checks                       |
+| `packages/api-contract` and `packages/api-client` | Public schemas, permissions, operations and typed transport                                    |
+| `packages/emails`                                 | Account and reply rendering. Credentials and delivery stay in the app.                         |
+| `packages/ui`                                     | Design tokens, controls and reusable interaction patterns. See [DESIGN.md](../DESIGN.md).      |
 
 Keep workflow entry points in `lib/process.ts` and `lib/check-conversation.ts` stable across releases. New inbound subscribers belong in `lib/inbox/events.ts`. Creation fires before receipt for a new conversation, including an unmatched parent. Record work in the insert transaction. Pass IDs to workflows after commit. Replays look up pending work and skip subscribers. Never call models or external services while holding the thread lock.
 
