@@ -1,4 +1,4 @@
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
   decisionJobs,
@@ -50,15 +50,40 @@ export async function pendingWork(
   };
 }
 
-async function prepareDrafts(
-  tx: Transaction,
-  tenantId: string,
-  message: Source,
-) {
-  const { thread, source } = message;
-  if (!(await unanswered(tx, thread, source))) return;
+type InboxEvent = "conversation.created" | "message.received";
+type Context = {
+  tx: Transaction;
+  tenantId: string;
+  message: Source;
+  first: boolean;
+  work: InboxWork;
+};
+type Handler = (context: Context) => Promise<void>;
 
-  await tx.delete(drafts).where(eq(drafts.thread, thread));
+// Handlers share the insert transaction. Queue durable jobs here and leave
+// external calls to processInbox after commit.
+const handlers: Record<InboxEvent, Handler[]> = {
+  "conversation.created": [prepareDecisions],
+  "message.received": [prepareFollowUp, prepareDrafts],
+};
+
+async function publish(event: InboxEvent, context: Context) {
+  for (const handle of handlers[event]) await handle(context);
+}
+
+async function prepareFollowUp(context: Context) {
+  if (context.first) return;
+  await clearAssessment(context.tx, context.message.thread);
+  await prepareDecisions(context);
+}
+
+async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
+  const { thread, source } = message;
+  if (!first) {
+    if (!(await unanswered(tx, thread, source))) return;
+    await tx.delete(drafts).where(eq(drafts.thread, thread));
+  }
+
   const enabled = await tx
     .select({
       settingsId: draftSettings.id,
@@ -69,29 +94,25 @@ async function prepareDrafts(
     .where(eq(draftSettings.enabled, true));
 
   if (enabled.length) {
-    await tx
+    work.drafts = await tx
       .insert(draftRuns)
       .values(
         enabled.map((settings) => ({ tenantId, ...message, ...settings })),
-      );
+      )
+      .returning({ id: draftRuns.id });
   }
 }
 
-async function prepareDecisions(
-  tx: Transaction,
-  tenantId: string,
-  message: Source,
-) {
-  const { source, thread } = message;
+async function prepareDecisions({
+  tx,
+  tenantId,
+  message,
+  first,
+  work,
+}: Context) {
+  const { source } = message;
   const { config, version } = await policyFor(tx);
-  const [previous] = await tx
-    .select({ id: messages.id })
-    .from(messages)
-    .where(and(eq(messages.thread, thread), ne(messages.id, source)))
-    .limit(1);
-
-  if (previous) await clearAssessment(tx, thread);
-  const settle = !!previous && config.settle !== "off";
+  const settle = !first && config.settle !== "off";
   const topic =
     config.topic !== "off" && config.tags.some((tag) => !tag.archived);
   if (!settle && !topic && config.priority === "off") return;
@@ -109,6 +130,7 @@ async function prepareDecisions(
     status: "queued",
     policy: version,
   });
+  work.assessment = message;
 }
 
 /** Thread only within the same pair of mailboxes. Deduplicate in the same statement. */
@@ -133,13 +155,16 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
         ),
       )
       .limit(1);
+    // Returning this fallback UUID tells us the parent lookup missed,
+    // including orphan replies, without another query.
+    const newThread = crypto.randomUUID();
     const [added] = await database
       .insert(messages)
       .values({
         tenantId: tenant,
         thread: m.parent
-          ? sql`coalesce((${parent}),gen_random_uuid())`
-          : sql`gen_random_uuid()`,
+          ? sql`coalesce((${parent}),${newThread}::uuid)`
+          : newThread,
         providerId: m.id,
         internetId: m.messageId,
         sender: m.sender,
@@ -154,13 +179,21 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       })
       .returning({ source: messages.id, thread: messages.thread });
 
-    if (added) {
-      await lockPolicy(database, tenant);
-      await lockThread(database, tenant, added.thread);
-      await prepareDecisions(database, tenant, added);
-      await prepareDrafts(database, tenant, added);
-    }
+    if (!added) return pendingWork(database, m.id);
 
-    return pendingWork(database, m.id);
+    await lockPolicy(database, tenant);
+    const first = added.thread === newThread;
+    if (!first) await lockThread(database, tenant, added.thread);
+
+    const context: Context = {
+      tx: database,
+      tenantId: tenant,
+      message: added,
+      first,
+      work: { drafts: [] },
+    };
+    if (first) await publish("conversation.created", context);
+    await publish("message.received", context);
+    return context.work;
   });
 }

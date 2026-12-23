@@ -27,8 +27,8 @@ export function useInboxPolling(
       const interval = failures
         ? Math.min(120000, 30000 * 2 ** (failures - 1))
         : fast
-          ? 4000
-          : 30000;
+          ? 2000
+          : 5000;
       timer = setTimeout(check, Math.min(interval, remaining));
     }
     async function check() {

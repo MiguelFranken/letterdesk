@@ -164,3 +164,21 @@ test("configuration changes invalidate work and late mail cannot trigger settlem
   await checkConversation(tenant, first.thread, late!.assessment!.source);
   expect(decide).not.toHaveBeenCalled();
 });
+
+test("an unmatched parent creates a conversation and retries recover the same jobs", async () => {
+  const { tenant, first, mail } = await setup();
+  const orphan = {
+    ...mail,
+    id: randomUUID(),
+    messageId: "<orphan@example.org>",
+    parent: "<missing@example.org>",
+  };
+  const work = await saveIncoming(tenant, orphan);
+  expect(work?.assessment?.thread).toBeDefined();
+  expect(work?.assessment?.thread).not.toBe(first.thread);
+  expect(await saveIncoming(tenant, orphan)).toEqual(work);
+
+  const rows = await scoped(tenant, (tx) => tx.select().from(messages));
+  expect(rows).toHaveLength(2);
+  expect(rows.every((row) => row.autoSettlement === null)).toBe(true);
+});

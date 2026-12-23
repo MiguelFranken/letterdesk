@@ -133,7 +133,7 @@ Send JSON containing string fields id (provider email ID), recipient, sender (bo
 
 ## Inbox updates
 
-An active authenticated tab checks a private revision endpoint every 30 seconds in webhook or bridge mode. The check reads message IDs and statuses and returns one digest. New mail and delivery changes trigger a refresh. This approach targets small mailboxes. A pending send or import uses a four-second interval for up to 30 seconds. Checks stop while hidden or after five idle minutes and resume on activity or focus. An open tab never polls Resend directly. Your sender still needs to forward incoming messages to the configured endpoint.
+An active authenticated tab checks a private revision endpoint every five seconds in webhook or bridge mode. The check reads message IDs and statuses and returns one digest. New mail and delivery changes trigger a refresh. This approach targets small mailboxes. A pending send or import uses a two-second interval for up to 30 seconds. Checks stop while hidden or after five idle minutes and resume on activity or focus. An open tab never polls Resend directly. Your sender still needs to forward incoming messages to the configured endpoint.
 
 ## Interface
 
