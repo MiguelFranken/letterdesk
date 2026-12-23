@@ -15,6 +15,7 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from "@letterdesk/ui/components/collapsible";
+import { Timestamp } from "@letterdesk/ui/components/timestamp";
 import { cn } from "@letterdesk/ui/lib/utils";
 
 import {
@@ -22,7 +23,6 @@ import {
   SettlementTimer,
 } from "../conversation/settlement-timer";
 import { DecisionBadges } from "../conversation/thread-decisions";
-import { Timestamp } from "../workspace/controls";
 import { FilterMenu, FilterChips } from "./filters";
 
 export function MailList({

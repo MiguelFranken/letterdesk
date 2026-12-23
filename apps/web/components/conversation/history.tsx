@@ -1,15 +1,20 @@
-import { Check, TriangleAlert, LoaderCircle } from "lucide-react";
+import { Mail, Check, TriangleAlert, LoaderCircle } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
 import type { InternalNote } from "@/db/schema";
 import type { Message } from "@/lib/inbox/mail";
+import { Avatar } from "@letterdesk/ui/components/avatar";
 import { Badge } from "@letterdesk/ui/components/badge";
-import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
+import { cn } from "@letterdesk/ui/lib/utils";
+import {
+  Bubble,
+  BubbleContent,
+} from "@letterdesk/ui/patterns/conversation/bubble";
 import {
   Message as ChatMessage,
   MessageContent,
   MessageHeader,
-} from "@letterdesk/ui/components/message";
+} from "@letterdesk/ui/patterns/conversation/message";
 import {
   MessageScroller,
   MessageScrollerViewport,
@@ -17,10 +22,8 @@ import {
   MessageScrollerProvider,
   MessageScrollerItem,
   MessageScrollerButton,
-} from "@letterdesk/ui/components/message-scroller";
-import { cn } from "@letterdesk/ui/lib/utils";
+} from "@letterdesk/ui/patterns/conversation/message-scroller";
 
-import { Avatar } from "../workspace/controls";
 import { NoteEntry } from "./internal-note";
 import { ReplySuggestion } from "./reply-draft";
 
@@ -54,7 +57,9 @@ function ChatEntry({ message: m }: { message: Message }) {
   return (
     <article>
       <ChatMessage align={align} className="items-start gap-2.5">
-        <Avatar email={m.sender} own={own} />
+        <Avatar tone={own ? "accent" : "neutral"}>
+          {own ? <Mail aria-hidden size={14} /> : Array.from(m.sender)[0]}
+        </Avatar>
         <MessageContent
           className={cn("gap-1", own ? "items-end" : "items-start")}
         >

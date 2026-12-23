@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
-import { MarkdownEditor } from "@letterdesk/ui/components/markdown-editor";
+import { MarkdownEditor } from "@letterdesk/ui/patterns/editor/markdown-editor";
 
 import { updateAgent } from "./profile-actions";
 

@@ -1,47 +1,14 @@
 "use client";
 
-import { Plus, KeyRound, Copy, Check } from "lucide-react";
+import { Plus, KeyRound } from "lucide-react";
 import { useState } from "react";
 
 import { scopes } from "@letterdesk/api-contract";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
 import { issue } from "./access-actions";
-
-export function CopyValue({ value, label }: { value: string; label: string }) {
-  const [status, setStatus] = useState("");
-
-  return (
-    <div className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-3 py-1 pr-1">
-      <code className="min-w-0 flex-1 text-xs wrap-anywhere select-all">
-        {value}
-      </code>
-      <span role="status" className="text-xs text-muted-foreground">
-        {status}
-      </span>
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        aria-label={label}
-        title={label}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setStatus("Copied");
-          } catch {
-            setStatus("Copy manually");
-          }
-
-          setTimeout(() => setStatus(""), 2000);
-        }}
-      >
-        {status === "Copied" ? <Check /> : <Copy />}
-      </Button>
-    </div>
-  );
-}
 
 const descriptions = {
   "threads:read": "Read subjects and thread status",

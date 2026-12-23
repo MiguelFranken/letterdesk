@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@letterdesk/ui/lib/utils";
 
-import { Button } from "./button";
+import { Button } from "../../components/button";
 
 export function Confirmation({
   className,

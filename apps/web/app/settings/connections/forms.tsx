@@ -1,11 +1,11 @@
 "use client";
 
-import { Copy, Check } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import type { Channel, Mode } from "@/lib/channels/catalog";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
 import { configure } from "../../actions/channel-actions";
 
@@ -20,7 +20,7 @@ export function ResendSettings({
 }) {
   const [mode, setMode] = useState<Mode>(channel?.mode ?? "webhook");
   const [status, setStatus] = useState("");
-  const [copied, copy] = useState(false);
+
   const [busy, run] = useTransition();
 
   const endpoint =
@@ -104,7 +104,7 @@ export function ResendSettings({
           value={mode}
           onChange={(e) => {
             setMode(e.target.value as Mode);
-            copy(false);
+
             setStatus("");
           }}
         >
@@ -125,25 +125,7 @@ export function ResendSettings({
         <>
           <div className="grid gap-2">
             Receiving URL
-            <div className="flex items-center gap-2 rounded-md border bg-background p-2">
-              <code className="flex-1 text-xs wrap-anywhere">{endpoint}</code>
-              <Button
-                type="button"
-                aria-label="Copy URL"
-                size="icon"
-                variant="ghost"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(endpoint);
-                    copy(true);
-                  } catch {
-                    setStatus("Select the URL to copy it manually.");
-                  }
-                }}
-              >
-                {copied ? <Check /> : <Copy />}
-              </Button>
-            </div>
+            <CopyValue value={endpoint} label="Copy URL" />
           </div>
           <label className="grid gap-2">
             Signing secret

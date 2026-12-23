@@ -16,18 +16,18 @@ import { ResizeHandle } from "@/components/workspace/resize-handle";
 import { draftStream, readDraft, type AgentBlock } from "@/lib/agent/stream";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import { Button } from "@letterdesk/ui/components/button";
+import { IconButton } from "@letterdesk/ui/components/icon-button";
+import { Textarea } from "@letterdesk/ui/components/textarea";
+import { cn } from "@letterdesk/ui/lib/utils";
+import { CopyButton } from "@letterdesk/ui/patterns/clipboard/copy-button";
 import {
   Confirmation,
   ConfirmationActions,
   ConfirmationAction,
   ConfirmationRequest,
-} from "@letterdesk/ui/components/confirmation";
-import { Textarea } from "@letterdesk/ui/components/textarea";
-import { cn } from "@letterdesk/ui/lib/utils";
+} from "@letterdesk/ui/patterns/conversation/confirmation";
 
 import type { AttachDraft } from "../conversation/reply-draft";
-import { Tool } from "../workspace/controls";
-import { CopyButton } from "./copy-button";
 import { GeneratedUi } from "./ui-registry";
 
 type Turn = {
@@ -260,7 +260,7 @@ export function DraftPanel({
         >
           {subject}
         </span>
-        <Tool icon={X} label="Close agent" onClick={dismiss} />
+        <IconButton icon={X} label="Close agent" onClick={dismiss} />
       </header>
       <div
         ref={log}
@@ -341,7 +341,7 @@ export function DraftPanel({
                     recipient={recipient}
                     disabled={!enabled || stale}
                     locked={locked}
-                    copy={<CopyButton reply={reply} always />}
+                    copy={<CopyButton label="Copy response" value={reply} />}
                     edit={(value) =>
                       setTurns((prev) =>
                         prev.map((turn, index) =>
@@ -399,7 +399,13 @@ export function DraftPanel({
                     <p className="whitespace-pre-wrap wrap-anywhere text-body">
                       {reply}
                     </p>
-                    {!streaming && <CopyButton reply={reply} />}
+                    {!streaming && (
+                      <CopyButton
+                        label="Copy response"
+                        value={reply}
+                        className="-ml-2 pointer-fine:opacity-0 pointer-fine:group-hover/answer:opacity-100 pointer-fine:focus-visible:opacity-100"
+                      />
+                    )}
                   </div>
                 )}
               </div>

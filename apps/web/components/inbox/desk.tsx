@@ -31,12 +31,7 @@ import { DraftPanel } from "@/components/agent/draft-panel";
 import { scheduledMessage } from "@/components/conversation/settlement-timer";
 import { ThreadDecisions } from "@/components/conversation/thread-decisions";
 import { MailList } from "@/components/inbox/mail-list";
-import {
-  Brand,
-  ThemeToggle,
-  Tool,
-  initials,
-} from "@/components/workspace/controls";
+import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
 import type { InternalNote } from "@/db/schema";
 import {
@@ -53,8 +48,10 @@ import {
   optimisticSettlement,
   prependOnce,
 } from "@/lib/inbox/threads";
+import { Avatar, initials } from "@letterdesk/ui/components/avatar";
 import { Badge } from "@letterdesk/ui/components/badge";
 import { Button } from "@letterdesk/ui/components/button";
+import { IconButton } from "@letterdesk/ui/components/icon-button";
 import { cn } from "@letterdesk/ui/lib/utils";
 
 import { ThreadEditor } from "../conversation/editor";
@@ -355,7 +352,7 @@ export function Desk({
           <Brand />
           <div className="flex items-center gap-2">
             {demo && <Badge>Demo</Badge>}
-            <Tool
+            <IconButton
               className="hidden md:inline-flex"
               label="Close sidebar"
               icon={PanelLeftClose}
@@ -422,7 +419,7 @@ export function Desk({
                   </a>
                   <ThemeToggle />
                   {demo && (
-                    <Tool
+                    <IconButton
                       label="Exit inbox"
                       icon={LogOut}
                       onClick={() => exit?.()}
@@ -456,18 +453,19 @@ export function Desk({
                       </Button>
                     )}
 
-                    <Tool label="Refresh" icon={RefreshCw} onClick={refresh} />
+                    <IconButton
+                      label="Refresh"
+                      icon={RefreshCw}
+                      onClick={refresh}
+                    />
                   </>
                 )}
               </div>
               {account && (
                 <div className="flex items-center gap-2.5 border-t px-4 py-3">
-                  <span
-                    aria-hidden
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-identity/10 text-xs font-medium text-identity uppercase"
-                  >
+                  <Avatar tone="accent" className="size-8 border-0">
                     {initials(account.name)}
-                  </span>
+                  </Avatar>
                   <div className="min-w-0 flex-1">
                     <div
                       className="truncate text-ui font-medium"
@@ -589,7 +587,7 @@ export function Desk({
           ) : (
             <>
               {collapsed && (
-                <Tool
+                <IconButton
                   label="Open sidebar"
                   icon={PanelLeftOpen}
                   className="absolute top-2 left-2 hidden md:inline-flex"

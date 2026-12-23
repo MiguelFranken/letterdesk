@@ -13,10 +13,9 @@ import {
   discardDraft,
 } from "@/app/actions/review-actions";
 import type { ReplyDraft } from "@/lib/drafts/store";
+import { Avatar, initials } from "@letterdesk/ui/components/avatar";
 import { Button } from "@letterdesk/ui/components/button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
-
-import { initials } from "../workspace/controls";
 
 export type AttachDraft = (
   draft: Pick<ReplyDraft, "id" | "version" | "body">,
@@ -102,13 +101,13 @@ export function ReplySuggestion({
           title={attribution}
           className="flex items-center -space-x-2"
         >
-          <span className="grid size-7 place-items-center rounded-full border border-identity/20 bg-identity/10 text-identity">
+          <Avatar tone="accent">
             <MousePointer2 aria-hidden size={15} />
-          </span>
+          </Avatar>
           {editedBy && (
-            <span className="relative grid size-7 place-items-center rounded-full border bg-selected text-[11px] font-medium text-body uppercase ring-2 ring-background">
+            <Avatar className="relative text-[11px] ring-2 ring-background">
               {initials(editedBy)}
-            </span>
+            </Avatar>
           )}
         </span>
       </div>

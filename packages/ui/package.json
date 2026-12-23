@@ -6,7 +6,13 @@
   "exports": {
     "./components/*": "./src/components/*.tsx",
     "./lib/utils": "./src/lib/utils.ts",
-    "./theme.css": "./src/theme.css"
+    "./theme.css": "./src/theme.css",
+    "./patterns/*": "./src/patterns/*.tsx",
+    "./components/bubble": "./src/patterns/conversation/bubble.tsx",
+    "./components/message": "./src/patterns/conversation/message.tsx",
+    "./components/message-scroller": "./src/patterns/conversation/message-scroller.tsx",
+    "./components/confirmation": "./src/patterns/conversation/confirmation.tsx",
+    "./components/markdown-editor": "./src/patterns/editor/markdown-editor.tsx"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

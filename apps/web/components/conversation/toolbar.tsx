@@ -13,9 +13,9 @@ import {
 import { useEffect, useState } from "react";
 
 import { Button } from "@letterdesk/ui/components/button";
+import { IconButton } from "@letterdesk/ui/components/icon-button";
 import { cn } from "@letterdesk/ui/lib/utils";
 
-import { Tool } from "../workspace/controls";
 import { SettlementTimer } from "./settlement-timer";
 
 export function ConversationBar({
@@ -68,14 +68,14 @@ export function ConversationBar({
   return (
     <>
       <header className="flex min-h-toolbar shrink-0 items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
-        <Tool
+        <IconButton
           label="Back"
           icon={ArrowLeft}
           onClick={back}
           className="md:hidden"
         />
         {openSidebar && (
-          <Tool
+          <IconButton
             icon={PanelLeftOpen}
             label="Open sidebar"
             className="hidden md:inline-flex"
@@ -113,13 +113,13 @@ export function ConversationBar({
           {position + 1} / {total}
         </span>
         <div className="ml-auto flex max-[410px]:[&_button]:w-8 sm:ml-0">
-          <Tool
+          <IconButton
             label="Previous conversation"
             onClick={() => move(-1)}
             disabled={position <= 0}
             icon={ChevronUp}
           />
-          <Tool
+          <IconButton
             label="Next conversation"
             onClick={() => move(1)}
             disabled={position >= total - 1}

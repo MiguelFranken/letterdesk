@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 
 import type { draftSettings } from "@/db/schema";
 import { Button } from "@letterdesk/ui/components/button";
-import { MarkdownEditor } from "@letterdesk/ui/components/markdown-editor";
+import { MarkdownEditor } from "@letterdesk/ui/patterns/editor/markdown-editor";
 
 import { saveDraftSettings } from "./draft-actions";
 

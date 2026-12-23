@@ -41,13 +41,13 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 
+import { Button } from "../../components/button";
 import {
   nodes,
   transformers,
   $loadMarkdown,
   $saveMarkdown,
-} from "../lib/markdown";
-import { Button } from "./button";
+} from "../../lib/markdown";
 
 const marks = [
   ["bold", Bold, "Bold"],

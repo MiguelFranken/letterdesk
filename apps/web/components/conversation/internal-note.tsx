@@ -1,8 +1,7 @@
 import { Lock } from "lucide-react";
 
 import type { InternalNote } from "@/db/schema";
-
-import { Timestamp } from "../workspace/controls";
+import { Timestamp } from "@letterdesk/ui/components/timestamp";
 
 export function NoteEntry({ note }: { note: InternalNote }) {
   return (

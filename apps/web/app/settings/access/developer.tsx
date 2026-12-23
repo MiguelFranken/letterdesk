@@ -6,9 +6,10 @@ import { resource } from "@/lib/api/access";
 import { scoped, db } from "@/lib/db";
 import { requireIdentity } from "@/lib/workspace/session";
 import { Button } from "@letterdesk/ui/components/button";
+import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
 import { revoke } from "./access-actions";
-import { KeyForm, CopyValue } from "./key-form";
+import { KeyForm } from "./key-form";
 
 export async function Developer() {
   const who = await requireIdentity();
