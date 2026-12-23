@@ -4,6 +4,7 @@
     "check-types": {
       "dependsOn": ["^check-types"]
     },
+    "//#check-types": {},
     "//#lint": {},
     "//#format:check": {},
     "dev": {
