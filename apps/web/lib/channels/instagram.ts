@@ -31,6 +31,12 @@ export const instagram = channelReader({
 
 const graph = "https://graph.facebook.com/v25.0/";
 
+class GraphError extends Error {
+  constructor(readonly code?: number) {
+    super("Instagram request failed");
+  }
+}
+
 async function request<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -44,7 +50,18 @@ async function request<T>(
   });
 
   if (!response.ok) {
-    throw Error("Instagram request failed");
+    const body: unknown = await response.json().catch(() => null);
+    const result = z
+      .object({ error: z.object({ code: z.number() }) })
+      .safeParse(body);
+
+    const code = result.data?.error.code;
+    console.warn("Instagram Graph request failed", {
+      status: response.status,
+      code,
+    });
+
+    throw new GraphError(code);
   }
 
   return schema.parse(await response.json());
@@ -104,7 +121,11 @@ export async function destination(accountId: string) {
   });
 }
 
-async function subscription(config: Config, enabled: boolean) {
+async function subscription(
+  config: Config,
+  enabled: boolean,
+  fields = "messages,standby",
+) {
   await request(
     config.accountId + "/subscribed_apps",
     z.object({ success: z.literal(true) }),
@@ -112,10 +133,87 @@ async function subscription(config: Config, enabled: boolean) {
       method: enabled ? "POST" : "DELETE",
       headers: authorization(config.accessToken),
       body: enabled
-        ? new URLSearchParams({ subscribed_fields: "messages" })
+        ? new URLSearchParams({ subscribed_fields: fields })
         : undefined,
     },
   );
+}
+
+async function subscribe(config: Config) {
+  try {
+    await subscription(config, true);
+  } catch (error) {
+    // Some Graph configurations only expose standby on the app dashboard.
+    if (!(error instanceof GraphError) || error.code !== 100) {
+      throw error;
+    }
+
+    await subscription(config, true, "messages");
+  }
+}
+
+const subscriptions = z.object({
+  data: z.array(
+    z.object({
+      id: account,
+      subscribed_fields: z.array(z.string()).optional(),
+    }),
+  ),
+});
+
+export async function refreshSubscription(tenant: string, version: string) {
+  return scoped(tenant, async (tx) => {
+    // Serialize with disconnect so a stale form cannot revive a subscription.
+    const [row] = await tx
+      .select({ version: channels.version })
+      .from(channels)
+      .where(instagram.match(tenant))
+      .for("update");
+
+    if (!row || row.version !== version) {
+      return "changed";
+    }
+
+    const current = await instagram.readChannel(tenant, tx);
+    if (!current?.enabled) {
+      return "changed";
+    }
+
+    const { config } = current;
+    await subscribe(config);
+    const headers = authorization(config.accessToken);
+    const apps = await request(
+      config.accountId + "/subscribed_apps",
+      subscriptions,
+      { headers },
+    );
+
+    const app = apps.data.find((item) => item.id === process.env.META_APP_ID);
+    if (
+      !app ||
+      (app.subscribed_fields && !app.subscribed_fields.includes("messages"))
+    ) {
+      return "missing";
+    }
+
+    // Check inbox access without fetching message text or participant details.
+    try {
+      await request(
+        config.accountId +
+          "/conversations?platform=instagram&fields=id&limit=1",
+        z.object({ data: z.array(z.object({ id: z.string() })) }),
+        { headers },
+      );
+    } catch {
+      return "unreadable";
+    }
+
+    if (!app.subscribed_fields) {
+      return "unlisted";
+    }
+
+    return app.subscribed_fields.includes("standby") ? "subscribed" : "primary";
+  });
 }
 
 export async function connect(
@@ -167,7 +265,7 @@ export async function connect(
         .values({ tenantId: tenant, accountId: data.accountId });
     }
 
-    await subscription(data, true);
+    await subscribe(data);
 
     return true;
   });
