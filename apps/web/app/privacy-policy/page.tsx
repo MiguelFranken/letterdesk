@@ -52,9 +52,11 @@ const sections = [
           When you send a direct message to a connected professional account,
           Meta sends Letterdesk the message text, time, message ID, account ID
           and an identifier for the sender. We also request your Instagram
-          username so inbox members can identify you. We use these details to
-          group the conversation, prevent duplicates and deliver replies through
-          Meta. Attachments appear as a notice in the inbox. Letterdesk does not
+          username and profile picture so inbox members can identify you. We
+          cache your username and the picture link in the workspace. Opening the
+          inbox can load your picture from Meta. We use these details to group
+          the conversation, prevent duplicates and deliver replies through Meta.
+          Attachments appear as a notice in the inbox. Letterdesk does not
           download the media or import the account’s entire chat history.
         </p>
         <p>

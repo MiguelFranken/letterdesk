@@ -26,3 +26,4 @@ GRANT SELECT (created_at, hash) ON drizzle.__drizzle_migrations TO letterdesk_ru
 GRANT SELECT, INSERT, UPDATE ON decision_policies, decision_jobs, thread_decisions TO letterdesk_runtime;
 GRANT SELECT, INSERT ON decision_history TO letterdesk_runtime;
 GRANT SELECT, INSERT, DELETE ON instagram_routes TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON instagram_profiles TO letterdesk_runtime;

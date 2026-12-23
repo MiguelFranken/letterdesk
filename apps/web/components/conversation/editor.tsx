@@ -79,6 +79,7 @@ export function ThreadEditor({
           sender: current.recipient,
           recipient: current.sender,
           senderLabel: current.recipientLabel,
+          senderPicture: undefined,
           recipientLabel: current.senderLabel,
           created_at: new Date().toISOString(),
           body: draft.trim(),

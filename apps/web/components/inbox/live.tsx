@@ -8,20 +8,15 @@ import {
   HydrationBoundary,
   QueryClientProvider,
   QueryClient,
-  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import type { DehydratedState } from "@tanstack/react-query";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect } from "react";
 
-import {
-  loadInstagramHandles,
-  pollInstagram,
-} from "@/app/actions/channel-actions";
+import { pollInstagram } from "@/app/actions/channel-actions";
 import { setSettled } from "@/app/actions/inbox-actions";
 import type { privateRouter } from "@/lib/api/inbox";
-import { displayAddress } from "@/lib/inbox/mail";
 import { confirmSettlement } from "@/lib/inbox/threads";
 import type { SettlementChange } from "@/lib/inbox/threads";
 
@@ -87,39 +82,6 @@ function LiveInbox({ account }: { account: Account }) {
     void refetch({ cancelRefetch: false });
   }, [refetch]);
 
-  const senderCount = useMemo(
-    () =>
-      new Set(
-        data.messages
-          .filter((m) => m.recipient === data.instagram)
-          .map((m) => m.sender),
-      ).size,
-    [data.instagram, data.messages],
-  );
-
-  const { data: names } = useQuery({
-    queryKey: ["instagram-handles", data.instagram, senderCount],
-    queryFn: () => loadInstagramHandles(),
-    enabled: !!data.instagram,
-    staleTime: 15 * 60_000,
-  });
-
-  const messages = useMemo(
-    () =>
-      data.messages.map((message) => {
-        if (!message.sender.startsWith("instagram:")) {
-          return message;
-        }
-
-        return {
-          ...message,
-          senderLabel: displayAddress(message.sender, names),
-          recipientLabel: displayAddress(message.recipient, names),
-        };
-      }),
-    [data.messages, names],
-  );
-
   useEffect(() => {
     if (!data.recoverInstagram) {
       return;
@@ -146,13 +108,6 @@ function LiveInbox({ account }: { account: Account }) {
   }, [data.recoverInstagram, refresh]);
 
   return (
-    <Desk
-      {...data}
-      messages={messages}
-      names={names}
-      account={account}
-      onRevision={refresh}
-      settle={settle}
-    />
+    <Desk {...data} account={account} onRevision={refresh} settle={settle} />
   );
 }

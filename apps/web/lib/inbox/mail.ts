@@ -39,6 +39,7 @@ export type Message = Omit<
   created_at: string;
   autoSettlement?: string | null;
   senderLabel?: string;
+  senderPicture?: string;
   recipientLabel?: string;
 };
 
@@ -47,7 +48,7 @@ export function displayAddress(value: string, names?: Record<string, string>) {
     return value;
   }
 
-  return names?.[value] ?? "Instagram · " + value.slice(-4);
+  return names?.[value] ?? "Instagram user";
 }
 
 export function avatarInitial(label: string) {

@@ -1,9 +1,10 @@
 import { Mail, Check, TriangleAlert, LoaderCircle } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
+import { ProfileAvatar } from "@/components/inbox/profile-avatar";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
-import { avatarInitial, displayAddress } from "@/lib/inbox/mail";
+import { displayAddress } from "@/lib/inbox/mail";
 import type { InternalNote } from "@letterdesk/database/schema";
 import { Avatar } from "@letterdesk/ui/components/avatar";
 import { Badge } from "@letterdesk/ui/components/badge";
@@ -65,7 +66,11 @@ function ChatEntry({ message: m }: { message: Message }) {
     <article>
       <ChatMessage align={align} className="items-start gap-2.5">
         <Avatar tone={own ? "accent" : "neutral"}>
-          {own ? <Mail aria-hidden size={14} /> : avatarInitial(sender)}
+          {own ? (
+            <Mail aria-hidden size={14} />
+          ) : (
+            <ProfileAvatar label={sender} picture={m.senderPicture} />
+          )}
         </Avatar>
         <MessageContent
           className={cn("gap-1", own ? "items-end" : "items-start")}

@@ -111,6 +111,24 @@ export const instagramRoutes = pgTable(
   ],
 );
 
+export const instagramProfiles = pgTable(
+  "instagram_profiles",
+  {
+    tenantId: tenantId(),
+    accountId: text("account_id").notNull(),
+    sender: text().notNull(),
+    username: text().notNull(),
+    picture: text(),
+    refreshedAt: timestamp("refreshed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.accountId, t.sender] }),
+    tenantPolicy(),
+  ],
+);
+
 export const channels = pgTable(
   "channels",
   {
