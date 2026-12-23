@@ -99,8 +99,6 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
     names,
     servers,
     channelMode: channel?.config.mode,
-    recoverInstagram:
-      !process.env.CRON_SECRET && !!direct?.enabled && !!direct.config.recovery,
     mailbox: channel?.enabled ? channel.config.address : undefined,
     instagram: direct?.enabled
       ? instagramAddress(direct.config.accountId)

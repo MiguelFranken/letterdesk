@@ -4,22 +4,12 @@ import {
   disconnectInstagram,
   loginInstagram,
   refreshInstagram,
-  setInstagramRecovery,
 } from "@/app/actions/channel-actions";
 import { Button } from "@letterdesk/ui/components/button";
 
 import { SettingsPanel } from "../shared";
 
 const feedback = new Map([
-  [
-    "recovery-received",
-    "Checked recent incoming messages and saved missing texts.",
-  ],
-  [
-    "recovery-noText",
-    "No eligible incoming texts found in recent conversations.",
-  ],
-  ["recovery-quiet", "Meta returned no recent conversations."],
   [
     "connected",
     "Instagram connected. Send a test DM from another account to verify delivery.",
@@ -46,6 +36,8 @@ const feedback = new Map([
 ]);
 
 const checks = new Map([
+  ["active", "The production URL is subscribed to messages and standby."],
+  ["inactive", "Check the Instagram callback URL and activation in Meta."],
   ["renewed", "Meta accepted the subscription request."],
   ["basic", "Meta accepted only the basic message subscription."],
   ["subscribed", "Messages and standby are listed."],
@@ -71,14 +63,8 @@ function checkResult(code: string) {
 }
 
 function connectionNotice(status: string) {
-  if (status.startsWith("recovery-")) {
-    return (
-      feedback.get(status) ?? checkResult(status.slice("recovery-".length))
-    );
-  }
-
   const results = status.split(".").map(checkResult);
-  if (results.length !== 3 || !results.every(Boolean)) {
+  if (results.length !== 4 || !results.every(Boolean)) {
     return feedback.get(status);
   }
 
@@ -88,7 +74,9 @@ function connectionNotice(status: string) {
     " Webhooks — " +
     results[1] +
     " Inbox — " +
-    results[2]
+    results[2] +
+    " Callback — " +
+    results[3]
   );
 }
 
@@ -102,7 +90,6 @@ export function InstagramSettings({
     username: string;
     enabled: boolean;
     version: string;
-    recovering: boolean;
   } | null;
   ready: boolean;
   workspace: string;
@@ -154,30 +141,6 @@ export function InstagramSettings({
             </form>
           )}
         </div>
-        {connected && (
-          <div className="grid gap-3 border-t pt-4">
-            <h3 className="font-medium">Message recovery</h3>
-            <p className="text-muted-foreground">
-              Check for missed text messages every two minutes{" "}
-              {process.env.CRON_SECRET
-                ? "in the background"
-                : "while the inbox is open"}
-              . Enabling this also checks the last 30 minutes. Workspace
-              automations apply.
-            </p>
-            <form
-              action={setInstagramRecovery.bind(
-                null,
-                channel.version,
-                !channel.recovering,
-              )}
-            >
-              <Button type="submit" variant="outline">
-                {channel.recovering ? "Disable recovery" : "Enable recovery"}
-              </Button>
-            </form>
-          </div>
-        )}
       </div>
     </SettingsPanel>
   );
