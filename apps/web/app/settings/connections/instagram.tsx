@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import {
   disconnectInstagram,
   loginInstagram,
@@ -53,7 +55,14 @@ export function InstagramSettings({
         <p className="text-muted-foreground">
           Everyone in {workspace} with inbox access can read new direct
           messages. Workspace automations apply. You can reply within 24 hours
-          of the latest incoming message.
+          of the latest incoming message.{" "}
+          <Link
+            className="underline underline-offset-4"
+            href="/privacy-policy#instagram"
+            target="_blank"
+          >
+            How we use Instagram data
+          </Link>
         </p>
         {!ready && <p>Instagram login is not configured on this deployment.</p>}
         {notice && <p role="status">{notice}</p>}

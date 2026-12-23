@@ -191,7 +191,13 @@ export function Welcome({
         <section className="flex min-w-0 flex-col">
           <header className="flex items-center justify-between px-6 py-5 sm:px-10">
             <Brand />
-            <nav className="flex items-center gap-2">
+            <nav className="flex flex-wrap items-center justify-end gap-2">
+              <Link
+                href="/privacy-policy"
+                className="px-2 py-1.5 text-ui font-medium text-muted-foreground hover:text-foreground"
+              >
+                Privacy
+              </Link>
               <Link
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ui font-medium text-muted-foreground hover:bg-selected hover:text-foreground"
                 href="/docs"
