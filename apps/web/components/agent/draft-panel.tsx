@@ -3,7 +3,7 @@
 import {
   Terminal,
   ArrowUp,
-  MousePointer2,
+  MessagesSquare,
   X,
   PenLine,
   AlignLeft,
@@ -68,17 +68,18 @@ export function DraftPanel({
   demo: boolean;
   close: () => void;
 }) {
-  const activeServers = servers.filter(
-    (s) => s.status !== "reauthorization-required",
+  const disconnected = servers.filter(
+    (s) => s.status === "reauthorization-required",
   );
 
-  const [server, setServer] = useState(activeServers.length ? "all" : "");
+  const [includeThread, setIncludeThread] = useState(true);
   const [approval, setApproval] = useState<{
     ticket: string;
     prompts: Array<string>;
     request: string;
   } | null>(null);
 
+  const [historyStart, setHistoryStart] = useState(0);
   const [turns, setTurns] = useState<Array<Turn>>([]);
   const [attached, setAttached] = useState<Parameters<AttachDraft>[0]>();
   const [card, setCard] = useState<number>();
@@ -136,6 +137,15 @@ export function DraftPanel({
     document.getElementById("agent-trigger")?.focus();
   }
 
+  function toggleThread() {
+    // Earlier replies and generated cards can contain the entire exchange.
+    setIncludeThread(!includeThread);
+    setHistoryStart(turns.length);
+    setCard(undefined);
+    setError("");
+    field.current?.focus();
+  }
+
   async function ask(value: string, allow?: boolean) {
     const request = value.trim();
     if (!request || active.current || sending || (stale && !approval)) {
@@ -162,17 +172,19 @@ export function DraftPanel({
         method: "POST",
         headers: { Accept: draftStream, "Content-Type": "application/json" },
         body: JSON.stringify({
-          server: server || undefined,
+          server: "all",
           decision: approval ? { ticket: approval.ticket, allow } : undefined,
           zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           demo,
-          thread,
+          thread: includeThread ? thread : null,
           request,
           currentDraft: working,
-          history: turns.slice(-4).map((t) => ({
-            request: t.request,
-            reply: t.reply.slice(0, 6000),
-          })),
+          history: turns
+            .slice(Math.max(historyStart, turns.length - 4))
+            .map((t) => ({
+              request: t.request,
+              reply: t.reply.slice(0, 6000),
+            })),
         }),
         signal: AbortSignal.any([
           controller.signal,
@@ -246,6 +258,7 @@ export function DraftPanel({
   }
 
   // Preserve the row, editor and scroll position when the canonical result arrives.
+  const showWelcome = !approval && !turns.length && !pending && !error;
   const rows = pending ? [...turns, pending] : turns;
   const activeCard = pending?.kind === "reply" ? turns.length : card;
   const bubble =
@@ -254,10 +267,10 @@ export function DraftPanel({
   return (
     <aside
       id="draft-panel"
+      inert={!open}
       aria-label="Reply agent"
       className={cn(
-        "relative min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
-        open ? "flex" : "hidden",
+        "agent-pane relative flex min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
         desktopOnly && "max-md:hidden",
       )}
       onKeyDown={(e) => {
@@ -268,15 +281,7 @@ export function DraftPanel({
     >
       <ResizeHandle side="right" />
       <header className="flex min-h-toolbar items-center gap-2 border-b px-4">
-        <MousePointer2 size={16} aria-hidden />
-        <h2 className="font-medium">Agent</h2>
-        <span className="text-muted-foreground">/</span>
-        <span
-          className="min-w-0 flex-1 truncate text-ui text-muted-foreground"
-          title={subject}
-        >
-          {subject}
-        </span>
+        <h2 className="flex-1 font-medium">Ask AI</h2>
         <IconButton icon={X} label="Close agent" onClick={dismiss} />
       </header>
       <div
@@ -285,7 +290,10 @@ export function DraftPanel({
         aria-label="Drafting conversation"
         className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 leading-6"
       >
-        {!approval && !turns.length && !pending && !error && (
+        {!includeThread && showWelcome && (
+          <p className="text-body">How can I help?</p>
+        )}
+        {includeThread && showWelcome && (
           <div className="flex flex-col items-start gap-2">
             <p className="mb-1 text-body">
               How can I help with this conversation?
@@ -356,7 +364,9 @@ export function DraftPanel({
                     streaming={streaming}
                     text={reply}
                     recipient={recipient}
-                    disabled={!enabled || stale}
+                    disabled={
+                      !enabled || stale || (!includeThread && !attached)
+                    }
                     locked={locked}
                     copy={<CopyButton label="Copy response" value={reply} />}
                     edit={(value) =>
@@ -490,18 +500,35 @@ export function DraftPanel({
         }}
         className="m-3 mt-0 rounded-xl border border-input bg-elevated p-3 focus-within:border-ring md:mb-6"
       >
-        {servers.length > activeServers.length && (
+        {disconnected.length > 0 && (
           <p className="mb-2 text-xs text-warning">
             Ask a workspace owner to reconnect{" "}
-            {servers
-              .filter((s) => s.status === "reauthorization-required")
-              .map((s) => s.name)
-              .join(", ")}
-            .
+            {disconnected.map((s) => s.name).join(", ")}.
           </p>
         )}
-        {attached && (
-          <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={locked}
+            aria-label={
+              includeThread ? "Remove thread context" : "Add thread context"
+            }
+            title={subject}
+            onClick={toggleThread}
+            className={cn(
+              "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium hover:border-ring [&_svg]:shrink-0",
+              includeThread
+                ? "bg-selected"
+                : "border-dashed text-muted-foreground",
+            )}
+          >
+            <MessagesSquare size={12} />
+            <span className="truncate">
+              {includeThread ? subject || "Thread" : "Add thread"}
+            </span>
+            {includeThread && <X size={12} />}
+          </button>
+          {attached && (
             <button
               type="button"
               className="inline-flex items-center gap-1.5 rounded-full border bg-selected px-2 py-1 text-xs font-medium hover:border-ring"
@@ -509,19 +536,20 @@ export function DraftPanel({
               aria-label="Remove draft context"
               onClick={() => {
                 setAttached(undefined);
+                setHistoryStart(turns.length);
                 setCard(undefined);
                 field.current?.focus();
               }}
             >
               <PenLine size={12} /> Draft <X size={12} />
             </button>
-            {stale && (
-              <span role="alert" className="text-xs text-warning">
-                Draft changed. Reattach it or remove the context.
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          {stale && (
+            <span role="alert" className="text-xs text-warning">
+              Draft changed. Reattach it or remove the context.
+            </span>
+          )}
+        </div>
         <Textarea
           ref={field}
           aria-label="Ask the agent"
@@ -540,32 +568,15 @@ export function DraftPanel({
             }
           }}
           placeholder={
-            attached || turns.length
+            attached || card !== undefined
               ? "Ask for a revision…"
-              : "Ask about this thread…"
+              : includeThread
+                ? "Ask about this thread…"
+                : "Ask AI…"
           }
           className="min-h-10 max-h-32 focus-visible:outline-none"
         />
-        <div className="flex items-center justify-between">
-          {activeServers.length ? (
-            <select
-              aria-label="MCP connector"
-              className="max-w-48 truncate bg-elevated text-xs text-body"
-              value={server}
-              disabled={!!pending || !!approval}
-              onChange={(e) => setServer(e.target.value)}
-            >
-              <option value="all">All connectors</option>
-              <option value="">Thread only</option>
-              {activeServers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="text-xs text-muted-foreground">GPT-6 Luna</span>
-          )}
+        <div className="flex items-center justify-end">
           <Button
             type="submit"
             size="icon"

@@ -202,13 +202,15 @@ export function MailList({
               className="group-aria-expanded:rotate-90 motion-safe:transition-transform"
             />
           </CollapsibleTrigger>
-          <CollapsibleContent className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2">
-            {expanded && closed.map((ms) => row(ms, true))}
-            {!closed.length && (
-              <p className="px-2 pb-4 text-ui text-muted-foreground">
-                No settled conversations
-              </p>
-            )}
+          <CollapsibleContent className="settled-panel overflow-hidden">
+            <div className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2">
+              {closed.map((ms) => row(ms, true))}
+              {!closed.length && (
+                <p className="px-2 pb-4 text-ui text-muted-foreground">
+                  No settled conversations
+                </p>
+              )}
+            </div>
           </CollapsibleContent>
         </Collapsible>
       )}

@@ -233,7 +233,10 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
   });
 
   expect(chunks).toEqual(["Checking...", "", "Hello", "Hello world"]);
-  const load = async (key = process.env.LETTERDESK_EVE_SECRET) =>
+  const load = async (
+    key = process.env.LETTERDESK_EVE_SECRET,
+    conversation: string | null = thread,
+  ) =>
     context(
       new Request(origin + "/api/agent-context", {
         method: "POST",
@@ -242,7 +245,7 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
           scope: JSON.stringify({
             tenant,
             team,
-            thread,
+            thread: conversation,
             userId: owner.userId,
             expires: Date.now() + 10_000,
           }),
@@ -274,6 +277,16 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     .parse(await (await load()).json());
 
   expect(refreshed.exchange.at(-1)?.body).toBe("Latest");
+
+  expect((await ask(thread, { thread: null, server: "all" })).status).toBe(200);
+  expect(scopes).toHaveBeenLastCalledWith(
+    expect.objectContaining({ thread: null, hasDraft: false }),
+  );
+
+  expect(await (await load(undefined, null)).json()).toMatchObject({
+    profile: result.profile,
+    exchange: [],
+  });
 
   create.mockRejectedValueOnce(Error("private failure"));
   expect((await ask(thread)).status).toBe(502);

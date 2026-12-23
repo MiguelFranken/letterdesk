@@ -17,7 +17,7 @@ import { timeZone } from "@letterdesk/database/time-zone";
 
 export const maxDuration = 90;
 const input = z.strictObject({
-  thread: z.string().max(64),
+  thread: z.string().max(64).nullable(),
   demo: z.boolean(),
   server: z.union([z.uuid(), z.literal("all")]).optional(),
   decision: z
@@ -96,24 +96,26 @@ export async function POST(req: Request) {
     return fail(401);
   }
 
-  if (!demo && !z.uuid().safeParse(thread).success) {
-    return fail(400);
-  }
+  if (thread !== null) {
+    if (!demo && !z.uuid().safeParse(thread).success) {
+      return fail(400);
+    }
 
-  const rows = who
-    ? await scoped(who.tenant, (tx) =>
-        tx
-          .select({ status: messages.status })
-          .from(messages)
-          .where(
-            and(eq(messages.thread, thread), eq(messages.status, "received")),
-          )
-          .limit(1),
-      )
-    : samples.filter((m) => m.thread === thread);
+    const rows = who
+      ? await scoped(who.tenant, (tx) =>
+          tx
+            .select({ status: messages.status })
+            .from(messages)
+            .where(
+              and(eq(messages.thread, thread), eq(messages.status, "received")),
+            )
+            .limit(1),
+        )
+      : samples.filter((m) => m.thread === thread);
 
-  if (!rows.some((m) => m.status === "received")) {
-    return fail(404);
+    if (!rows.some((m) => m.status === "received")) {
+      return fail(404);
+    }
   }
 
   if (!(await allowed(who?.tenant ?? "local-demo"))) {

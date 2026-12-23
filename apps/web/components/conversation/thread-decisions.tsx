@@ -155,7 +155,7 @@ export function ThreadDecisions({
     <section
       id="conversation-details"
       aria-label="Conversation details"
-      className="conversation-details shrink-0 overflow-y-auto rounded-2xl border border-input bg-elevated p-1.5 text-ui text-body shadow-lg"
+      className="max-h-[inherit] overflow-y-auto rounded-2xl border border-input bg-elevated p-1.5 text-ui text-body shadow-lg"
     >
       {fields.map((field) => {
         const item = data[field];
@@ -165,7 +165,10 @@ export function ThreadDecisions({
         }
 
         return (
-          <div key={field} className="border-b last-of-type:border-0">
+          <div
+            key={field}
+            className="border-b py-1 first:pt-0 last-of-type:border-0 last-of-type:pb-0"
+          >
             {field !== "settle" && (
               <ValuePicker
                 field={field}
