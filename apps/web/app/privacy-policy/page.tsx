@@ -28,8 +28,9 @@ const sections = [
           <br />
           Miguel Franken and Luna Thenhausen
           <br />
-          Melchiorstraße 3<br />
-          50670 Cologne, Germany
+          Vogelsanger Straße 197c
+          <br />
+          50825 Cologne, NRW, Germany
           <br />
           <Contact />
         </address>
