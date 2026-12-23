@@ -9,7 +9,11 @@ export default withEve(
       cacheComponents: true,
       partialPrefetching: true,
       devIndicators: false,
-      transpilePackages: ["@letterdesk/emails", "@letterdesk/ui"],
+      transpilePackages: [
+        "@letterdesk/database",
+        "@letterdesk/emails",
+        "@letterdesk/ui",
+      ],
     }),
   ),
 );

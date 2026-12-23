@@ -1,18 +1,18 @@
 import { ORPCError } from "@orpc/server";
 import { and, eq, gt, sql } from "drizzle-orm";
 
+import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
+import { db, scoped } from "@/lib/db";
+import { membershipFor, tokenHash } from "@/lib/workspace/session";
+import { agentScopes } from "@letterdesk/api-contract";
+import type { Scope } from "@letterdesk/api-contract";
 import {
   apiEvents,
   apiKeys,
   oauthAccessToken,
   oauthConsent,
   oauthRefreshToken,
-} from "@/db/schema";
-import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
-import { db, scoped } from "@/lib/db";
-import { membershipFor, tokenHash } from "@/lib/workspace/session";
-import { agentScopes } from "@letterdesk/api-contract";
-import type { Scope } from "@letterdesk/api-contract";
+} from "@letterdesk/database/schema";
 
 export type Actor = {
   tenant: string;

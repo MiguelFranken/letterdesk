@@ -1,4 +1,6 @@
-import type { Policy } from "./policy";
+import type { Metadata, Policy } from "@letterdesk/database/policy";
+
+export type { Value, Metadata } from "@letterdesk/database/policy";
 
 export const fields = ["topic", "priority", "settle"] as const;
 export type Field = (typeof fields)[number];
@@ -16,11 +18,6 @@ export function priorityIndex(value?: string | null) {
 
   return ordered.indexOf(value ?? "");
 }
-
-export type Value = { value: string | null; by: "manual" | "ai" };
-export type Metadata = Partial<
-  Record<Field, Partial<Value> & { suggestion?: Value }>
->;
 
 export type Catalog = {
   tags: Array<

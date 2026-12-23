@@ -11,10 +11,15 @@ import {
 } from "@/app/actions/inbox-actions";
 import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
-import { decisionJobs, messages, notes, settlements } from "@/db/schema";
 import { active, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
+import {
+  decisionJobs,
+  messages,
+  notes,
+  settlements,
+} from "@letterdesk/database/schema";
 
 import { createTenant } from "../support/fixtures";
 

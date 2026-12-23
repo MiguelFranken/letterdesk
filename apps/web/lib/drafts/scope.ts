@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm";
 
-import { draftSettings, draftRuns, membership } from "@/db/schema";
+import {
+  draftSettings,
+  draftRuns,
+  membership,
+} from "@letterdesk/database/schema";
 
 import type { Transaction } from "../db";
 

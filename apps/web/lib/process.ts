@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { messages } from "@/db/schema";
+import { messages } from "@letterdesk/database/schema";
 import { renderReply } from "@letterdesk/emails";
 
 import { learn } from "./agent/memory";

@@ -1,8 +1,8 @@
 import { revokeToken } from "@vercel/connect";
 import { connect } from "@vercel/connect/eve";
 
-import type { mcpConnectors } from "@/db/schema";
 import { authUrl } from "@/lib/api/origin";
+import type { mcpConnectors } from "@letterdesk/database/schema";
 
 import { checkDestination } from "./network";
 

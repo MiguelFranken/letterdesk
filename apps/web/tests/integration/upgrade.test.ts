@@ -5,6 +5,8 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { Client } from "pg";
 import { expect, inject, test } from "vitest";
 
+import { migrationsFolder } from "@letterdesk/database/history";
+
 test("upgrade preserves draft settings and history across the rolling deployment", async () => {
   const url = new URL(inject("postgres").DATABASE_URL);
   const admin = new Client({ connectionString: url.href });
@@ -18,7 +20,7 @@ test("upgrade preserves draft settings and history across the rolling deployment
   url.pathname = "/drafting_upgrade";
   const client = new Client({ connectionString: url.href });
   await client.connect();
-  const migrations = readMigrationFiles({ migrationsFolder: "./drizzle" });
+  const migrations = readMigrationFiles({ migrationsFolder });
 
   async function apply(from: number, until: number) {
     for (const migration of migrations.slice(from, until)) {
@@ -71,7 +73,13 @@ test("upgrade preserves draft settings and history across the rolling deployment
     ]);
 
     await client.query("reset role");
-    await client.query(await readFile("db/finish-drafting.sql", "utf8"));
+    await client.query(
+      await readFile(
+        "../../packages/database/scripts/finish-drafting.sql",
+        "utf8",
+      ),
+    );
+
     const history = await client.query(`
       select r.id from draft_runs r join draft_settings s on s.id = r.settings_id
     `);
@@ -95,7 +103,11 @@ test("upgrade preserves draft settings and history across the rolling deployment
       [tenant, { team: { value: tenant }, priority: { value: "high" } }],
     );
 
-    const cleanup = await readFile("db/finish-routing.sql", "utf8");
+    const cleanup = await readFile(
+      "../../packages/database/scripts/finish-routing.sql",
+      "utf8",
+    );
+
     await client.query(cleanup);
     await client.query(cleanup);
     const policies = await client.query("select config from decision_policies");

@@ -20,7 +20,7 @@ Under **Reply agent → Automatic drafts**, choose a team, enable drafting, set 
 
 The inbound workflow persists work with each message. A bridge startup failure returns HTTP 503 so senders must retry with the same event ID. Resend imports resume pending work on replay. No scheduled poller or cron secret is required.
 
-Migration 0015 preserves draft settings and run history. During a rolling upgrade the previous release can use temporary compatibility views. Once the new release is serving traffic and old workflows have drained, run [finish-drafting.sql](apps/web/db/finish-drafting.sql) as the migration role. Rolling back to the old code afterwards requires restoring the views first.
+Migration 0015 preserves draft settings and run history. During a rolling upgrade the previous release can use temporary compatibility views. Once the new release is serving traffic and old workflows have drained, run [finish-drafting.sql](packages/database/scripts/finish-drafting.sql) as the migration role. Rolling back to the old code afterwards requires restoring the views first.
 
 ### Local model evaluations
 
@@ -28,7 +28,7 @@ Run `pnpm run eval` from the repository root with `AI_GATEWAY_API_KEY` or a fres
 
 Each full run makes nine paid model calls before any retries. The live Vitest config refuses CI and Vercel environments. Ordinary tests and coverage exclude these files. All examples in `apps/web/tests/live` are synthetic. Jev uses the production classifier. Writing tests exercise the production model, instructions and reply schema through the AI SDK without executing tools, starting an Eve session or accessing a mailbox. Use integration tests for session authorization and persistence.
 
-After upgrading from a version that assigned conversations to teams, run [finish-routing.sql](apps/web/db/finish-routing.sql) once the new inbox is live and previous workers have drained. It removes obsolete assignment fields from settings and thread metadata while preserving decision history.
+After upgrading from a version that assigned conversations to teams, run [finish-routing.sql](packages/database/scripts/finish-routing.sql) once the new inbox is live and previous workers have drained. It removes obsolete assignment fields from settings and thread metadata while preserving decision history.
 
 ## Run locally
 
@@ -54,17 +54,15 @@ Invites expire after 24 hours and require the invited address. Register or sign 
 
 Run the commands below from the repository root. pnpm manages the workspace and Turborepo runs tasks across its packages.
 
-`apps/web` (`@letterdesk/web`) is the Next.js application. Keep inbox workflows, authentication, database access, migrations and app layout here. Use `pnpm --filter @letterdesk/web add <dependency>` for app dependencies. Reserve `pnpm add -Dw` for repository tooling.
+`apps/web` (`@letterdesk/web`) is the Next.js application. Keep inbox workflows, authentication, runtime database access and app layout here. Use `pnpm --filter @letterdesk/web add <dependency>` for app dependencies. Reserve `pnpm add -Dw` for repository tooling.
 
 For Vercel, set Root Directory to `apps/web` and include source files outside the root directory so the build can read the shared workspace packages. Use the Next.js preset with the default install and build commands. The app owns `vercel.json`.
 
 ### Production migrations
 
-The GitHub Actions environment `production-migrations` must allow only the `main` branch. Store the direct migration-owner URL there as `DATABASE_URL`. Keep that credential out of Vercel. Review workflow changes before merging, since trusted main workflows can use this secret. For existing installations, apply the two ledger grants at the end of `apps/web/db/runtime.sql` once before enabling this build command.
+The `@letterdesk/database` package owns the schema, migration journal, grant scripts and deployment checks. Existing `pnpm db:*` commands work from the repository root. Keep the migration-owner URL exclusively in the main-only GitHub environment `production-migrations` as `DATABASE_URL`. Vercel uses `LETTERDESK_DATABASE_URL` as the restricted runtime login. Include runtime grants in migrations and update `packages/database/scripts/runtime.sql` for fresh installations.
 
-Pull requests test against disposable PostgreSQL. On main, the migration job waits for checks and the Next.js build, validates the existing migration checksums, applies pending files under the database lock and verifies the result. Use backward-compatible changes while the previous deployment still serves traffic. Split destructive changes across releases. Include new runtime permissions in migration SQL and keep `db/runtime.sql` in sync for fresh installs.
-
-Vercel builds independently. Production waits up to ten minutes after compilation for the exact migration history and probes the inbox query with zero rows as `letterdesk_runtime`. Preview builds skip that database check. A release with an unchanged schema can publish before GitHub checks finish. If the gate fails, check the main migration job and production database target. Fix the cause, rerun failed jobs and redeploy the latest main commit. Never edit previously applied migrations.
+Follow the [release and preview runbook](docs/releases.md) when configuring the required Vercel Deployment Check. Production promotion depends on this project setting. Never edit applied migration files.
 
 `packages/emails` owns the React Email templates for verification, team invitations and customer replies. Import `renderMail` and `renderReply` from `@letterdesk/emails`. Delivery and credentials stay in `apps/web`.
 
@@ -100,7 +98,7 @@ Put new `*.test.ts` files in `apps/web/tests/unit` or `apps/web/tests/integratio
 
 Rehearse on an isolated database copy first. Use `pnpm db:migrate --rolling` for the one-time cutover from the single mailbox. This installs temporary compatibility views limited to the original tenant. Prepare the runtime role and run `pnpm db:provision --legacy` with the original INBOX_ADDRESS, RESEND_API_KEY and applicable LETTERDESK_BRIDGE_SECRET or RESEND_WEBHOOK_SECRET, plus the operator and encryption values above. This claims the original workspace once and encrypts the channel settings.
 
-After validating sign-in and mail routing on the new deployment, execute apps/web/db/finish-rollout.sql as migration owner before provisioning other tenants. This removes the old view names and temporary global uniqueness indexes. Earlier builds cannot read the renamed mail tables. Keep deployments using the shared password retired.
+After validating sign-in and mail routing on the new deployment, execute packages/database/scripts/finish-rollout.sql as migration owner before provisioning other tenants. This removes the old view names and temporary global uniqueness indexes. Earlier builds cannot read the renamed mail tables. Keep deployments using the shared password retired.
 
 ## Upgrading to channels and MCP connectors
 

@@ -7,14 +7,14 @@ import {
   editDecision,
 } from "@/app/actions/decision-actions";
 import { GET as revision } from "@/app/api/inbox/revision/route";
-import { messages, teams } from "@/db/schema";
 import { checkConversation } from "@/lib/check-conversation";
 import { scoped } from "@/lib/db";
-import { defaults } from "@/lib/decisions/policy";
-import type { Policy } from "@/lib/decisions/policy";
 import { catalog, metadata, saveMetadata } from "@/lib/decisions/store";
 import { saveIncoming } from "@/lib/inbox/events";
 import { inboxRevision } from "@/lib/inbox/revision";
+import { defaults } from "@letterdesk/database/policy";
+import type { Policy } from "@letterdesk/database/policy";
+import { messages, teams } from "@letterdesk/database/schema";
 
 import { createTenant, addMember } from "../support/fixtures";
 

@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { agentProfiles } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { requireIdentity } from "@/lib/workspace/session";
+import { agentProfiles } from "@letterdesk/database/schema";
 
 const schema = z.object({
   kind: z.literal("profile"),

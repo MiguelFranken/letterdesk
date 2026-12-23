@@ -3,8 +3,13 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { test, assert, expect } from "vitest";
 
-import { messages, notes, settlements, channels } from "@/db/schema";
 import { db, scoped } from "@/lib/db";
+import {
+  messages,
+  notes,
+  settlements,
+  channels,
+} from "@letterdesk/database/schema";
 
 import { createTenant } from "../support/fixtures";
 

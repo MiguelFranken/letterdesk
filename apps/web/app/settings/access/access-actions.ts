@@ -6,11 +6,11 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { apiKeys } from "@/db/schema";
 import { disconnect } from "@/lib/api/access";
 import { scoped } from "@/lib/db";
 import { requireIdentity, tokenHash } from "@/lib/workspace/session";
 import { scopes } from "@letterdesk/api-contract";
+import { apiKeys } from "@letterdesk/database/schema";
 
 export async function issue(data: FormData) {
   const who = await requireIdentity();

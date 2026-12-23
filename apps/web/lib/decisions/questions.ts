@@ -1,6 +1,6 @@
 import type { DecisionQuestion } from "eve/ai";
 
-import type { Policy } from "./policy";
+import type { Policy } from "@letterdesk/database/policy";
 
 export type Choice = Extract<DecisionQuestion, { type: "choice" }>;
 

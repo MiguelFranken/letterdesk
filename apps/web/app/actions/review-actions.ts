@@ -4,12 +4,12 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { drafts } from "@/db/schema";
 import { queueReply } from "@/lib/api/commands";
 import { scoped } from "@/lib/db";
 import { replyInput } from "@/lib/inbox/validation";
 import { requireIdentity } from "@/lib/workspace/session";
 import { seal, unseal } from "@/lib/workspace/vault";
+import { drafts } from "@letterdesk/database/schema";
 
 const reviewSchema = z.object({
   original: z.string().max(30_000).optional(),

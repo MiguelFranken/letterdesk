@@ -8,8 +8,8 @@ import type * as originalModule from "next/server";
 import { expect, vi } from "vitest";
 import { z } from "zod";
 
-import { messages } from "@/db/schema";
 import { scoped } from "@/lib/db";
+import { messages } from "@letterdesk/database/schema";
 
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof originalModule>()),

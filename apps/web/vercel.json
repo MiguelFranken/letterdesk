@@ -1,5 +1,5 @@
 {
   "framework": "nextjs",
   "regions": ["fra1"],
-  "buildCommand": "pnpm run build && pnpm exec tsx db/check-production.ts"
+  "buildCommand": "pnpm run build && pnpm --filter @letterdesk/database run db:preflight"
 }

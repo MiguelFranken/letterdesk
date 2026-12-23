@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { MessageRow } from "@/db/schema";
+import type { MessageRow } from "@letterdesk/database/schema";
 
 export function receivedDigest(ids: Array<string>) {
   return createHash("sha256")

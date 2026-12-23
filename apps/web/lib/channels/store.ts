@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 
-import { channels } from "@/db/schema";
+import { channels } from "@letterdesk/database/schema";
 
 import { scoped } from "../db";
 import type { Transaction } from "../db";

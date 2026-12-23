@@ -5,13 +5,13 @@ import { expect, vi, test } from "vitest";
 import { start } from "workflow/api";
 
 import { GET as rest } from "@/app/api/v1/[[...rest]]/route";
-import { apiKeys, teams, messages } from "@/db/schema";
 import { privateRouter } from "@/lib/api/inbox";
 import { direct } from "@/lib/api/router";
 import { saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { tokenHash } from "@/lib/workspace/session";
 import { scopes } from "@letterdesk/api-contract";
+import { apiKeys, teams, messages } from "@letterdesk/database/schema";
 
 import { createTenant, addMember } from "./support/fixtures";
 

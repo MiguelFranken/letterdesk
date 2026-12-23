@@ -5,9 +5,14 @@ import { z } from "zod";
 
 import { POST as context } from "@/app/api/agent-context/route";
 import { POST } from "@/app/api/draft/route";
-import { messages, notes, teams, agentProfiles } from "@/db/schema";
 import { draftStream, readDraft } from "@/lib/agent/stream";
 import { scoped } from "@/lib/db";
+import {
+  messages,
+  notes,
+  teams,
+  agentProfiles,
+} from "@letterdesk/database/schema";
 
 import { addMember, createTenant } from "../support/fixtures";
 

@@ -3,7 +3,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { teams } from "@/db/schema";
 import {
   configured,
   memoryText,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/agent/memory";
 import { scoped } from "@/lib/db";
 import { requireIdentity } from "@/lib/workspace/session";
+import { teams } from "@letterdesk/database/schema";
 
 export async function teamMemory(
   teamId: string,

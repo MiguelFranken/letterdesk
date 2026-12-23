@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 
 import { teamMemory } from "@/app/settings/agent/memory-actions";
-import { teams } from "@/db/schema";
 import { learn, guidance } from "@/lib/agent/memory";
 import { scoped } from "@/lib/db";
+import { teams } from "@letterdesk/database/schema";
 
 import { createTenant, addMember } from "../support/fixtures";
 

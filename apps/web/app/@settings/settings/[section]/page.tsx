@@ -14,7 +14,6 @@ import { pages } from "@/app/settings/pages";
 import { DecisionSettings } from "@/app/settings/workspace/decisions";
 import { TeamSettings } from "@/app/settings/workspace/team";
 import { ThemeToggle } from "@/components/workspace/controls";
-import { draftSettings, draftRuns, agentProfiles } from "@/db/schema";
 import { authUrl } from "@/lib/api/origin";
 import { catalog } from "@/lib/channels/catalog";
 import { readChannel } from "@/lib/channels/resend";
@@ -23,6 +22,11 @@ import { policyFor } from "@/lib/decisions/store";
 import { list } from "@/lib/mcp/store";
 import { identity } from "@/lib/workspace/session";
 import { roster, teamGroups } from "@/lib/workspace/teams";
+import {
+  draftSettings,
+  draftRuns,
+  agentProfiles,
+} from "@letterdesk/database/schema";
 
 export default async function Settings({
   params,

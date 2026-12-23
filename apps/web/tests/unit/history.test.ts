@@ -1,10 +1,13 @@
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, test } from "vitest";
 
-import { pendingMigrations } from "@/db/history";
+import {
+  pendingMigrations,
+  migrationsFolder,
+} from "@letterdesk/database/history";
 
 test("a missing migration blocks publication until applied", () => {
-  const files = readMigrationFiles({ migrationsFolder: "./drizzle" });
+  const files = readMigrationFiles({ migrationsFolder });
   const rows = files.map((m) => ({
     created_at: String(m.folderMillis),
     hash: m.hash,

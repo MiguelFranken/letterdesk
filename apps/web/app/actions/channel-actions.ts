@@ -4,11 +4,11 @@ import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
 
-import { messages } from "@/db/schema";
 import { active, resendAdapter, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
 import { requireIdentity } from "@/lib/workspace/session";
+import { messages } from "@letterdesk/database/schema";
 
 export async function configure(form: FormData) {
   const who = await requireIdentity();

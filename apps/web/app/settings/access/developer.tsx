@@ -1,10 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { ArrowUpRight, Blocks } from "lucide-react";
 
-import { apiKeys, oauthConsent, oauthClient } from "@/db/schema";
 import { resource } from "@/lib/api/access";
 import { scoped, db } from "@/lib/db";
 import { requireIdentity } from "@/lib/workspace/session";
+import {
+  apiKeys,
+  oauthConsent,
+  oauthClient,
+} from "@letterdesk/database/schema";
 import { Button } from "@letterdesk/ui/components/button";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 

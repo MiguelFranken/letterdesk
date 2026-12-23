@@ -3,10 +3,10 @@ import { randomUUID, createHmac } from "node:crypto";
 import { expect, vi, test } from "vitest";
 
 import { POST } from "@/app/api/webhooks/resend/route";
-import { messages } from "@/db/schema";
 import { active, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
+import { messages } from "@letterdesk/database/schema";
 
 import { createTenant } from "../support/fixtures";
 

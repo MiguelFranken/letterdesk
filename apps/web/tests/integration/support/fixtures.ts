@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { tenants, user, membership } from "@/db/schema";
 import { db, scoped } from "@/lib/db";
+import { tenants, user, membership } from "@letterdesk/database/schema";
 
 export async function createTenant() {
   const [tenant] = await db()

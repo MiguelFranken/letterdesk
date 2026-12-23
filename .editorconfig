@@ -16,6 +16,6 @@ trim_trailing_whitespace = false
 indent_style = tab
 
 # Migration file bytes are part of the production checksum.
-[apps/web/drizzle/*.sql]
+[packages/database/drizzle/*.sql]
 insert_final_newline = unset
 trim_trailing_whitespace = unset

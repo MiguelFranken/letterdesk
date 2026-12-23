@@ -4,7 +4,6 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { decisionJobs, messages, notes } from "@/db/schema";
 import { queueReply, settle } from "@/lib/api/commands";
 import { scoped } from "@/lib/db";
 import { lockPolicy } from "@/lib/decisions/store";
@@ -12,6 +11,7 @@ import { lockThread } from "@/lib/drafts/store";
 import { receivedDigest } from "@/lib/inbox/revision";
 import { noteInput, settlementInput } from "@/lib/inbox/validation";
 import { requireIdentity } from "@/lib/workspace/session";
+import { decisionJobs, messages, notes } from "@letterdesk/database/schema";
 
 export async function reply(
   thread: string,

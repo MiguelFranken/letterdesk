@@ -4,11 +4,11 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { draftSettings } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { list, member } from "@/lib/mcp/store";
 import { requireIdentity } from "@/lib/workspace/session";
-import { timeZone } from "@/lib/workspace/time-zone";
+import { draftSettings } from "@letterdesk/database/schema";
+import { timeZone } from "@letterdesk/database/time-zone";
 
 const draftInput = z.strictObject({
   id: z.uuid(),

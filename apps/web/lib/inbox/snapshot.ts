@@ -1,16 +1,16 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 
+import { readChannel } from "@/lib/channels/resend";
+import { scoped } from "@/lib/db";
+import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
+import { environment } from "@/lib/mcp/credentials";
 import {
   drafts,
   mcpConnectors,
   messages,
   notes,
   settlements,
-} from "@/db/schema";
-import { readChannel } from "@/lib/channels/resend";
-import { scoped } from "@/lib/db";
-import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
-import { environment } from "@/lib/mcp/credentials";
+} from "@letterdesk/database/schema";
 
 import { catalog } from "../decisions/store";
 

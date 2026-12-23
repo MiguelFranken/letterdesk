@@ -16,9 +16,8 @@ import {
   pgPolicy,
 } from "drizzle-orm/pg-core";
 
-import type { Policy } from "../lib/decisions/policy";
-import type { Metadata } from "../lib/decisions/types";
 import { user } from "./auth";
+import type { Policy, Metadata } from "./policy";
 
 export * from "./auth";
 export const tenants = pgTable("tenants", {

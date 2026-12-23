@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { test, assert, vi } from "vitest";
 
-import { channels, messages } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import { deliver } from "@/lib/process";
 import { seal } from "@/lib/workspace/vault";
+import { channels, messages } from "@letterdesk/database/schema";
 
 import { createTenant } from "../support/fixtures";
 

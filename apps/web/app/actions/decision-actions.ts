@@ -4,10 +4,8 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { decisionHistory, messages } from "@/db/schema";
 import { scoped } from "@/lib/db";
 import type { Transaction } from "@/lib/db";
-import { policySchema } from "@/lib/decisions/policy";
 import {
   policyFor,
   replacePolicy,
@@ -19,6 +17,8 @@ import { levels } from "@/lib/decisions/types";
 import { lockThread } from "@/lib/drafts/store";
 import { member } from "@/lib/mcp/store";
 import { requireIdentity } from "@/lib/workspace/session";
+import { policySchema } from "@letterdesk/database/policy";
+import { decisionHistory, messages } from "@letterdesk/database/schema";
 
 export async function configureDecisions(
   input: unknown,

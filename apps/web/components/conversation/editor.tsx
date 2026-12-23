@@ -1,7 +1,7 @@
 import { startTransition, useState } from "react";
 
-import type { InternalNote } from "@/db/schema";
 import type { Message } from "@/lib/inbox/mail";
+import type { InternalNote } from "@letterdesk/database/schema";
 
 import { Composer } from "./composer";
 

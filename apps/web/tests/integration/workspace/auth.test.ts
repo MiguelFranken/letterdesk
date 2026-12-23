@@ -85,7 +85,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
   const { issue, revoke } =
     await import("@/app/settings/access/access-actions");
 
-  const { apiKeys } = await import("@/db/schema");
+  const { apiKeys } = await import("@letterdesk/database/schema");
   const { scoped } = await import("@/lib/db");
   const { authenticate } = await import("@/lib/api/access");
   const data = new FormData();

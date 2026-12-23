@@ -5,8 +5,8 @@ import {
   mcpConnectors as servers,
   connectorAudit,
   membership,
-} from "@/db/schema";
-import type { ToolPolicy } from "@/db/schema";
+} from "@letterdesk/database/schema";
+import type { ToolPolicy } from "@letterdesk/database/schema";
 
 import { scoped } from "../db";
 import type { Transaction } from "../db";
