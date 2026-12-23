@@ -9,36 +9,48 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: neon-preview-${{ github.event.workflow_run.display_title }}
+  group: neon-preview-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
-  preview:
+  resolve:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    environment: neon-previews
+    outputs:
+      number: ${{ steps.request.outputs.number }}
+      state: ${{ steps.request.outputs.state }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Re-read trusted GitHub metadata. A run title alone cannot authorize a preview.
+      # The requested event can carry the PR title before CI sets its run name.
+      # Use GitHub's current PR metadata, never a title or a PR artifact.
       - name: Resolve current pull request state
         id: request
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: ${{ github.event.workflow_run.display_title }}
           SOURCE: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          [[ "$TITLE" =~ ^PR\ ([1-9][0-9]*)$ ]]
-          number="${BASH_REMATCH[1]}"
-          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
-          jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$SOURCE" '
-            .head.repo.full_name == $repo and .head.ref == $source and
-            .base.ref == "main" and
-            (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-          ' <<< "$pr" >/dev/null
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "state=$(jq -r .state <<< "$pr")" >> "$GITHUB_OUTPUT"
+          set -o pipefail
+          gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=all -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$SOURCE" \
+            -f sort=created -f direction=desc |
+          jq -r --arg repo "$GITHUB_REPOSITORY" --arg source "$SOURCE" --arg sha "$HEAD_SHA" '
+            map(select(
+              .head.repo.full_name == $repo and .head.ref == $source and .head.sha == $sha and
+              .base.ref == "main" and
+              (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+            )) | first | select(. != null) | "number=\(.number)\nstate=\(.state)"
+          ' >> "$GITHUB_OUTPUT"
+
+  preview:
+    needs: resolve
+    if: needs.resolve.outputs.number
+    environment: neon-previews
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
       # workflow_run uses the default branch. Never consume a PR checkout or artifact.
       - uses: actions/checkout@v6
         with:
@@ -57,8 +69,8 @@ jobs:
       - name: Maintain one expiring database per PR
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          PR_NUMBER: ${{ steps.request.outputs.number }}
-          EVENT: ${{ steps.request.outputs.state }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
+          EVENT: ${{ needs.resolve.outputs.state }}
         run: |
           test -n "$NEON_API_KEY"
           if [ "$EVENT" = "closed" ]; then
