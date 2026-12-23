@@ -7,7 +7,7 @@ import {
 } from "@/db/schema";
 import type { Transaction } from "../db";
 import { defaults, type Policy } from "./policy";
-import { fields, type Metadata } from "./types";
+import type { Metadata } from "./types";
 
 export async function policyFor(tx: Transaction) {
   const [p] = await tx.select().from(decisionPolicies);
@@ -70,24 +70,29 @@ export async function invalidate(tx: Transaction, thread: string) {
         inArray(decisionJobs.status, ["queued", "running", "scheduled"]),
       ),
     );
-  const { data } = await metadata(tx, thread);
-  if (clearSuggestions(data))
-    await tx
-      .update(threadDecisions)
-      .set({ data, version: crypto.randomUUID() })
-      .where(eq(threadDecisions.thread, thread));
+  await clearSuggestions(tx, thread);
 }
 
-function clearSuggestions(data: Metadata) {
-  let changed = false;
-  for (const field of fields) {
-    const item = data[field];
-    if (!item?.suggestion) continue;
-    changed = true;
-    delete item.suggestion;
-    if (!item.by) delete data[field];
-  }
-  return changed;
+// A policy edit can invalidate thousands of suggestions. Keep manual clears
+// (value: null) and applied decisions, and only rotate affected versions.
+function clearSuggestions(tx: Transaction, thread?: string) {
+  const { data } = threadDecisions;
+  return tx
+    .update(threadDecisions)
+    .set({
+      version: sql`gen_random_uuid()`,
+      data: sql`(
+        select coalesce(jsonb_object_agg(key, value - 'suggestion'), '{}'::jsonb)
+        from jsonb_each(${data})
+        where not (value ? 'suggestion') or value ? 'by'
+      )`,
+    })
+    .where(
+      and(
+        thread ? eq(threadDecisions.thread, thread) : undefined,
+        sql`${data} @? '$.*.suggestion'`,
+      ),
+    );
 }
 
 export async function replacePolicy(
@@ -111,12 +116,7 @@ export async function replacePolicy(
     .update(messages)
     .set({ autoSettlement: null })
     .where(isNotNull(messages.autoSettlement));
-  for (const { data, thread } of await tx
-    .select()
-    .from(threadDecisions)
-    .for("update")) {
-    if (clearSuggestions(data)) await saveMetadata(tx, tenantId, thread, data);
-  }
+  await clearSuggestions(tx);
   return version;
 }
 

@@ -151,9 +151,9 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
       if (old.fingerprint !== fingerprint) throw new ORPCError("CONFLICT");
       return { ...old.result, fresh: false };
     }
-    await lockThread(tx, tenant, thread);
     let saved: { id: string; version?: string };
     if (connector) {
+      await lockThread(tx, tenant, thread);
       if (!(await unanswered(tx, thread, sourceId)))
         throw new ORPCError("CONFLICT");
       const id = crypto.randomUUID();
@@ -173,12 +173,16 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
         throw new ORPCError("CONFLICT");
       saved = { id };
     } else {
-      if (!(await addReplyDraft(tx, tenant, team, thread, sourceId, text)))
-        throw new ORPCError("CONFLICT");
-      [saved] = await tx
-        .select({ id: drafts.id, version: drafts.version })
-        .from(drafts)
-        .where(and(eq(drafts.teamId, team), eq(drafts.thread, thread)));
+      const draft = await addReplyDraft(
+        tx,
+        tenant,
+        team,
+        thread,
+        sourceId,
+        text,
+      );
+      if (!draft) throw new ORPCError("CONFLICT");
+      saved = draft;
     }
     await tx.insert(apiReceipts).values({
       tenantId: tenant,

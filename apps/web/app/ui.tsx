@@ -13,7 +13,7 @@ import {
   searchThreads,
   optimisticSettlement,
   prependOnce,
-} from "@/lib/inbox";
+} from "@/lib/inbox/threads";
 import {
   startTransition,
   useOptimistic,

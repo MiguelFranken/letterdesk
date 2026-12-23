@@ -7,11 +7,11 @@ import {
   drafts,
   messages,
 } from "@/db/schema";
-import { scoped, type Transaction } from "./db";
-import { lockPolicy, policyFor } from "./decisions/store";
-import { lockThread, unanswered } from "./reply-drafts";
-import { clearAssessment } from "./settlement";
-import type { inbound } from "./validation";
+import { scoped, type Transaction } from "../db";
+import { lockPolicy, policyFor } from "../decisions/store";
+import { lockThread, unanswered } from "../reply-drafts";
+import { clearAssessment } from "../settlement";
+import type { inbound } from "../validation";
 
 type Source = { thread: string; source: string };
 export type InboxWork = {
@@ -25,28 +25,28 @@ export async function pendingWork(
   tx: Transaction,
   providerId: string,
 ): Promise<InboxWork | undefined> {
-  const [message] = await tx
-    .select({ source: messages.id, thread: messages.thread })
+  const rows = await tx
+    .select({
+      source: messages.id,
+      thread: messages.thread,
+      job: decisionJobs.status,
+      draft: draftRuns.id,
+    })
     .from(messages)
+    .leftJoin(decisionJobs, eq(decisionJobs.source, messages.id))
+    .leftJoin(
+      draftRuns,
+      and(eq(draftRuns.source, messages.id), eq(draftRuns.status, "queued")),
+    )
     .where(
       and(eq(messages.providerId, providerId), eq(messages.status, "received")),
     );
-  if (!message) return;
+  if (!rows.length) return;
 
-  const [job] = await tx
-    .select({ status: decisionJobs.status })
-    .from(decisionJobs)
-    .where(eq(decisionJobs.source, message.source));
-  const pending = await tx
-    .select({ id: draftRuns.id })
-    .from(draftRuns)
-    .where(
-      and(eq(draftRuns.source, message.source), eq(draftRuns.status, "queued")),
-    );
-
+  const { source, thread, job } = rows[0];
   return {
-    assessment: job?.status === "queued" ? message : undefined,
-    drafts: pending,
+    assessment: job === "queued" ? { source, thread } : undefined,
+    drafts: rows.flatMap(({ draft }) => (draft ? [{ id: draft }] : [])),
   };
 }
 

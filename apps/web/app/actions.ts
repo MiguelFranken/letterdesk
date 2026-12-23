@@ -4,7 +4,7 @@ import { seal, unseal } from "@/lib/vault";
 import { queueReply, settle } from "@/lib/api/commands";
 import { lockThread } from "@/lib/reply-drafts";
 import { lockPolicy } from "@/lib/decisions/store";
-import { receivedDigest } from "@/lib/revision";
+import { receivedDigest } from "@/lib/inbox/revision";
 import { decisionJobs, drafts, messages, notes } from "@/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { noteInput, replyInput, settlementInput } from "@/lib/validation";

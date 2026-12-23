@@ -40,11 +40,11 @@ export async function addReplyDraft(
 ) {
   const body = replyInput.shape.text.parse(text);
   await lockThread(tx, tenantId, thread);
-  if (!(await unanswered(tx, thread, source))) return false;
+  if (!(await unanswered(tx, thread, source))) return;
   const added = await tx
     .insert(drafts)
     .values({ tenantId, teamId, thread, source, body })
     .onConflictDoNothing()
-    .returning({ id: drafts.id });
-  return !!added.length;
+    .returning({ id: drafts.id, version: drafts.version });
+  return added[0];
 }

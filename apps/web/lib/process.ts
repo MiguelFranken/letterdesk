@@ -2,10 +2,10 @@ import { learn } from "./team-memory";
 import { unseal } from "./vault";
 import { generateDraft } from "./draft-runner";
 import { renderReply } from "@letterdesk/emails";
-import { and, desc, eq, gt, lte, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { messages } from "@/db/schema";
 import { inbound } from "./validation";
-import { saveIncoming, pendingWork, type InboxWork } from "./inbound";
+import { saveIncoming, pendingWork, type InboxWork } from "./inbox/events";
 import { checkConversation } from "./check-conversation";
 import { scoped } from "./db";
 import { active, resendAdapter } from "./channels/resend";
@@ -120,57 +120,39 @@ async function fail(tenant: string, id: string) {
 async function sendReply(tenant: string, version: string, id: string) {
   "use step";
   const { config } = await active(tenant, version);
-  const [m] = await scoped(tenant, (tx) =>
-    tx
-      .select()
-      .from(messages)
-      .where(
-        and(
-          eq(messages.id, id),
-          eq(messages.status, "pending"),
-          gt(messages.created_at, sql`now()-interval '23 hours'`),
-        ),
-      )
-      .limit(1),
+  // A lateral join keeps the exact parent timestamp and reply in one snapshot.
+  const {
+    rows: [m],
+  } = await scoped(tenant, (tx) =>
+    tx.execute<{
+      sender: string;
+      recipient: string;
+      subject: string;
+      body: string;
+      status: string;
+      fresh: boolean;
+      parent: string | null;
+      internetId: string | null;
+    }>(sql`
+      select reply.sender, reply.recipient, reply.subject, reply.body, reply.status,
+             reply.created_at > now() - interval '23 hours' as fresh,
+             parent.id as parent, parent.internet_id as "internetId"
+      from ${messages} reply
+      left join lateral (
+        select id, internet_id
+        from ${messages}
+        where thread = reply.thread and status = 'received'
+          and sender = reply.recipient and recipient = reply.sender
+          and created_at <= reply.created_at
+        order by created_at desc, id desc
+        limit 1
+      ) parent on true
+      where reply.id = ${id}
+    `),
   );
-  if (!m) {
-    if (
-      (
-        await scoped(tenant, (tx) =>
-          tx
-            .select({ id: messages.id })
-            .from(messages)
-            .where(and(eq(messages.id, id), eq(messages.status, "sent"))),
-        )
-      ).length
-    )
-      return;
-    throw Error("Expired reply");
-  }
-  const [parent] = await scoped(tenant, (tx) =>
-    tx
-      .select({ internetId: messages.internetId })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.thread, m.thread),
-          eq(messages.status, "received"),
-          eq(messages.sender, m.recipient),
-          eq(messages.recipient, m.sender),
-          // Compare in Postgres to preserve sub-millisecond precision.
-          lte(
-            messages.created_at,
-            tx
-              .select({ at: messages.created_at })
-              .from(messages)
-              .where(eq(messages.id, id)),
-          ),
-        ),
-      )
-      .orderBy(desc(messages.created_at))
-      .limit(1),
-  );
-  if (!parent) throw Error("Missing parent");
+  if (m?.status === "sent") return;
+  if (!m?.fresh || m.status !== "pending") throw Error("Expired reply");
+  if (!m.parent) throw Error("Missing parent");
   if (m.sender !== config.address) throw Error("Mailbox changed");
   const { data, error } = await resendAdapter.client(config).emails.send(
     {
@@ -179,7 +161,7 @@ async function sendReply(tenant: string, version: string, id: string) {
       text: m.body,
       html: await renderReply(m.body),
       subject: m.subject,
-      headers: replyHeaders(parent.internetId),
+      headers: replyHeaders(m.internetId),
     },
     { idempotencyKey: id },
   );

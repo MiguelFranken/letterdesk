@@ -29,10 +29,16 @@ export type Transaction = Parameters<
 export function scoped<T>(
   tenant: string,
   run: (tx: Transaction) => Promise<T>,
+  mode: "default" | "snapshot" = "default",
 ) {
   const id = z.uuid().parse(tenant);
-  return db().transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.tenant_id',${id},true)`);
-    return run(tx);
-  });
+  return db().transaction(
+    async (tx) => {
+      await tx.execute(sql`select set_config('app.tenant_id',${id},true)`);
+      return run(tx);
+    },
+    mode === "snapshot"
+      ? { isolationLevel: "repeatable read", accessMode: "read only" }
+      : undefined,
+  );
 }

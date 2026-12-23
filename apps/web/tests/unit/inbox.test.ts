@@ -5,7 +5,7 @@ import {
   searchThreads,
   optimisticSettlement,
   prependOnce,
-} from "@/lib/inbox";
+} from "@/lib/inbox/threads";
 import type { Message } from "@/lib/mail";
 
 const incoming: Message = {

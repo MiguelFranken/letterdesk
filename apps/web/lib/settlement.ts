@@ -3,7 +3,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { decisionJobs, messages, settlements } from "@/db/schema";
 import { scoped, type Transaction } from "./db";
 import { lockThread } from "./reply-drafts";
-import { receivedDigest } from "./revision";
+import { receivedDigest } from "./inbox/revision";
 
 export async function clearAssessment(tx: Transaction, thread: string) {
   await invalidate(tx, thread);

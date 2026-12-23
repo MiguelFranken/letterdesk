@@ -12,7 +12,7 @@ import {
   messages,
   mcpConnectors,
 } from "@/db/schema";
-import { saveIncoming as storeMail } from "@/lib/inbound";
+import { saveIncoming as storeMail } from "@/lib/inbox/events";
 import { runDraft, deliver } from "@/lib/process";
 import { saveChannel, active } from "@/lib/channels/resend";
 import { saveDraftSettings } from "@/app/settings/draft-actions";

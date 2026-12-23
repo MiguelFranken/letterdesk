@@ -3,13 +3,13 @@ import { expect, test, vi } from "vitest";
 import { createTenant, addMember } from "./fixtures";
 import { messages, teams } from "@/db/schema";
 import { scoped } from "@/lib/db";
-import { saveIncoming } from "@/lib/inbound";
+import { saveIncoming } from "@/lib/inbox/events";
 import { checkConversation } from "@/lib/check-conversation";
-import { catalog, metadata } from "@/lib/decisions/store";
+import { catalog, metadata, saveMetadata } from "@/lib/decisions/store";
 import { defaults, type Policy } from "@/lib/decisions/policy";
 import { configureDecisions, editDecision } from "@/app/decision-actions";
 import { GET as revision } from "@/app/api/inbox/revision/route";
-import { inboxRevision } from "@/lib/revision";
+import { inboxRevision } from "@/lib/inbox/revision";
 
 const { identity, decide } = vi.hoisted(() => ({
   identity: vi.fn<() => Awaited<ReturnType<typeof addMember>>>(),
@@ -184,4 +184,29 @@ test("an unmatched parent creates a conversation and retries recover the same jo
   const rows = await scoped(tenant, (tx) => tx.select().from(messages));
   expect(rows).toHaveLength(2);
   expect(rows.every((row) => row.autoSettlement === null)).toBe(true);
+});
+
+test("policy cleanup retains explicit clears and leaves untouched versions stable", async () => {
+  const { tenant, first, config, version, read } = await setup();
+  const other = randomUUID();
+  const manual = { value: null, by: "manual" as const };
+  const suggestion = { value: "high", by: "ai" as const };
+  await scoped(tenant, async (tx) => {
+    await saveMetadata(tx, tenant, first.thread, {
+      topic: manual,
+      priority: { value: "urgent", by: "ai", suggestion },
+      settle: { suggestion: { value: "yes", by: "ai" } },
+    });
+    await saveMetadata(tx, tenant, other, { topic: manual });
+  });
+  const stable = await scoped(tenant, (tx) => metadata(tx, other));
+  const before = await read();
+  await configureDecisions({ ...config, priority: "off" }, version!);
+  const after = await read();
+  expect(after.version).not.toBe(before.version);
+  expect(after.data).toEqual({
+    topic: manual,
+    priority: { value: "urgent", by: "ai" },
+  });
+  expect(await scoped(tenant, (tx) => metadata(tx, other))).toEqual(stable);
 });

@@ -11,7 +11,7 @@ import { sleep } from "workflow";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { scoped } from "./db";
 import { modelFor } from "./models";
-import { receivedDigest } from "./revision";
+import { receivedDigest } from "./inbox/revision";
 import { settle } from "./settlement";
 
 export async function checkConversation(

@@ -7,7 +7,7 @@ import { active, saveChannel } from "@/lib/channels/resend";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { GET } from "@/app/api/inbox/revision/route";
 import { configure, sync, addNote, setSettled, reply } from "@/app/actions";
-import { inboxRevision, settledThreads } from "@/lib/revision";
+import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
 
 const { session, start } = vi.hoisted(() => ({
   session: vi.fn<() => { tenant: string; owner?: boolean; name?: string }>(),

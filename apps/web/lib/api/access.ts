@@ -49,7 +49,7 @@ export async function authenticate(
     if (!member || grant.referenceId !== member.tenant + ":" + member.team)
       return null;
     const [consent] = await db()
-      .select()
+      .select({ scopes: oauthConsent.scopes })
       .from(oauthConsent)
       .where(
         and(
@@ -82,12 +82,22 @@ export async function authenticate(
     member.team !== key.teamId
   )
     return null;
-  await scoped(member.tenant, (tx) =>
-    tx
-      .update(apiKeys)
-      .set({ lastUsed: new Date() })
-      .where(eq(apiKeys.id, key.id)),
-  );
+  // The key list displays a UTC date. Avoid a write transaction per request.
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  if (!key.lastUsed || key.lastUsed < today) {
+    await scoped(member.tenant, (tx) =>
+      tx
+        .update(apiKeys)
+        .set({ lastUsed: sql`now()` })
+        .where(
+          and(
+            eq(apiKeys.id, key.id),
+            sql`(${apiKeys.lastUsed} is null or ${apiKeys.lastUsed} < ${today.toISOString()}::timestamptz)`,
+          ),
+        ),
+    );
+  }
   return { ...member, actor: "key:" + key.id, scopes: key.scopes };
 }
 export async function authorize(who: Actor, scope: Scope, operation: string) {

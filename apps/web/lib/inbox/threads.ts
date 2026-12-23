@@ -1,4 +1,4 @@
-import type { Message } from "./mail";
+import type { Message } from "../mail";
 
 // The server returns newest first. Map insertion order preserves inbox order.
 export function groupThreads(messages: Message[]) {

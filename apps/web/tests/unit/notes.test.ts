@@ -1,7 +1,11 @@
 import { test, assert } from "vitest";
 import { randomUUID } from "node:crypto";
 import { noteInput, replyInput } from "@/lib/validation";
-import { inboxRevision, receivedDigest, settledThreads } from "@/lib/revision";
+import {
+  inboxRevision,
+  receivedDigest,
+  settledThreads,
+} from "@/lib/inbox/revision";
 
 test("private notes have no customer delivery fields and cannot be parsed as replies", () => {
   const note = { thread: randomUUID(), body: " Handoff " };

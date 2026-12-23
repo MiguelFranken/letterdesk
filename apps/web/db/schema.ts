@@ -123,6 +123,7 @@ export const messages = pgTable(
       "messages_status_check",
       sql`${t.status} in ('received','pending','sent','failed')`,
     ),
+    index("inbox_activity").on(t.tenantId, t.created_at, t.id),
     index("thread_time").on(t.thread, t.created_at),
     index("internet_id").on(t.internetId),
   ],
@@ -154,7 +155,11 @@ export const notes = pgTable(
     body: text().notNull(),
     created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [tenantPolicy(), index("note_thread_time").on(t.thread, t.created_at)],
+  (t) => [
+    tenantPolicy(),
+    index("note_thread_time").on(t.thread, t.created_at),
+    index("inbox_note_ids").on(t.tenantId, t.id),
+  ],
 );
 export type InternalNote = Omit<
   typeof notes.$inferSelect,
@@ -285,6 +290,7 @@ export const draftRuns = pgTable(
     ...scopedTeam(t),
     unique().on(t.tenantId, t.teamId, t.source),
     index().on(t.tenantId, t.teamId, t.started),
+    index("draft_replay").on(t.tenantId, t.source, t.status),
   ],
 );
 export const drafts = pgTable(
