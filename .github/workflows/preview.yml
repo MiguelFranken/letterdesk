@@ -1,30 +1,48 @@
 name: Neon preview
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, closed]
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: neon-preview-${{ github.event.pull_request.number }}
+  group: neon-preview-${{ github.event.workflow_run.display_title }}
   cancel-in-progress: false
 
 jobs:
   preview:
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     environment: neon-previews
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Only the trusted base commit can run with the project-scoped key.
-      # Never checkout PR code or consume PR artifacts in this workflow.
+      # Re-read trusted GitHub metadata. A run title alone cannot authorize a preview.
+      - name: Resolve current pull request state
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+          SOURCE: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          [[ "$TITLE" =~ ^PR\ ([1-9][0-9]*)$ ]]
+          number="${BASH_REMATCH[1]}"
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$SOURCE" '
+            .head.repo.full_name == $repo and .head.ref == $source and
+            .base.ref == "main" and
+            (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+          ' <<< "$pr" >/dev/null
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "state=$(jq -r .state <<< "$pr")" >> "$GITHUB_OUTPUT"
+      # workflow_run uses the default branch. Never consume a PR checkout or artifact.
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -39,8 +57,8 @@ jobs:
       - name: Maintain one expiring database per PR
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EVENT: ${{ github.event.action }}
+          PR_NUMBER: ${{ steps.request.outputs.number }}
+          EVENT: ${{ steps.request.outputs.state }}
         run: |
           test -n "$NEON_API_KEY"
           if [ "$EVENT" = "closed" ]; then

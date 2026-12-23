@@ -1,82 +1,44 @@
 name: CI
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0}', github.event.number) || format('Release {0}', github.sha) }}
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      TURBO_TELEMETRY_DISABLED: "1"
-      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: pnpm/action-setup@v6
-        with:
-          cache: true
-      - name: Install dependencies and prepare PostgreSQL
-        run: |
-          docker pull postgres:17-alpine &
-          pull=$!
-          pnpm install --frozen-lockfile
-          wait "$pull"
-      - name: Check migration history and schema drift
-        run: |
-          pnpm db:check
-          pnpm db:generate
-          test -z "$(git status --porcelain -- packages/database/drizzle)"
-      - name: Run workspace checks and all Vitest projects
-        run: |
-          pnpm check &
-          checks=$!
-          pnpm test:coverage
-          wait "$checks"
-          node <<'JS' >> "$GITHUB_STEP_SUMMARY"
-          const { total } = require('./apps/web/coverage/coverage-summary.json')
-          console.log('### Vitest coverage\n\n| Metric | Covered | Total | % |\n| --- | ---: | ---: | ---: |')
-          for (const key of ['lines', 'branches', 'functions', 'statements']) {
-            const { covered, total: count, pct } = total[key]
-            console.log(`| ${key} | ${covered} | ${count} | ${pct} |`)
-          }
-          JS
+      - uses: ./.github/actions/validate
 
   release:
-    name: Letterdesk production release
-    needs: check
-    # A skipped GitHub job can be treated as passing. Fail explicitly instead.
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: ${{ github.event_name == 'push' && 'Letterdesk production release' || 'Production only' }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: production-migrations
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
-      - name: Require successful validation
-        env:
-          CHECK_RESULT: ${{ needs.check.result }}
-        run: test "$CHECK_RESULT" = success
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: pnpm/action-setup@v6
-      - run: pnpm --filter @letterdesk/database install --frozen-lockfile --ignore-scripts
+      - uses: ./.github/actions/validate
       - name: Reject stale commits before migration
         env:
           GH_TOKEN: ${{ github.token }}
