@@ -156,12 +156,20 @@ async function prepareDecisions({
 /** Thread only within the same pair of mailboxes. Deduplicate in the same statement. */
 export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
   return scoped(tenant, async (database) => {
+    const direct = m.recipient.startsWith("instagram:");
+    if (direct) {
+      // Serialize the first two DMs even before a thread UUID exists.
+      await lockThread(database, tenant, m.recipient + "/" + m.sender);
+    }
+
     const parent = database
       .select({ thread: messages.thread })
       .from(messages)
       .where(
         and(
-          eq(messages.internetId, m.parent ?? ""),
+          direct
+            ? eq(messages.status, "received")
+            : eq(messages.internetId, m.parent ?? ""),
           or(
             and(
               eq(messages.sender, m.sender),
@@ -183,9 +191,10 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       .insert(messages)
       .values({
         tenantId: tenant,
-        thread: m.parent
-          ? sql`coalesce((${parent}),${newThread}::uuid)`
-          : newThread,
+        thread:
+          direct || m.parent
+            ? sql`coalesce((${parent}),${newThread}::uuid)`
+            : newThread,
         providerId: m.id,
         internetId: m.messageId,
         sender: m.sender,

@@ -1,10 +1,15 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { messages } from "@letterdesk/database/schema";
 import { renderReply } from "@letterdesk/emails";
 
 import { learn } from "./agent/memory";
+import {
+  instagram,
+  instagramAddress,
+  sendInstagram,
+} from "./channels/instagram";
 import { active, resendAdapter } from "./channels/resend";
 import { checkConversation } from "./check-conversation";
 import { scoped } from "./db";
@@ -100,8 +105,9 @@ export async function deliver(
 ) {
   "use workflow";
 
+  let email;
   try {
-    await sendReply(tenant, version, id);
+    email = await sendReply(tenant, version, id);
   } catch {
     await fail(tenant, id);
 
@@ -109,7 +115,7 @@ export async function deliver(
   }
 
   await Promise.all([
-    updateHeaders(tenant, version, id),
+    email ? updateHeaders(tenant, version, id) : undefined,
     context ? learnReply(tenant, id, context) : undefined,
   ]);
 }
@@ -154,7 +160,6 @@ async function fail(tenant: string, id: string) {
 async function sendReply(tenant: string, version: string, id: string) {
   "use step";
 
-  const { config } = await active(tenant, version);
   // A lateral join keeps the exact parent timestamp and reply in one snapshot.
   const {
     rows: [m],
@@ -166,15 +171,17 @@ async function sendReply(tenant: string, version: string, id: string) {
       body: string;
       status: string;
       fresh: boolean;
+      open: boolean;
       parent: string | null;
       internetId: string | null;
     }>(sql`
       select reply.sender, reply.recipient, reply.subject, reply.body, reply.status,
              reply.created_at > now() - interval '23 hours' as fresh,
+             parent.created_at > now() - interval '24 hours' as open,
              parent.id as parent, parent.internet_id as "internetId"
       from ${messages} reply
       left join lateral (
-        select id, internet_id
+        select id, internet_id, created_at
         from ${messages}
         where thread = reply.thread and status = 'received'
           and sender = reply.recipient and recipient = reply.sender
@@ -187,7 +194,7 @@ async function sendReply(tenant: string, version: string, id: string) {
   );
 
   if (m?.status === "sent") {
-    return;
+    return !m.sender.startsWith("instagram:");
   }
 
   if (!m?.fresh || m.status !== "pending") {
@@ -198,6 +205,39 @@ async function sendReply(tenant: string, version: string, id: string) {
     throw Error("Missing parent");
   }
 
+  if (m.sender.startsWith("instagram:")) {
+    const { config } = await instagram.active(tenant, version);
+    if (!m.open || instagramAddress(config.accountId) !== m.sender) {
+      throw Error("Instagram reply unavailable");
+    }
+
+    // Meta has no Resend-style idempotency key. Claim once before the
+    // external call so a timeout cannot cause a second DM on workflow retry.
+    const claimed = await scoped(tenant, (tx) =>
+      tx
+        .update(messages)
+        .set({ providerId: "instagram:attempt:" + id })
+        .where(
+          and(
+            eq(messages.id, id),
+            eq(messages.status, "pending"),
+            isNull(messages.providerId),
+          ),
+        )
+        .returning({ id: messages.id }),
+    );
+
+    if (!claimed.length) {
+      throw Error("Instagram delivery already attempted");
+    }
+
+    const providerId = await sendInstagram(config, m.recipient, m.body);
+    await markSent(tenant, id, providerId);
+
+    return false;
+  }
+
+  const { config } = await active(tenant, version);
   if (m.sender !== config.address) {
     throw Error("Mailbox changed");
   }
@@ -218,10 +258,16 @@ async function sendReply(tenant: string, version: string, id: string) {
     throw Error(error.name);
   }
 
+  await markSent(tenant, id, data.id);
+
+  return true;
+}
+
+async function markSent(tenant: string, id: string, providerId: string) {
   await scoped(tenant, (tx) =>
     tx
       .update(messages)
-      .set({ status: "sent", providerId: data.id })
+      .set({ status: "sent", providerId })
       .where(eq(messages.id, id)),
   );
 }

@@ -11,6 +11,7 @@ import type { catalog } from "./catalog";
 type Adapter<C, S> = {
   kind: (typeof catalog)[number]["id"];
   validate: z.ZodType<C>;
+  verify?: (config: C) => Promise<boolean>;
   fields: (input: FormData, saved?: C) => unknown;
   summary: (config: C, enabled: boolean, version: string) => S;
 };
@@ -65,10 +66,15 @@ export function channelStore<C, S>(adapter: Adapter<C, S>) {
       return false;
     }
 
+    const enabled = input.get("enabled") === "on";
+    if (enabled && adapter.verify && !(await adapter.verify(data.data))) {
+      return false;
+    }
+
     const values = {
       config: seal(tenant, adapter.kind, data.data),
       version: crypto.randomUUID(),
-      enabled: input.get("enabled") === "on",
+      enabled,
     };
 
     return scoped(tenant, async (tx) => {

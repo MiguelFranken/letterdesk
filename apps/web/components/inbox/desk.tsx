@@ -61,6 +61,26 @@ import { ConversationBar } from "../conversation/toolbar";
 import { Welcome } from "../workspace/welcome";
 import { useInboxPolling } from "./use-polling";
 
+function useInstagramExpiry(received?: string) {
+  const [expired, setExpired] = useState<string>();
+
+  useEffect(() => {
+    if (!received) {
+      return;
+    }
+
+    const remaining = Date.parse(received) + 86_400_000 - Date.now();
+    const timer = setTimeout(
+      () => setExpired(received),
+      Math.max(0, remaining),
+    );
+
+    return () => clearTimeout(timer);
+  }, [received]);
+
+  return !!received && expired === received;
+}
+
 export function Gate({ person }: { person?: { name: string; email: string } }) {
   const [demo, setDemo] = useState(false);
   if (demo) {
@@ -86,6 +106,7 @@ export function Desk({
   messages,
   mailbox,
   channelMode,
+  instagram,
   account,
   connected,
   suggestions = [],
@@ -103,6 +124,7 @@ export function Desk({
   messages: Array<Message>;
   mailbox?: string;
   channelMode?: Mode;
+  instagram?: string;
   account?: { name: string; email: string };
   connected: boolean;
   suggestions?: Array<ReplyDraft>;
@@ -162,11 +184,12 @@ export function Desk({
     () =>
       Array.from(
         new Set([
+          ...(instagram ? [instagram] : []),
           ...(mailbox ? [mailbox] : []),
           ...groups.map((ms) => mailboxOf(ms[0])),
         ]),
       ),
-    [groups, mailbox],
+    [groups, mailbox, instagram],
   );
 
   const filtering = Object.values(filters).some(Boolean);
@@ -206,6 +229,16 @@ export function Desk({
     threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
 
   const current = thread.find((m) => m.status === "received");
+  const windowClosed = useInstagramExpiry(
+    current?.recipient === instagram ? current?.created_at : undefined,
+  );
+
+  const canReply =
+    !!current &&
+    !windowClosed &&
+    connected &&
+    (current.recipient === mailbox || current.recipient === instagram);
+
   const scheduled = scheduledMessage(thread);
   const [cancelling, cancelTransition] = useTransition();
   const suggestion = suggestions.find((d) => d.source === current?.id);
@@ -453,7 +486,7 @@ export function Desk({
                 </div>
                 {!demo && (
                   <>
-                    {connected && !bridge && (
+                    {connected && mailbox && !bridge && (
                       <Button
                         disabled={busy}
                         variant="outline"
@@ -609,7 +642,7 @@ export function Desk({
 
                 agentRef.current?.(draft, show);
               }}
-              canSend={connected && current.recipient === mailbox}
+              canSend={canReply}
               thread={thread}
               current={current}
               notes={threadNotes}
@@ -633,15 +666,21 @@ export function Desk({
                 }
                 filtering={filtering}
                 query={query}
-                automatic={bridge || webhook}
+                automatic={bridge || webhook || !!instagram}
                 connected={connected}
               />
             </>
           )}
+          {windowClosed && (
+            <p className="px-4 py-2 text-center text-xs text-muted-foreground">
+              Instagram’s 24-hour reply window has closed. You can reply again
+              after the next incoming message.
+            </p>
+          )}
           <ThreadEditor
             current={current}
             demo={demo}
-            enabled={demo || (connected && current?.recipient === mailbox)}
+            enabled={demo || canReply}
             note={note}
             editing={(id) => {
               navigation.current++;
@@ -677,7 +716,7 @@ export function Desk({
           ref={agentRef}
           suggestion={suggestion}
           recipient={current.sender}
-          enabled={demo || (connected && current.recipient === mailbox)}
+          enabled={demo || canReply}
           sendReply={async (body, id, original) => {
             if (demo) {
               setLocal((prev) => [

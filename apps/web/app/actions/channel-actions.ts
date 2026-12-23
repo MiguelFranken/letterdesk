@@ -4,6 +4,7 @@ import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
 
+import { instagram } from "@/lib/channels/instagram";
 import { active, resendAdapter, writeChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
@@ -11,12 +12,20 @@ import { requireIdentity } from "@/lib/workspace/session";
 import { messages } from "@letterdesk/database/schema";
 
 export async function configure(form: FormData) {
+  return saveSettings(form, writeChannel);
+}
+
+export async function configureInstagram(form: FormData) {
+  return saveSettings(form, instagram.writeChannel);
+}
+
+async function saveSettings(form: FormData, write: typeof writeChannel) {
   const who = await requireIdentity();
   if (!who.owner) {
     throw Error("Forbidden");
   }
 
-  const version = await writeChannel(who.tenant, form);
+  const version = await write(who.tenant, form);
   if (version) {
     revalidatePath("/settings", "layout");
     revalidatePath("/");

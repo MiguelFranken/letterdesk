@@ -14,7 +14,7 @@ export const catalog = [
   {
     id: "instagram",
     name: "Instagram",
-    available: false,
+    available: true,
     description: "Read and reply to direct messages.",
   },
 ] as const;
