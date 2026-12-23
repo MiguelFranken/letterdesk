@@ -74,7 +74,10 @@ async function setup() {
   };
 }
 
-const answers = { topic: { choice: "tag0" }, priority: { choice: "high" } };
+const answers = {
+  matches: { type: "boolean", probability: 0.96 },
+  priority: { type: "choice", choice: "high" },
+};
 
 test("first mail is classified once and suggestions and overrides reach the polling digest", async () => {
   const { tenant, topic, mail, first, read, run } = await setup();

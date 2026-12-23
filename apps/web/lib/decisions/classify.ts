@@ -1,6 +1,13 @@
 import type { Policy } from "./policy";
-import { decide, type DecisionState } from "eve/ai";
-import { topicQuestion, priority, settlement, type Choice } from "./questions";
+import { decide, type DecisionState, type DecisionQuestion } from "eve/ai";
+import {
+  topicQuestion,
+  priority,
+  resolved,
+  outstanding,
+  matches,
+  thresholds,
+} from "./questions";
 import { modelFor } from "../models";
 import { levels, type Metadata, type Field, type Value } from "./types";
 
@@ -11,7 +18,12 @@ export type Mail = {
   created_at: Date;
 };
 
+type Judgment = keyof typeof thresholds;
+type Question = Judgment | "topic" | "priority";
+type Questions = Partial<Record<Question, DecisionQuestion>>;
+
 export type Outcome = {
+  probabilities: Partial<Record<Judgment, number>>;
   data: Metadata;
   close: boolean;
   failed: boolean;
@@ -39,7 +51,7 @@ function exchange(mail: Mail[]) {
 }
 
 async function ask(
-  questions: Partial<Record<Field, Choice>>,
+  questions: Questions,
   state: DecisionState,
   signal: AbortSignal,
   result: Outcome,
@@ -50,17 +62,30 @@ async function ask(
     const response = await decide({
       model: modelFor("decision"),
       state,
-      questions: questions as Record<string, Choice>,
+      questions: questions as Record<string, DecisionQuestion>,
       signal,
       maxRetries: 1,
       providerOptions: { gateway: { transcripts: false } },
     });
     result.tokens += response.usage?.totalTokens ?? 0;
-    for (const field of Object.keys(questions) as Field[]) {
-      const value = response.answers[field]?.choice;
-      if (!value || !Object.hasOwn(questions[field]!.criteria, value))
-        throw Error("Invalid choice");
-      result.answers[field] = value;
+    for (const field of Object.keys(questions) as Question[]) {
+      const answer = response.answers[field];
+      const question = questions[field];
+      if (field === "priority" || field === "topic") {
+        if (
+          question?.type !== "choice" ||
+          answer?.type !== "choice" ||
+          !Object.hasOwn(question.criteria, answer.choice)
+        )
+          throw Error("Invalid choice");
+        result.answers[field] = answer.choice;
+      } else {
+        if (answer?.type !== "boolean") throw Error("Missing judgment");
+        const value = answer.probability;
+        if (!Number.isFinite(value) || value < 0 || value > 1)
+          throw Error("Invalid probability");
+        result.probabilities[field] = value;
+      }
     }
   } catch {
     result.failed = true;
@@ -81,6 +106,7 @@ export async function classify(
     calls: 0,
     tokens: 0,
     answers: {},
+    probabilities: {},
   };
 
   const enabled = (field: Field) =>
@@ -94,16 +120,23 @@ export async function classify(
     result.failed = true;
     return result;
   }
+  const classifyTopic = enabled("topic") && tags.length > 0;
   const state = {
+    availableTopics: classifyTopic
+      ? tags.map(({ name, criteria }) => ({ name, criteria }))
+      : [],
     conversation,
     timeZone: policy.zone,
     previousTopic: tags.find((t) => t.id === data.topic?.value)?.name ?? null,
   };
   const signal = AbortSignal.timeout(30000);
 
-  const questions: Partial<Record<Field, Choice>> = {};
-  if (enabled("topic") && tags.length)
-    questions.topic = topicQuestion(tags, !!data.topic?.value);
+  const questions: Questions = {};
+  if (classifyTopic) {
+    questions.matches = matches;
+    if (tags.length > 1)
+      questions.topic = topicQuestion(tags, !!data.topic?.value);
+  }
   if (enabled("priority")) questions.priority = priority;
   if (
     followUp &&
@@ -111,11 +144,24 @@ export async function classify(
     !incomplete &&
     !mail.some((m) => m.status === "failed" || m.status === "pending") &&
     latest.body.trim()
-  )
-    questions.settle = settlement;
+  ) {
+    questions.resolved = resolved;
+    questions.outstanding = outstanding;
+  }
   await ask(questions, state, signal, result);
 
-  const answers = result.answers;
+  if (result.failed) return result;
+
+  const { answers, probabilities } = result;
+  if (
+    probabilities.resolved !== undefined &&
+    probabilities.outstanding !== undefined
+  ) {
+    const complete =
+      probabilities.resolved >= thresholds.resolved &&
+      probabilities.outstanding <= thresholds.outstanding;
+    answers.settle = complete ? "yes" : "no";
+  }
   function apply(field: Field, value: string, review = false) {
     const old = data[field];
     if (old?.value === value) return;
@@ -126,9 +172,11 @@ export async function classify(
         : next;
   }
 
+  const topicFits = (probabilities.matches ?? 0) >= thresholds.matches;
+  if (topicFits && tags.length === 1) answers.topic = "tag0";
   const tag = tags.find((_, i) => answers.topic === "tag" + i);
   const closing = answers.settle === "yes" && answers.priority !== "urgent";
-  if (!closing && tag) apply("topic", tag.id);
+  if (!closing && topicFits && tag) apply("topic", tag.id);
   const level = answers.priority;
   if (!closing && level && level !== "unknown") {
     const prior = levels.findIndex((l) => l === data.priority?.value);
@@ -139,7 +187,6 @@ export async function classify(
     );
   }
 
-  if (result.failed) return { ...result, data: previous, close: false };
   if (closing) {
     if (policy.settle === "suggest") apply("settle", "yes");
     else result.close = true;

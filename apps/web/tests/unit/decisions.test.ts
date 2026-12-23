@@ -29,9 +29,14 @@ const mail = {
   created_at: new Date(),
 };
 
-function answer(values: Record<string, string>) {
+function answer(values: Record<string, string | number>) {
   const answers = Object.fromEntries(
-    Object.entries(values).map(([field, choice]) => [field, { choice }]),
+    Object.entries(values).map(([field, value]) => [
+      field,
+      typeof value === "number"
+        ? { type: "boolean", probability: value }
+        : { type: "choice", choice: value },
+    ]),
   );
   decide.mockResolvedValueOnce({ answers, usage: { totalTokens: 10 } });
 }
@@ -47,16 +52,16 @@ test("policy validation rejects duplicate names and invalid time zones", () => {
 });
 
 test("first mail batches topic and priority", async () => {
-  answer({ topic: "tag0", priority: "normal" });
+  answer({ matches: 0.95, priority: "normal" });
   const result = await classify(policy, {}, [mail], false);
   expect(result.calls).toBe(1);
   expect(result.data.topic?.value).toBe(tag.id);
   expect(result.data.priority?.value).toBe("normal");
-  expect(decide.mock.calls[0][0].questions).not.toHaveProperty("settle");
+  expect(decide.mock.calls[0][0].questions).not.toHaveProperty("resolved");
 });
 
 test("lowering urgent priority requires review", async () => {
-  answer({ topic: "tag0", priority: "low" });
+  answer({ matches: 0.95, priority: "low" });
   const result = await classify(
     { ...policy, topic: "suggest" },
     {
@@ -72,7 +77,12 @@ test("lowering urgent priority requires review", async () => {
 });
 
 test("settlement suggestion preserves the topic and a current urgent answer vetoes closing", async () => {
-  answer({ settle: "yes", topic: "keep", priority: "unknown" });
+  answer({
+    resolved: 0.97,
+    outstanding: 0.03,
+    matches: 0.1,
+    priority: "unknown",
+  });
   const previous = { topic: { value: tag.id, by: "ai" as const } };
   const suggestion = await classify(
     { ...policy, settle: "suggest" },
@@ -84,7 +94,12 @@ test("settlement suggestion preserves the topic and a current urgent answer veto
   expect(suggestion.data.settle?.suggestion?.value).toBe("yes");
   expect(suggestion.data.topic).toEqual(previous.topic);
 
-  answer({ settle: "yes", topic: "keep", priority: "urgent" });
+  answer({
+    resolved: 0.97,
+    outstanding: 0.03,
+    matches: 0.1,
+    priority: "urgent",
+  });
   const conflict = await classify(policy, previous, [mail, mail], true);
   expect(conflict.close).toBe(false);
   expect(conflict.data.priority?.value).toBe("urgent");
@@ -104,7 +119,7 @@ test("never close on missing context, failed delivery or manual response", async
 });
 
 test("invalid answers discard changes and manual locks skip inference", async () => {
-  answer({ topic: "foreign", priority: "high" });
+  answer({ matches: 0.9, priority: "foreign" });
   const invalid = await classify(policy, {}, [mail], false);
   expect(invalid.failed).toBe(true);
   expect(invalid.data).toEqual({});
@@ -148,4 +163,56 @@ test("inbox labels and filters distinguish unset and medium priority", () => {
   expect(matchesFilters(filters, "sales", false, data)).toBe(false);
   expect(matchesFilters(filters, "support", true, data)).toBe(false);
   expect(matchesFilters(filters, "sales", true, {})).toBe(false);
+});
+
+test("a forced topic choice needs independent evidence of a match", async () => {
+  const other = { ...tag, id: crypto.randomUUID(), name: "Bookings" };
+  for (const matches of [0.2, 0.69, 0.96]) {
+    answer({ matches, topic: "tag1", priority: "normal" });
+    const result = await classify(
+      { ...policy, tags: [tag, other] },
+      {},
+      [mail],
+      false,
+    );
+    expect(result.calls).toBe(1);
+    expect(result.data.priority?.value).toBe("normal");
+    expect(result.data.topic?.value).toBe(
+      matches === 0.96 ? other.id : undefined,
+    );
+  }
+});
+
+test("uncertain resolution or an open request vetoes settlement", async () => {
+  for (const [resolved, outstanding] of [
+    [0.89, 0.01],
+    [0.99, 0.8],
+    [0.98, 0.11],
+  ]) {
+    answer({ resolved, outstanding });
+    const result = await classify(defaults, {}, [mail, mail], true);
+    expect(result.failed).toBe(false);
+    expect(result.close).toBe(false);
+    expect(result.calls).toBe(1);
+  }
+});
+
+test("missing and malformed probabilities fail the entire batch", async () => {
+  for (const outstanding of [NaN, 1.1, -1, "no", undefined]) {
+    const values: Record<string, number | string> = {
+      resolved: 1,
+      priority: "high",
+    };
+    if (outstanding !== undefined) values.outstanding = outstanding;
+    answer(values);
+    const result = await classify(
+      { ...defaults, priority: "automatic" },
+      {},
+      [mail, mail],
+      true,
+    );
+    expect(result.failed).toBe(true);
+    expect(result.close).toBe(false);
+    expect(result.data).toEqual({});
+  }
 });

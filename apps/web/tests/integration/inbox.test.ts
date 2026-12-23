@@ -248,7 +248,13 @@ test.each([
   if (scenario === "error") decision.mockRejectedValueOnce(Error("offline"));
   else
     decision.mockResolvedValueOnce({
-      answers: { settle: { choice: scenario === "no" ? "no" : "yes" } },
+      answers: {
+        resolved: {
+          type: "boolean",
+          probability: scenario === "no" ? 0.2 : 0.98,
+        },
+        outstanding: { type: "boolean", probability: 0.02 },
+      },
     });
   const timed = !["no", "error"].includes(scenario);
   sleep.mockImplementation(async (date) => {
