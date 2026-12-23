@@ -61,10 +61,13 @@ const sections = [
         </p>
         <p>
           A workspace owner connects an account through Meta’s login screen. We
-          request basic Instagram profile and messaging permissions. We store
-          the selected username and account ID, and encrypt the access token. We
-          use it to subscribe to messages and send replies. We do not ask for
-          your Instagram password.
+          request basic Instagram profile and messaging permissions. For
+          accounts linked to a Facebook Page, we may also request access to the
+          list of Pages you manage so you can select the linked Page during
+          setup. Letterdesk does not import Facebook Page messages. We store the
+          selected username and account ID, and encrypt the access token. We use
+          it to subscribe to messages and send replies. We do not ask for your
+          Instagram password.
         </p>
         <p>
           Owners can disconnect under Settings → Channels → Instagram. This
