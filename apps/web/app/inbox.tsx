@@ -41,7 +41,8 @@ function LiveInbox({ account }: { account: Account }) {
     api.inbox.queryOptions({ input: undefined, staleTime: Infinity }),
   );
   const refresh = useCallback(() => {
-    void refetch();
+    // A second revision check must not cancel a slow inbox download.
+    void refetch({ cancelRefetch: false });
   }, [refetch]);
   return <Desk {...data} account={account} onRevision={refresh} />;
 }
