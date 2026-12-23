@@ -17,6 +17,7 @@ import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useState } from "react";
 
 import { Input } from "@letterdesk/ui/components/input";
+import { Select } from "@letterdesk/ui/components/select";
 
 import { pages } from "./pages";
 
@@ -50,20 +51,16 @@ export function SettingsNav({ owner }: { owner: boolean }) {
       className="shrink-0 border-b bg-panel md:w-60 md:overflow-y-auto md:border-r md:border-b-0"
     >
       <div className="p-3 pr-14 md:p-4 md:pt-6">
-        <select
+        <Select
           aria-label="Settings page"
-          value={active ?? ""}
-          onChange={(e) =>
-            router.replace("/settings/" + e.target.value, { scroll: false })
+          className="w-full bg-background md:hidden"
+          value={active}
+          placeholder="Settings"
+          items={allowed.map((page) => ({ value: page.id, label: page.title }))}
+          onValueChange={(page) =>
+            router.replace("/settings/" + page, { scroll: false })
           }
-          className="w-full rounded-md border bg-background p-2 md:hidden"
-        >
-          {allowed.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
+        />
         <div className="hidden md:block">
           <label className="relative block">
             <Search

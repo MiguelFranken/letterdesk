@@ -7,6 +7,7 @@ import { textField } from "@/lib/form";
 import type { Roster, Command } from "@/lib/workspace/teams";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+import { Select } from "@letterdesk/ui/components/select";
 
 import { changeTeam } from "../../actions/team-actions";
 import { typingDelay } from "../autosave";
@@ -33,6 +34,32 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
         );
       }
     });
+  }
+
+  function moveMember(member: Roster["members"][number], team: string) {
+    const last = !members.some(
+      (person) => person.team === member.team && person.id !== member.id,
+    );
+
+    if (
+      last &&
+      !confirm(
+        "Moving the last member deletes the empty team and its invites. Continue?",
+      )
+    ) {
+      return;
+    }
+
+    if (team === "new") {
+      const name = prompt("New team name")?.trim();
+      if (name) {
+        run({ kind: "create", name, member: member.id });
+      }
+
+      return;
+    }
+
+    run({ kind: "move", member: member.id, team });
   }
 
   return (
@@ -105,47 +132,23 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                     <span className="text-xs text-identity">Owner</span>
                   ) : owner ? (
                     <>
-                      <select
+                      <Select
                         aria-label={"Move " + m.name}
-                        className="max-w-40 rounded-md border bg-elevated p-2"
-                        value=""
-                        onChange={(e) => {
-                          const team = e.target.value;
-                          const last =
-                            members.filter((person) => person.team === group.id)
-                              .length === 1;
-
-                          if (
-                            last &&
-                            !confirm(
-                              "Moving the last member deletes the empty team and its invites. Continue?",
-                            )
-                          ) {
-                            return;
-                          }
-
-                          if (team === "new") {
-                            const name = prompt("New team name")?.trim();
-                            if (name) {
-                              run({ kind: "create", name, member: m.id });
-                            }
-                          } else if (team) {
-                            run({ kind: "move", member: m.id, team });
-                          }
-                        }}
-                      >
-                        <option disabled value="">
-                          Move to…
-                        </option>
-                        {groups
-                          .filter((g) => g.id !== group.id)
-                          .map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.name}
-                            </option>
-                          ))}
-                        <option value="new">New team…</option>
-                      </select>
+                        className="max-w-40 px-2"
+                        value={null}
+                        placeholder="Move to…"
+                        disabled={pending}
+                        items={[
+                          ...groups
+                            .filter((target) => target.id !== group.id)
+                            .map((target) => ({
+                              value: target.id,
+                              label: target.name,
+                            })),
+                          { value: "new", label: "New team…" },
+                        ]}
+                        onValueChange={(team) => moveMember(m, team)}
+                      />
                       <Button
                         variant="ghost"
                         className="text-destructive"

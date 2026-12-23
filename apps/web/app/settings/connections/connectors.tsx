@@ -7,6 +7,7 @@ import { textField } from "@/lib/form";
 import type { list } from "@/lib/mcp/store";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+import { Select } from "@letterdesk/ui/components/select";
 
 import { typingDelay } from "../autosave";
 import { SettingsPanel } from "../shared";
@@ -22,19 +23,6 @@ const labels = {
   failed: "Authorization failed",
   "reauthorization-required": "Reconnect required",
 };
-
-function toolMode(value: FormDataEntryValue | null) {
-  if (
-    value === "off" ||
-    value === "allow" ||
-    value === "chat" ||
-    value === "ask"
-  ) {
-    return value;
-  }
-
-  throw Error("Invalid tool mode");
-}
 
 export function Connectors({
   servers,
@@ -355,6 +343,15 @@ function Connector({
 
 type Mode = Rows[number]["tools"][number]["mode"];
 
+const permissions = [
+  { value: "chat", label: "Allow in chat" },
+  { value: "allow", label: "Always allow" },
+  { value: "ask", label: "Ask every time" },
+  { value: "off", label: "Off" },
+] as const;
+
+const writePermissions = permissions.filter((item) => item.value !== "allow");
+
 function ToolPermissions({
   tools,
   setModes,
@@ -364,6 +361,13 @@ function ToolPermissions({
 }) {
   const [query, setQuery] = useState("");
   const modes = tools.map((tool) => tool.mode);
+
+  function setMode(index: number, mode: Mode) {
+    const next = [...modes];
+    next[index] = mode;
+    setModes(next);
+  }
+
   const count = modes.filter((m) => m === "allow" || m === "chat").length;
   const match = (name: string) =>
     name.toLowerCase().includes(query.trim().toLowerCase());
@@ -430,21 +434,14 @@ function ToolPermissions({
                     </span>
                   )}
                 </span>
-                <select
+                <Select
+                  aria-label={t.name}
                   name={"tool" + i}
+                  className="h-8 shrink-0 bg-background px-2"
                   value={modes[i]}
-                  onChange={(e) => {
-                    const next = [...modes];
-                    next[i] = toolMode(e.target.value);
-                    setModes(next);
-                  }}
-                  className="rounded-md border bg-background p-1.5"
-                >
-                  <option value="chat">Allow in chat</option>
-                  {t.readOnly && <option value="allow">Always allow</option>}
-                  <option value="ask">Ask every time</option>
-                  <option value="off">Off</option>
-                </select>
+                  items={t.readOnly ? permissions : writePermissions}
+                  onValueChange={(mode) => setMode(i, mode)}
+                />
               </label>
             ))}
             {!tools.some((t) => match(t.name)) && (

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import type { Channel } from "@/lib/channels/catalog";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
+import { Select } from "@letterdesk/ui/components/select";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
 import { configure } from "../../actions/channel-actions";
@@ -147,27 +148,21 @@ export function ResendSettings({
             />
           </label>
         </div>
-        <label className="grid gap-2">
+        <label htmlFor="resend-mode" className="grid gap-2">
           Receive messages
-          <select
+          <Select
+            id="resend-mode"
+            aria-label="Receive messages"
             name="mode"
-            className="h-10 rounded-md border border-input bg-elevated px-3 sm:h-9"
+            className="h-10 w-full sm:h-9"
             value={mode}
-            onChange={(e) => {
-              const value = e.target.value;
-              if (
-                value === "webhook" ||
-                value === "manual" ||
-                value === "bridge"
-              ) {
-                change({ mode: value, secret: "" });
-              }
-            }}
-          >
-            <option value="webhook">Resend webhook</option>
-            <option value="bridge">Signed forwarding bridge</option>
-            <option value="manual">Manual import</option>
-          </select>
+            items={[
+              { value: "webhook", label: "Resend webhook" },
+              { value: "bridge", label: "Signed forwarding bridge" },
+              { value: "manual", label: "Manual import" },
+            ]}
+            onValueChange={(mode) => change({ mode, secret: "" })}
+          />
         </label>
         <p className="text-muted-foreground">
           {mode === "bridge"
