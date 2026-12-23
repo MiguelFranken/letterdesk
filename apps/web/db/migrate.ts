@@ -12,8 +12,9 @@ async function main() {
 
   const url = new URL(connectionString);
   if (url.hostname.endsWith(".neon.tech")) {
-    if (url.hostname.split(".")[0].endsWith("-pooler"))
+    if (url.hostname.split(".")[0].endsWith("-pooler")) {
       throw Error("Use a direct Neon connection for migrations");
+    }
 
     url.searchParams.set("sslmode", "verify-full");
   }
@@ -27,16 +28,22 @@ async function main() {
 
     const {
       rows: [{ existing }],
-    } = await client.query(
+    } = await client.query<{ existing: string | null }>(
       "select to_regclass('drizzle.__drizzle_migrations') as existing",
     );
 
-    if (existing) await checkHistory(client);
-    if (process.argv.includes("--rolling"))
+    if (existing) {
+      await checkHistory(client);
+    }
+
+    if (process.argv.includes("--rolling")) {
       await client.query("set letterdesk.rolling = 'on'");
+    }
 
     await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
-    if (await checkHistory(client)) throw Error("Incomplete migration history");
+    if (await checkHistory(client)) {
+      throw Error("Incomplete migration history");
+    }
 
     console.log("Migrations complete");
   } finally {
@@ -44,10 +51,10 @@ async function main() {
   }
 }
 
-main().catch((e: unknown) => {
+main().catch((error: unknown) => {
   console.error(
     "Migration failed",
-    e instanceof Error ? e.message.split("\n")[0] : "",
+    error instanceof Error ? error.message.split("\n")[0] : "",
   );
 
   process.exitCode = 1;
