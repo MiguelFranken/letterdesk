@@ -16,7 +16,9 @@
     "check-types": "tsc --noEmit",
     "db:provision": "tsx db/provision.ts",
     "db:setup-runtime": "node db/setup-runtime.mjs",
-    "test:jev": "vitest run --config vitest.live.mts"
+    "eval": "vitest run --config vitest.live.mts",
+    "test:jev": "pnpm run eval jev",
+    "test:agent": "pnpm run eval agent"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",

@@ -1,9 +1,8 @@
 import { defineDynamic, defineTool } from "eve/tools";
-import { uiInput } from "../lib/ui-catalog.js";
+import { uiInput, replyDescription } from "../lib/ui-catalog.js";
 
 const render = defineTool({
-  description:
-    "Show one complete customer reply for review. Put only its plain text body in props.text. This never sends mail. Finish all lookups first.",
+  description: replyDescription,
   inputSchema: uiInput,
   endsTurn: true,
   execute: () => ({ rendered: true }),

@@ -17,3 +17,6 @@ export const uiInput = z.strictObject({
   type: z.literal("Reply"),
   props: uiCatalog.data.components.Reply.props,
 });
+
+export const replyDescription =
+  "Show one complete customer reply for review. Put only its plain text body in props.text. This never sends mail. Finish all lookups first.";

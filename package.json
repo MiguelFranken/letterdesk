@@ -2,6 +2,7 @@
   "name": "letterdesk",
   "private": true,
   "scripts": {
+    "eval": "pnpm --filter @letterdesk/web eval",
     "check": "turbo run lint format:check check-types",
     "typecheck": "turbo run check-types",
     "lint": "oxlint --deny-warnings",
