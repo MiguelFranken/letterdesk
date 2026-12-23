@@ -189,6 +189,13 @@
       "source": "shadcn-ui/ui",
       "sourceType": "github"
     },
+    "typesafe-ai": {
+      "commit": "302eea662c54bca6730873fe245bec1d69ebc23d",
+      "computedHash": "a6d55f954bdee91ffcb208c42fe31cfba71594bc4d6bf63c0fed22bdb81df3d9",
+      "skillPath": "skills/typesafe-ai/SKILL.md",
+      "source": "typesafe-ai/skills",
+      "sourceType": "github"
+    },
     "ui-research": {
       "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
       "computedHash": "8e48f4168e89545e4ae8e392e6d50cb8f8add1dbb1d4a4b77ca54d2510776cc9",
