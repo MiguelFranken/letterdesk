@@ -8,6 +8,21 @@ import { cn } from "@letterdesk/ui/lib/utils";
 
 import type { NoteEditor } from "./internal-note";
 
+function submitOnCommandEnter(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+  if (
+    event.key !== "Enter" ||
+    !event.metaKey ||
+    event.nativeEvent.isComposing
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  if (!event.repeat) {
+    event.currentTarget.form?.requestSubmit();
+  }
+}
+
 export function Composer({
   internal,
   draft,
@@ -76,8 +91,8 @@ export function Composer({
         className={cn(
           "pointer-events-auto mx-auto flex backdrop-blur-md max-h-[55dvh] max-w-reading flex-col gap-2 overflow-y-auto rounded-xl border p-2.5 motion-safe:transition-colors",
           privateMode
-            ? "border-warning/30 bg-warning/20 focus-within:border-warning"
-            : "border-input bg-elevated/80 focus-within:border-ring",
+            ? "border-warning/30 bg-warning/15 focus-within:border-warning"
+            : "border-input bg-elevated/70 focus-within:border-ring",
         )}
       >
         {/* Both drafts size one grid row so toggling modes never resizes the composer. */}
@@ -85,6 +100,7 @@ export function Composer({
           <Textarea
             className={cn(input, privateMode && "invisible")}
             aria-label="Reply"
+            onKeyDown={submitOnCommandEnter}
             disabled={pending || privateMode}
             placeholder={enabled ? "Write a reply…" : "Replies are unavailable"}
             value={draft}
@@ -92,7 +108,12 @@ export function Composer({
             onChange={(event) => onDraft(event.target.value)}
           />
           <Textarea
-            className={cn(input, !privateMode && "invisible")}
+            className={cn(
+              input,
+              "placeholder:text-warning/90",
+              !privateMode && "invisible",
+            )}
+            onKeyDown={submitOnCommandEnter}
             aria-label="Note text"
             disabled={pending || !privateMode}
             placeholder="Write a private note for your team…"
@@ -136,6 +157,7 @@ export function Composer({
             size="icon"
             title={submitLabel}
             aria-label={submitLabel}
+            aria-keyshortcuts="Meta+Enter"
             disabled={pending || !canSubmit}
           >
             {pending ? (

@@ -28,21 +28,9 @@ import {
 } from "@letterdesk/ui/patterns/conversation/message-scroller";
 
 import { NoteEntry } from "./internal-note";
+import { MessageTime } from "./message-time";
 import type { AttachDraft } from "./reply-draft";
 import { ReplySuggestion } from "./reply-draft";
-
-const dateLabel = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-const clock = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
 
 function ChatEntry({ message: m }: { message: Message }) {
   const [recent, setRecent] = useState(m.status === "pending");
@@ -60,7 +48,6 @@ function ChatEntry({ message: m }: { message: Message }) {
   const sender = m.senderLabel ?? displayAddress(m.sender);
   const recipient = m.recipientLabel ?? displayAddress(m.recipient);
   const align = own ? "end" : "start";
-  const date = new Date(m.created_at);
 
   return (
     <article>
@@ -87,14 +74,7 @@ function ChatEntry({ message: m }: { message: Message }) {
             <span className="sr-only">
               From {sender} to {recipient}
             </span>
-            <time
-              dateTime={m.created_at}
-              title={date.toUTCString()}
-              className="shrink-0 font-normal tabular-nums"
-            >
-              {dateLabel.format(date)} · {clock.format(date)}
-              <span className="sr-only"> UTC</span>
-            </time>
+            <MessageTime value={m.created_at} />
             {m.status === "sent" && (
               <span
                 className={cn(

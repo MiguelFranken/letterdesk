@@ -521,7 +521,7 @@ function DraftSession({
             e.preventDefault();
             void ask(text);
           }}
-          className="pointer-events-auto max-h-[35dvh] overflow-y-auto rounded-xl border border-input bg-elevated/80 p-3 backdrop-blur-md focus-within:border-ring md:max-h-[60dvh]"
+          className="pointer-events-auto max-h-[35dvh] overflow-y-auto rounded-xl border border-input bg-elevated/70 p-3 backdrop-blur-md focus-within:border-ring md:max-h-[60dvh]"
         >
           {disconnected.length > 0 && (
             <p className="mb-2 text-xs text-warning">

@@ -153,7 +153,6 @@ export function MailList({
               }
             }}
           />
-          {!query && <kbd className="hidden text-xs md:inline">/</kbd>}
         </label>
         <FilterMenu
           demo={demo}

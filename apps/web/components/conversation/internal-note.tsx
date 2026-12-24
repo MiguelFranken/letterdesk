@@ -1,25 +1,51 @@
 import { Lock } from "lucide-react";
 
 import type { InternalNote } from "@letterdesk/database/schema";
-import { Timestamp } from "@letterdesk/ui/components/timestamp";
+import { Avatar, initials } from "@letterdesk/ui/components/avatar";
+import {
+  Bubble,
+  BubbleContent,
+} from "@letterdesk/ui/patterns/conversation/bubble";
+import {
+  Message,
+  MessageContent,
+  MessageHeader,
+} from "@letterdesk/ui/patterns/conversation/message";
+
+import { MessageTime } from "./message-time";
 
 export function NoteEntry({ note }: { note: InternalNote }) {
   return (
-    <article
-      aria-label="Internal note"
-      className="mx-auto max-w-reading rounded-lg border border-warning/20 bg-warning/5 px-4 py-3"
-    >
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <span className="flex items-center gap-1.5 font-medium text-warning">
-          <Lock size={13} aria-hidden />
-          Internal note
-        </span>
-        <span className="wrap-anywhere font-medium">{note.author}</span>
-        <Timestamp value={note.created_at} extended />
-      </header>
-      <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere text-body">
-        {note.body}
-      </p>
+    <article aria-label="Internal note">
+      <Message align="end" className="items-start gap-2.5">
+        <Avatar className="border-warning/20 bg-warning/10 text-warning">
+          {initials(note.author)}
+        </Avatar>
+        <MessageContent className="items-end gap-1">
+          <MessageHeader className="min-h-7 flex-wrap justify-end gap-x-2 gap-y-1 px-0">
+            <span className="flex items-center gap-1 font-medium text-warning">
+              <Lock size={13} aria-hidden />
+              Internal note
+            </span>
+            <MessageTime value={note.created_at} />
+            <span
+              className="truncate text-ui font-heading text-body"
+              title={note.author}
+            >
+              {note.author}
+            </span>
+          </MessageHeader>
+          <Bubble
+            align="end"
+            variant={null}
+            className="max-w-[95%] sm:max-w-[84%]"
+          >
+            <BubbleContent className="rounded-tr-sm border-warning/20 bg-warning/10 px-3.5 py-2.5 text-reading leading-6 whitespace-pre-wrap text-body wrap-anywhere">
+              {note.body}
+            </BubbleContent>
+          </Bubble>
+        </MessageContent>
+      </Message>
     </article>
   );
 }
