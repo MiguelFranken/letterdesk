@@ -11,7 +11,13 @@ const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export function MessageTime({ value }: { value: string }) {
+export function MessageTime({
+  value,
+  showDate,
+}: {
+  value: string;
+  showDate: boolean;
+}) {
   const date = new Date(value);
 
   return (
@@ -20,7 +26,10 @@ export function MessageTime({ value }: { value: string }) {
       title={date.toUTCString()}
       className="shrink-0 font-normal tabular-nums"
     >
-      {dateLabel.format(date)} · {clock.format(date)}
+      <span className={showDate ? undefined : "sr-only"}>
+        {dateLabel.format(date)} ·{" "}
+      </span>
+      {clock.format(date)}
       <span className="sr-only"> UTC</span>
     </time>
   );

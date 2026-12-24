@@ -59,15 +59,15 @@ type DraftSessionProps = {
 export function DraftPanel({
   messageId,
   desktopOnly,
-  close,
+  onOpenChange,
   ...session
 }: Omit<DraftSessionProps, "dismiss"> & {
   messageId: string;
   desktopOnly: boolean;
-  close: () => void;
+  onOpenChange: (open: boolean) => void;
 }) {
   function dismiss() {
-    close();
+    onOpenChange(false);
     document.getElementById("agent-trigger")?.focus();
   }
 
@@ -86,7 +86,10 @@ export function DraftPanel({
         }
       }}
     >
-      <ResizeHandle side="right" close={dismiss} />
+      <ResizeHandle
+        side="right"
+        onCollapsedChange={(collapsed) => onOpenChange(!collapsed)}
+      />
       {/* Keep the measured pane mounted while resetting per-message state. */}
       <DraftSession key={messageId} {...session} dismiss={dismiss} />
     </aside>

@@ -32,7 +32,13 @@ import { MessageTime } from "./message-time";
 import type { AttachDraft } from "./reply-draft";
 import { ReplySuggestion } from "./reply-draft";
 
-function ChatEntry({ message: m }: { message: Message }) {
+function ChatEntry({
+  message: m,
+  showDate,
+}: {
+  message: Message;
+  showDate: boolean;
+}) {
   const [recent, setRecent] = useState(m.status === "pending");
   useEffect(() => {
     if (m.status !== "sent" || !recent) {
@@ -74,7 +80,7 @@ function ChatEntry({ message: m }: { message: Message }) {
             <span className="sr-only">
               From {sender} to {recipient}
             </span>
-            <MessageTime value={m.created_at} />
+            <MessageTime value={m.created_at} showDate={showDate} />
             {m.status === "sent" && (
               <span
                 className={cn(
@@ -156,16 +162,20 @@ export const History = memo(function History({
           className="history-viewport focus-visible:-outline-offset-2"
         >
           <MessageScrollerContent className="composer-log gap-5 px-3 pt-5 pb-6 sm:px-8 lg:px-12">
-            {entries.map((m) => {
+            {entries.map((m, index) => {
               const id = ("author" in m ? "note-" : "") + m.id;
+              const previous = entries[index - 1];
+              const showDate =
+                !previous ||
+                previous.created_at.slice(0, 10) !== m.created_at.slice(0, 10);
 
               return (
                 <MessageScrollerItem key={id} messageId={id}>
                   <div className="mx-auto max-w-reading">
                     {"author" in m ? (
-                      <NoteEntry note={m} />
+                      <NoteEntry note={m} showDate={showDate} />
                     ) : (
-                      <ChatEntry message={m} />
+                      <ChatEntry message={m} showDate={showDate} />
                     )}
                   </div>
                 </MessageScrollerItem>
@@ -186,7 +196,7 @@ export const History = memo(function History({
             )}
           </MessageScrollerContent>
         </MessageScrollerViewport>
-        <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--composer-height,0px)+1rem)] data-[direction=start]:top-[calc(var(--history-top,0px)+1rem)] motion-reduce:transition-none" />
+        <MessageScrollerButton className="rounded-full bg-elevated/70 backdrop-blur-md hover:enabled:bg-selected/80 data-[direction=end]:bottom-[calc(var(--composer-height,0px)+1rem)] data-[direction=start]:top-[calc(var(--history-top,0px)+1rem)] motion-reduce:transition-none" />
       </MessageScroller>
     </MessageScrollerProvider>
   );

@@ -111,7 +111,7 @@ export function ConversationBar({
           <span aria-hidden className="text-xs text-muted-foreground">
             •
           </span>
-          <span className="truncate text-muted-foreground">{contact}</span>
+          <span className="truncate font-medium">{contact}</span>
           <span aria-hidden className="text-xs text-muted-foreground">
             •
           </span>
@@ -142,6 +142,7 @@ export function ConversationBar({
           id="agent-trigger"
           label="Agent"
           icon={Bot}
+          className="aria-expanded:bg-selected aria-expanded:text-foreground"
           aria-expanded={agent}
           aria-controls="draft-panel"
           onClick={toggleAgent}

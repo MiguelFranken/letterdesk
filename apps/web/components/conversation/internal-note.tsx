@@ -14,7 +14,13 @@ import {
 
 import { MessageTime } from "./message-time";
 
-export function NoteEntry({ note }: { note: InternalNote }) {
+export function NoteEntry({
+  note,
+  showDate,
+}: {
+  note: InternalNote;
+  showDate: boolean;
+}) {
   return (
     <article aria-label="Internal note">
       <Message align="end" className="items-start gap-2.5">
@@ -27,7 +33,7 @@ export function NoteEntry({ note }: { note: InternalNote }) {
               <Lock size={13} aria-hidden />
               Internal note
             </span>
-            <MessageTime value={note.created_at} />
+            <MessageTime value={note.created_at} showDate={showDate} />
             <span
               className="truncate text-ui font-heading text-body"
               title={note.author}

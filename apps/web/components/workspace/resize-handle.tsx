@@ -8,17 +8,23 @@ const collapseDistance = 48;
 
 export function ResizeHandle({
   side,
-  close,
+  onCollapsedChange,
 }: {
   side: "left" | "right";
-  close: () => void;
+  onCollapsedChange: (collapsed: boolean) => void;
 }) {
   const left = side === "left";
   const min = left ? 260 : 300;
   const direction = left ? 1 : -1;
   const key = "letterdesk:width:" + side;
   const handle = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; width: number; id: number } | null>(null);
+  const drag = useRef<{
+    x: number;
+    width: number;
+    id: number;
+    collapsed: boolean;
+  } | null>(null);
+
   const [active, setActive] = useState(false);
   const [bounds, setBounds] = useState({ width: min, max: left ? 500 : 620 });
   useEffect(() => {
@@ -118,6 +124,7 @@ export function ResizeHandle({
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = {
           id: e.pointerId,
+          collapsed: false,
           x: e.clientX,
           width: e.currentTarget.parentElement.offsetWidth,
         };
@@ -129,12 +136,12 @@ export function ResizeHandle({
         if (start?.id === e.pointerId) {
           const width = start.width + direction * (e.clientX - start.x);
           resize(width);
-          if (width <= min - collapseDistance) {
-            drag.current = null;
-            e.currentTarget.releasePointerCapture(e.pointerId);
-            setActive(false);
-            save();
-            close();
+
+          // Keep capture until release so reversing the same drag can reopen the pane.
+          const collapsed = width <= min - collapseDistance;
+          if (collapsed !== start.collapsed) {
+            start.collapsed = collapsed;
+            onCollapsedChange(collapsed);
           }
         }
       }}
