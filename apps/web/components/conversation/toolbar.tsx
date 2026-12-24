@@ -32,6 +32,7 @@ export function ConversationBar({
   busy,
   channel,
   displayName,
+  contact,
   subject,
   back,
 }: {
@@ -46,6 +47,7 @@ export function ConversationBar({
   busy: boolean;
   channel?: keyof typeof icons;
   displayName?: string | null;
+  contact: string;
   subject: string;
   back: () => void;
 }) {
@@ -53,6 +55,7 @@ export function ConversationBar({
   const name =
     displayName || catalog.find((item) => item.id === channel)?.name || "Email";
 
+  const stateLabel = settled ? "Reopen" : "Settle";
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export function ConversationBar({
 
   return (
     <>
-      <header className="relative z-10 flex min-h-toolbar shrink-0 bg-background/80 backdrop-blur-md items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
+      <header className="relative z-10 flex min-h-toolbar shrink-0 bg-background/70 backdrop-blur-md items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
         <IconButton
           label="Back"
           icon={ArrowLeft}
@@ -96,17 +99,19 @@ export function ConversationBar({
           />
         )}
         <div
-          className="mr-auto flex min-w-0 items-center gap-2 px-1 text-body"
-          title={name + " • " + subject}
+          className="mr-auto flex min-w-0 items-center gap-1 sm:gap-2 px-1 text-body"
+          title={[name, contact, subject].join(" • ")}
         >
           <ChannelIcon
             aria-hidden
             size={16}
             className="shrink-0 text-muted-foreground"
           />
-          <span className="max-w-[45%] shrink-0 truncate font-medium">
-            {name}
+          <span className="max-w-[30%] truncate font-medium">{name}</span>
+          <span aria-hidden className="text-xs text-muted-foreground">
+            •
           </span>
+          <span className="truncate text-muted-foreground">{contact}</span>
           <span aria-hidden className="text-xs text-muted-foreground">
             •
           </span>
@@ -114,11 +119,13 @@ export function ConversationBar({
             {subject}
           </h2>
         </div>
-        <Button variant="ghost" onClick={changeState} disabled={busy}>
-          {settled ? <RotateCcw /> : <Check />}
-          {settled ? "Reopen" : "Settle"}
-          {!settled && deadline && <SettlementTimer deadline={deadline} />}
-        </Button>
+        <IconButton
+          label={stateLabel}
+          icon={settled ? RotateCcw : Check}
+          onClick={changeState}
+          disabled={busy}
+        />
+        {!settled && deadline && <SettlementTimer deadline={deadline} />}
         {!settled && deadline && (
           <Button
             variant="ghost"
@@ -131,18 +138,14 @@ export function ConversationBar({
             <X />
           </Button>
         )}
-        <Button
+        <IconButton
           id="agent-trigger"
-          aria-label="Agent"
-          className="max-sm:size-11 max-sm:px-0"
+          label="Agent"
+          icon={Bot}
           aria-expanded={agent}
           aria-controls="draft-panel"
-          variant="ghost"
           onClick={toggleAgent}
-        >
-          <Bot />
-          <span className="max-sm:hidden">Agent</span>
-        </Button>
+        />
         {details && (
           <Button
             id="details-trigger"

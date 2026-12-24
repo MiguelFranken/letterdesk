@@ -128,17 +128,14 @@ export function ResizeHandle({
         const start = drag.current;
         if (start?.id === e.pointerId) {
           const width = start.width + direction * (e.clientX - start.x);
+          resize(width);
           if (width <= min - collapseDistance) {
             drag.current = null;
             e.currentTarget.releasePointerCapture(e.pointerId);
             setActive(false);
-            resize(start.width);
+            save();
             close();
-
-            return;
           }
-
-          resize(width);
         }
       }}
       onLostPointerCapture={(e) => {

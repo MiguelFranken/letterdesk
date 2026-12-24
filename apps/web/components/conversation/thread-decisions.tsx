@@ -167,7 +167,7 @@ export function ThreadDecisions({
         return (
           <div
             key={field}
-            className="border-b py-0.5 first:pt-0 last-of-type:border-0 last-of-type:pb-0"
+            className="border-b py-1.5 first:pt-0 last-of-type:border-0 last-of-type:pb-0"
           >
             {field !== "settle" && (
               <ValuePicker

@@ -61,6 +61,14 @@ import { ConversationBar } from "../conversation/toolbar";
 import { Welcome } from "../workspace/welcome";
 import { useInboxPolling } from "./use-polling";
 
+function contactLabel(message: Message) {
+  if (message.status === "received") {
+    return message.senderLabel ?? displayAddress(message.sender);
+  }
+
+  return message.recipientLabel ?? displayAddress(message.recipient);
+}
+
 function useInstagramExpiry(received?: string) {
   const [expired, setExpired] = useState<string>();
 
@@ -549,9 +557,9 @@ export function Desk({
                       {account.email}
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    className="gap-1.5 px-1.5"
+                  <IconButton
+                    label="Log out"
+                    icon={LogOut}
                     disabled={busy}
                     onClick={() =>
                       run(async () => {
@@ -568,10 +576,7 @@ export function Desk({
                         }
                       })
                     }
-                  >
-                    <LogOut />
-                    Log out
-                  </Button>
+                  />
                 </div>
               )}
             </footer>
@@ -638,6 +643,7 @@ export function Desk({
             }}
             channel={channel}
             displayName={channelNames?.[channel]}
+            contact={contactLabel(thread.at(-1) ?? current)}
             subject={current.subject || "(No subject)"}
             back={back}
           />
