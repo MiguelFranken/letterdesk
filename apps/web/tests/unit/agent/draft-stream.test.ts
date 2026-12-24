@@ -1,7 +1,7 @@
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 
 import { draftStream, readDraft } from "@/lib/agent/stream";
-import type { AgentBlock } from "@/lib/agent/stream";
+import type { AgentBlock, Step } from "@/lib/agent/stream";
 import { AgentUiStream } from "@/lib/agent/ui-stream";
 
 function response(input: string) {
@@ -128,4 +128,45 @@ test("rejects malformed or ambiguous final draft messages", async () => {
       /invalid/i,
     );
   }
+});
+
+test("keeps narration and concurrent tools in order across fragmented updates", async () => {
+  const events = [
+    { activity: "thinking" },
+    { delta: "Let", partId: "intro" },
+    { delta: " me check.", partId: "intro" },
+    { activity: "thinking" },
+    {
+      activity: "tool",
+      callId: "a",
+      label: "MCP · search",
+      state: "requested",
+    },
+    { activity: "tool", callId: "b", label: "MCP · list", state: "requested" },
+    { activity: "tool", callId: "b", state: "failed" },
+    { activity: "tool", callId: "a", state: "completed" },
+    { delta: "Done", partId: "answer" },
+    { reply: "Done" },
+  ];
+
+  const progress = vi.fn<(steps: Array<Step>) => void>();
+  await readDraft(
+    response(events.map((event) => JSON.stringify(event) + "\n").join("")),
+    () => {},
+    progress,
+  );
+
+  expect(progress).toHaveBeenLastCalledWith([
+    { activity: "thinking" },
+    { activity: "text", id: "text:intro", text: "Let me check." },
+    { activity: "thinking" },
+    {
+      activity: "tool",
+      callId: "a",
+      label: "MCP · search",
+      state: "completed",
+    },
+    { activity: "tool", callId: "b", label: "MCP · list", state: "failed" },
+    { activity: "text", id: "text:answer", text: "Done" },
+  ]);
 });

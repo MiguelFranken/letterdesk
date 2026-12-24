@@ -42,7 +42,7 @@ export function ResizeHandle({
       /* Storage is optional. */
     }
 
-    const measure = () => {
+    const measure = (width: number) => {
       const max = Math.max(
         min,
         Math.floor(
@@ -56,21 +56,29 @@ export function ResizeHandle({
       );
 
       pane.style.setProperty("--pane-max", max + "px");
-      if (pane.offsetWidth) {
-        // Slide the whole pane without reflowing its contents during a toggle.
-        pane.style.setProperty("--pane-width", pane.offsetWidth + "px");
-        setBounds({ width: pane.offsetWidth, max });
+      if (width) {
+        pane.style.setProperty("--pane-width", width + "px");
+        setBounds((previous) =>
+          previous.width === width && previous.max === max
+            ? previous
+            : { width, max },
+        );
       }
     };
 
-    const observer = new ResizeObserver(measure);
-    observer.observe(pane);
-    window.addEventListener("resize", measure);
-    measure();
+    // Read the delivered border box instead of forcing layout after a CSS write.
+    const observer = new ResizeObserver(([entry]) => {
+      measure(Math.round(entry.borderBoxSize[0].inlineSize));
+    });
+
+    const onResize = () => measure(pane.offsetWidth);
+    observer.observe(pane, { box: "border-box" });
+    window.addEventListener("resize", onResize);
+    onResize();
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", onResize);
     };
   }, [key, left, min]);
 

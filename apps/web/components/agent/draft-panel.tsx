@@ -14,8 +14,8 @@ import { useImperativeHandle, useEffect, useRef, useState } from "react";
 import { reviewDraft, confirmDraft } from "@/app/actions/review-actions";
 import { measureComposer } from "@/components/workspace/composer-overlay";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
-import { draftStream, readDraft } from "@/lib/agent/stream";
-import type { AgentBlock } from "@/lib/agent/stream";
+import { readDraft, summaryRequest, timelineStream } from "@/lib/agent/stream";
+import type { AgentBlock, Step } from "@/lib/agent/stream";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import { Button } from "@letterdesk/ui/components/button";
 import { IconButton } from "@letterdesk/ui/components/icon-button";
@@ -30,9 +30,11 @@ import {
 } from "@letterdesk/ui/patterns/conversation/confirmation";
 
 import type { AttachDraft } from "../conversation/reply-draft";
+import { Timeline } from "./timeline";
 import { GeneratedUi } from "./ui-registry";
 
 type Turn = {
+  steps: Array<Step>;
   request: string;
   reply: string;
   messageId: string;
@@ -116,6 +118,7 @@ function DraftSession({
   const [includeThread, setIncludeThread] = useState(true);
   const [approval, setApproval] = useState<{
     ticket: string;
+    steps: Array<Step>;
     prompts: Array<string>;
     request: string;
   } | null>(null);
@@ -125,11 +128,13 @@ function DraftSession({
   const [attached, setAttached] = useState<Parameters<AttachDraft>[0]>();
   const [card, setCard] = useState<number>();
   const [sending, setSending] = useState(false);
-  const [text, setText] = useState("");
+  const [hasText, setHasText] = useState(false);
   const [pending, setPending] = useState<Turn>();
   const [error, setError] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const prepared = useRef<string | undefined>(undefined);
   const active = useRef<AbortController | null>(null);
   const revision = useRef(0);
   const locked = sending || !!pending || !!approval;
@@ -160,6 +165,63 @@ function DraftSession({
   });
 
   const working = card === undefined ? attached?.body : turns[card].reply;
+  const hasDraft = !!working?.trim();
+  useEffect(() => {
+    if (!open || demo || locked || turns.length || stale) {
+      return;
+    }
+
+    // Only prepare an idle Eve session for an open conversation. If a click
+    // wins the race, send normally without waiting or replaying the request.
+    const controller = new AbortController();
+
+    async function prewarm() {
+      const response = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+        body: JSON.stringify({
+          prewarm: true,
+          demo: false,
+          hasDraft,
+          server: "all",
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          thread: includeThread ? thread : null,
+        }),
+      });
+
+      if (response.ok) {
+        const data: unknown = await response.json();
+        if (
+          !controller.signal.aborted &&
+          data &&
+          typeof data === "object" &&
+          "prepared" in data &&
+          typeof data.prepared === "string"
+        ) {
+          prepared.current = data.prepared;
+        }
+      }
+    }
+
+    const timer = setTimeout(() => void prewarm().catch(() => undefined), 80);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      prepared.current = undefined;
+    };
+  }, [
+    demo,
+    hasDraft,
+    includeThread,
+    locked,
+    open,
+    stale,
+    thread,
+    turns.length,
+  ]);
+
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
     if (open) {
@@ -168,10 +230,19 @@ function DraftSession({
   }, [open]);
 
   useEffect(() => {
-    if (open && log.current) {
+    if (open && follow.current && log.current) {
       log.current.scrollTop = log.current.scrollHeight;
     }
   }, [open, turns.length, pending, error, approval]);
+
+  // Typing only needs to update the rest of the panel when sendability changes.
+  function setText(value: string) {
+    if (field.current) {
+      field.current.value = value;
+    }
+
+    setHasText(Boolean(value.trim()));
+  }
 
   function toggleThread() {
     // Earlier replies and generated cards can contain the entire exchange.
@@ -188,11 +259,34 @@ function DraftSession({
       return;
     }
 
+    const ticket = prepared.current;
+    prepared.current = undefined;
     const started = revision.current;
     const controller = new AbortController();
     active.current = controller;
     const messageId = crypto.randomUUID();
+    follow.current = true;
+    const previousSteps = approval?.steps ?? [];
+    let steps = previousSteps;
+    let frame = 0;
+    let preview: AgentBlock = { kind: "pending", text: "" };
+
+    function schedulePreview() {
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const { kind, text: reply } = preview;
+          const snapshot = steps;
+          setPending(
+            (previous) =>
+              previous && { ...previous, kind, reply, steps: snapshot },
+          );
+        });
+      }
+    }
+
     setPending({
+      steps,
       request,
       messageId,
       kind: "pending",
@@ -206,9 +300,10 @@ function DraftSession({
     try {
       const response = await fetch("/api/draft", {
         method: "POST",
-        headers: { Accept: draftStream, "Content-Type": "application/json" },
+        headers: { Accept: timelineStream, "Content-Type": "application/json" },
         body: JSON.stringify({
           server: "all",
+          prepared: ticket,
           decision: approval ? { ticket: approval.ticket, allow } : undefined,
           zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           demo,
@@ -248,10 +343,20 @@ function DraftSession({
         return;
       }
 
-      const data = await readDraft(response, ({ kind, text }) =>
-        setPending(
-          (previous) => previous && { ...previous, kind, reply: text },
-        ),
+      const data = await readDraft(
+        response,
+        (block) => {
+          if (preview.kind !== "reply" || block.kind === "reply") {
+            preview = block;
+          }
+
+          schedulePreview();
+        },
+        (updates) => {
+          steps = updates;
+          schedulePreview();
+        },
+        previousSteps,
       );
 
       if (started !== revision.current) {
@@ -262,7 +367,7 @@ function DraftSession({
       }
 
       if (data.approval) {
-        setApproval({ ...data.approval, request });
+        setApproval({ ...data.approval, request, steps });
 
         return;
       }
@@ -276,6 +381,7 @@ function DraftSession({
       setTurns((prev) => [
         ...prev,
         {
+          steps,
           request,
           reply,
           messageId,
@@ -287,9 +393,55 @@ function DraftSession({
       setError("Couldn’t reach the agent. Try again.");
       setText(request);
     } finally {
+      cancelAnimationFrame(frame);
       active.current = null;
       setPending(undefined);
       field.current?.focus({ preventScroll: true });
+    }
+  }
+
+  function editTurn(index: number, reply: string) {
+    setTurns((previous) =>
+      previous.map((turn, i) =>
+        i === index
+          ? { ...turn, original: turn.original ?? turn.reply, reply }
+          : turn,
+      ),
+    );
+  }
+
+  function dismissTurn(index: number) {
+    setTurns((previous) => previous.filter((_, i) => i !== index));
+    setCard(undefined);
+  }
+
+  async function sendTurn(index: number) {
+    const { messageId, reply, original = reply } = turns[index];
+    setSending(true);
+    try {
+      if (attached) {
+        const { ticket } = await reviewDraft({
+          id: attached.id,
+          version: attached.version,
+          text: reply,
+          original,
+        });
+
+        await confirmDraft(ticket);
+      } else {
+        await sendReply(reply.trim(), messageId, original);
+      }
+
+      setTurns((previous) =>
+        previous.map((turn, i) =>
+          i === index ? { ...turn, sent: true } : turn,
+        ),
+      );
+
+      setCard(undefined);
+      setAttached(undefined);
+    } finally {
+      setSending(false);
     }
   }
 
@@ -308,6 +460,11 @@ function DraftSession({
       </header>
       <div
         ref={log}
+        onScroll={(event) => {
+          const pane = event.currentTarget;
+          follow.current =
+            pane.scrollHeight - pane.scrollTop - pane.clientHeight < 32;
+        }}
         role="log"
         aria-label="Drafting conversation"
         className="composer-log min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 leading-6"
@@ -337,7 +494,7 @@ function DraftSession({
             <Button
               variant="outline"
               className="rounded-full"
-              onClick={() => void ask("Summarize this conversation.")}
+              onClick={() => void ask(summaryRequest)}
             >
               <AlignLeft />
               Summarize thread
@@ -349,7 +506,7 @@ function DraftSession({
             {
               request,
               reply,
-              original,
+              steps,
               kind,
               messageId,
               sent,
@@ -369,95 +526,55 @@ function DraftSession({
                   )}
                   {request}
                 </p>
-                {kind === "pending" ? (
-                  <p
-                    role="status"
-                    className="flex items-center gap-2 text-ui text-muted-foreground"
-                  >
-                    <LoaderCircle
-                      size={14}
-                      className="motion-safe:animate-spin"
-                    />{" "}
-                    Working…
-                  </p>
-                ) : kind === "reply" && (i === activeCard || sent) ? (
-                  <GeneratedUi
-                    submitted={!!sent}
-                    streaming={streaming}
-                    text={reply}
-                    recipient={recipient}
-                    disabled={
-                      !enabled || stale || (!includeThread && !attached)
-                    }
-                    locked={locked}
-                    copy={<CopyButton label="Copy response" value={reply} />}
-                    edit={(value) =>
-                      setTurns((prev) =>
-                        prev.map((turn, index) =>
-                          index === i
-                            ? {
-                                ...turn,
-                                original: turn.original ?? turn.reply,
-                                reply: value,
-                              }
-                            : turn,
-                        ),
-                      )
-                    }
-                    dismiss={() => {
-                      setTurns((prev) =>
-                        prev.filter((_, index) => index !== i),
-                      );
-
-                      setCard(undefined);
-                    }}
-                    send={async () => {
-                      setSending(true);
-                      try {
-                        if (attached) {
-                          const { ticket } = await reviewDraft({
-                            id: attached.id,
-                            version: attached.version,
-                            text: reply,
-                            original: original ?? reply,
-                          });
-
-                          await confirmDraft(ticket);
-                        } else {
-                          await sendReply(
-                            reply.trim(),
-                            messageId,
-                            original ?? reply,
-                          );
-                        }
-
-                        setTurns((prev) =>
-                          prev.map((turn, index) =>
-                            index === i ? { ...turn, sent: true } : turn,
-                          ),
-                        );
-
-                        setCard(undefined);
-                        setAttached(undefined);
-                      } finally {
-                        setSending(false);
+                <Timeline
+                  steps={steps}
+                  streaming={streaming}
+                  card={kind === "reply"}
+                  answer={reply}
+                >
+                  {kind === "pending" ? (
+                    !steps.length && (
+                      <p
+                        role="status"
+                        className="flex items-center gap-2 text-ui text-muted-foreground"
+                      >
+                        <LoaderCircle
+                          size={14}
+                          className="motion-safe:animate-spin"
+                        />{" "}
+                        {usedDraft ? "Reading draft…" : "Preparing response…"}
+                      </p>
+                    )
+                  ) : kind === "reply" && (i === activeCard || sent) ? (
+                    <GeneratedUi
+                      submitted={!!sent}
+                      streaming={streaming}
+                      text={reply}
+                      recipient={recipient}
+                      disabled={
+                        !enabled || stale || (!includeThread && !attached)
                       }
-                    }}
-                  />
-                ) : (
-                  <div className="group/answer flex flex-col items-start gap-1">
-                    <p className="whitespace-pre-wrap wrap-anywhere text-body">
-                      {reply}
-                    </p>
-                    {!streaming && (
-                      <CopyButton
-                        label="Copy response"
-                        value={reply}
-                        className="-ml-2 pointer-fine:opacity-0 pointer-fine:group-hover/answer:opacity-100 pointer-fine:focus-visible:opacity-100"
-                      />
-                    )}
-                  </div>
-                )}
+                      locked={locked}
+                      copy={<CopyButton label="Copy response" value={reply} />}
+                      edit={(value) => editTurn(i, value)}
+                      dismiss={() => dismissTurn(i)}
+                      send={() => sendTurn(i)}
+                    />
+                  ) : (
+                    <div className="group/answer flex flex-col items-start gap-1">
+                      <p className="whitespace-pre-wrap wrap-anywhere text-body">
+                        {reply}
+                      </p>
+                      {!streaming && (
+                        <CopyButton
+                          label="Copy response"
+                          value={reply}
+                          className="-ml-2 pointer-fine:opacity-0 pointer-fine:group-hover/answer:opacity-100 pointer-fine:focus-visible:opacity-100"
+                        />
+                      )}
+                    </div>
+                  )}
+                </Timeline>
               </div>
             );
           },
@@ -465,6 +582,14 @@ function DraftSession({
         {approval && (
           <div className="space-y-4">
             <p className={bubble}>{approval.request}</p>
+            <Timeline
+              steps={approval.steps}
+              streaming={false}
+              card={false}
+              answer=""
+            >
+              {null}
+            </Timeline>
             <Confirmation>
               <ConfirmationRequest>
                 {approval.prompts.map((prompt, index) => {
@@ -522,7 +647,7 @@ function DraftSession({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void ask(text);
+            void ask(field.current?.value ?? "");
           }}
           className="pointer-events-auto max-h-[35dvh] overflow-y-auto rounded-xl border border-input bg-elevated/70 p-3 backdrop-blur-md focus-within:border-ring md:max-h-[60dvh]"
         >
@@ -581,8 +706,7 @@ function DraftSession({
             aria-label="Ask the agent"
             maxLength={2000}
             readOnly={locked}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => setHasText(Boolean(e.target.value.trim()))}
             onKeyDown={(e) => {
               if (
                 e.key === "Enter" &&
@@ -590,7 +714,7 @@ function DraftSession({
                 !e.nativeEvent.isComposing
               ) {
                 e.preventDefault();
-                void ask(text);
+                void ask(field.current?.value ?? "");
               }
             }}
             placeholder={
@@ -608,7 +732,7 @@ function DraftSession({
               size="icon"
               className="rounded-full"
               aria-label="Send to agent"
-              disabled={!text.trim() || locked || stale}
+              disabled={!hasText || locked || stale}
             >
               <ArrowUp />
             </Button>

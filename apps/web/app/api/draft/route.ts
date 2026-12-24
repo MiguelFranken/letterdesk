@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
 
+import { waitUntil } from "@vercel/functions";
 import { and, eq, sql } from "drizzle-orm";
-import { Client } from "eve/client";
+import {
+  Client,
+  SessionNotActiveError,
+  ClientSessionStrandedError,
+} from "eve/client";
 import { z } from "zod";
 
-import { draftStream } from "@/lib/agent/stream";
+import { draftStream, timelineStream } from "@/lib/agent/stream";
 import { AgentUiStream } from "@/lib/agent/ui-stream";
 import { db, scoped } from "@/lib/db";
 import { samples } from "@/lib/inbox/samples";
@@ -16,7 +21,8 @@ import { messages } from "@letterdesk/database/schema";
 import { timeZone } from "@letterdesk/database/time-zone";
 
 export const maxDuration = 90;
-const input = z.strictObject({
+const turn = z.strictObject({
+  prepared: z.string().max(2048).optional(),
   thread: z.string().max(64).nullable(),
   demo: z.boolean(),
   server: z.union([z.uuid(), z.literal("all")]).optional(),
@@ -36,8 +42,35 @@ const input = z.strictObject({
     .max(4),
 });
 
-async function allowed(tenant: string) {
-  const key = "letterdesk:draft:" + tenant;
+const prepare = turn.pick({ thread: true, server: true, zone: true }).extend({
+  prewarm: z.literal(true),
+  demo: z.literal(false),
+  hasDraft: z.boolean(),
+});
+
+const input = z.union([turn, prepare]);
+
+// Only display the resolved MCP tool name. Connector IDs, arguments, results
+// and provider labels stay on the server.
+function toolLabel(name: string) {
+  const mcp = /^mcp-[a-f0-9]{32}__([a-zA-Z0-9_.-]{1,128})$/.exec(name);
+  if (mcp) {
+    return "MCP · " + mcp[1];
+  }
+
+  if (name === "eve__search") {
+    return "Find tools";
+  }
+
+  if (name === "eve__tool") {
+    return "MCP lookup";
+  }
+
+  return /^[a-zA-Z0-9_.]{1,80}$/.test(name) ? name : "Tool";
+}
+
+async function allowed(tenant: string, prewarm: boolean) {
+  const key = (prewarm ? "letterdesk:prewarm:" : "letterdesk:draft:") + tenant;
   const now = Date.now();
   const expired = sql`${rateLimit.lastRequest} <= ${now - 60_000}`;
   const [row] = await db()
@@ -55,9 +88,91 @@ async function allowed(tenant: string) {
   return row.count <= 10;
 }
 
+function preparedSession(tenant: string, key: string, ticket: string) {
+  try {
+    const session = z.object({
+      sessionId: z.string().min(1),
+      expires: z.number().min(Date.now()),
+    });
+
+    return session.parse(unseal(tenant, key, ticket)).sessionId;
+  } catch {
+    // Changed identity, thread, connector permissions or draft context.
+    return undefined;
+  }
+}
+
 const fail = (status: number) => new Response(null, { status });
 
+async function respond(
+  req: Request,
+  started: number,
+  prewarmed: boolean,
+  complete: (emit?: (event: unknown) => void) => Promise<Response>,
+) {
+  if (!req.headers.get("accept")?.includes(draftStream)) {
+    return await complete();
+  }
+
+  const encoder = new TextEncoder();
+  const setupMs = Math.round(performance.now() - started);
+  let firstTextMs: number | undefined;
+  let cancelled = false;
+  const body = new ReadableStream({
+    async start(controller) {
+      const send = (event: unknown) => {
+        if (
+          firstTextMs === undefined &&
+          event &&
+          typeof event === "object" &&
+          "delta" in event &&
+          event.delta
+        ) {
+          firstTextMs = Math.round(performance.now() - started);
+        }
+
+        if (!cancelled) {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        }
+      };
+
+      try {
+        const final = await complete(send);
+        send(final.ok ? await final.json() : { error: true });
+      } catch {
+        send({ error: true });
+      } finally {
+        if (process.env.VERCEL_ENV === "production") {
+          console.info("Agent stream timing", {
+            prewarmed,
+            setupMs,
+            firstTextMs,
+            totalMs: Math.round(performance.now() - started),
+            cancelled,
+          });
+        }
+
+        if (!cancelled) {
+          controller.close();
+        }
+      }
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+
+  return new Response(body, {
+    headers: {
+      "Content-Type": draftStream + "; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+
 export async function POST(req: Request) {
+  const started = performance.now();
   const baseUrl = process.env.BETTER_AUTH_URL;
   const bearer = process.env.LETTERDESK_EVE_SECRET;
   if (!baseUrl || !bearer || bearer.length < 32) {
@@ -80,7 +195,7 @@ export async function POST(req: Request) {
     return fail(400);
   }
 
-  const { thread, demo, request, history } = parsed.data;
+  const { thread, demo } = parsed.data;
   const localDemo =
     demo &&
     process.env.NODE_ENV === "development" &&
@@ -118,7 +233,7 @@ export async function POST(req: Request) {
     }
   }
 
-  if (!(await allowed(who?.tenant ?? "local-demo"))) {
+  if (!(await allowed(who?.tenant ?? "local-demo", "prewarm" in parsed.data))) {
     return fail(429);
   }
 
@@ -151,11 +266,19 @@ export async function POST(req: Request) {
       : undefined,
   };
 
-  const message = JSON.stringify({
-    currentDraft: parsed.data.currentDraft,
-    history: history.length ? history : undefined,
-    request,
+  const hasDraft =
+    "prewarm" in parsed.data
+      ? parsed.data.hasDraft
+      : !!parsed.data.currentDraft?.trim();
+
+  const binding = JSON.stringify({
+    ...scope,
+    hasDraft,
+    zone: parsed.data.zone,
+    catalogKey,
   });
+
+  const warmKey = "prewarm:" + binding;
 
   try {
     const client = new Client({
@@ -165,14 +288,66 @@ export async function POST(req: Request) {
         "x-letterdesk-zone": parsed.data.zone,
         "x-letterdesk-scope": JSON.stringify({
           ...scope,
-          hasDraft: !!parsed.data.currentDraft?.trim(),
+          hasDraft,
           expires: Date.now() + 360_000,
         }),
       },
       redirect: "manual",
     });
 
-    const decision = parsed.data.decision;
+    if ("prewarm" in parsed.data) {
+      const idle = await client.sessions.create({ signal: req.signal });
+      const prepared = seal(scope.tenant, warmKey, {
+        sessionId: idle.session.id,
+        expires: Date.now() + 90_000,
+      });
+
+      return Response.json(
+        { prepared },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const { request, history, decision, currentDraft, prepared } = parsed.data;
+    const message = JSON.stringify({
+      currentDraft,
+      history: history.length ? history : undefined,
+      request,
+    });
+
+    const idleId =
+      prepared && who && !decision
+        ? preparedSession(who.tenant, warmKey, prepared)
+        : undefined;
+
+    let prewarmed = false;
+
+    async function startTurn() {
+      if (idleId) {
+        const session = client.sessions.attach(idleId);
+        try {
+          // A ticket authorizes only the first delivery, including on retries.
+          const delivery = await session.send(message, {
+            idempotencyKey: "first",
+          });
+
+          prewarmed = true;
+
+          return { session, delivery };
+        } catch (error) {
+          // Only retry errors for which Eve guarantees no accepted delivery.
+          if (
+            !SessionNotActiveError.is(error) &&
+            !ClientSessionStrandedError.is(error)
+          ) {
+            throw error;
+          }
+        }
+      }
+
+      return client.sessions.create({ message });
+    }
+
     const key = "approval:" + JSON.stringify(scope) + ":" + catalogKey;
     const resume =
       decision && who
@@ -180,6 +355,7 @@ export async function POST(req: Request) {
             .object({
               sessionId: z.string(),
               ids: z.array(z.string()),
+              calls: z.array(z.string()).optional(),
               expires: z.number().min(Date.now()),
             })
             .parse(unseal(who.tenant, key, decision.ticket))
@@ -208,7 +384,7 @@ export async function POST(req: Request) {
             ),
           };
         })()
-      : await client.sessions.create({ message });
+      : await startTurn();
 
     if (!delivery) {
       return Response.json({ reply: "Tool request cancelled." });
@@ -219,6 +395,12 @@ export async function POST(req: Request) {
       try {
         const ui = new AgentUiStream();
         const textParts = new Set<string>();
+        // Open tabs running the previous parser reject unknown NDJSON records.
+        const timeline = req.headers.get("accept") === timelineStream;
+        const visibleCalls = new Set<string>(
+          timeline ? resume?.calls : undefined,
+        );
+
         for await (const event of delivery.stream({ signal: req.signal })) {
           if (event.scope?.taskId) {
             continue;
@@ -240,15 +422,40 @@ export async function POST(req: Request) {
               if (patch) {
                 emit?.(patch);
               }
+            } else if (
+              timeline &&
+              capability.kind === "tool" &&
+              !capability.hidden &&
+              capability.name !== "render_ui"
+            ) {
+              visibleCalls.add(callId);
+              const label = toolLabel(capability.name);
+              emit?.({ activity: "tool", callId, label, state: "requested" });
+            }
+          } else if (event.type === "call.started") {
+            const { callId } = event.data;
+            if (visibleCalls.has(callId)) {
+              emit?.({ activity: "tool", callId, state: "running" });
             }
           } else if (event.type === "call.settled") {
-            ui.settle(event.data.callId, event.data.outcome === "completed");
+            const { callId, outcome } = event.data;
+            ui.settle(callId, outcome === "completed");
+            if (visibleCalls.delete(callId)) {
+              emit?.({
+                activity: "tool",
+                callId,
+                state: outcome === "completed" ? "completed" : "failed",
+              });
+            }
           } else if (event.type === "content.delta" && emit) {
             const { kind, partId, delta } = event.data;
             if (kind === "text") {
               textParts.add(partId);
             } else if (kind !== undefined) {
               textParts.delete(partId);
+              if (timeline && kind === "reasoning") {
+                emit({ activity: "thinking" });
+              }
             }
 
             if (textParts.has(partId)) {
@@ -267,6 +474,7 @@ export async function POST(req: Request) {
         ) {
           const ticket = seal(who.tenant, key, {
             sessionId: result.sessionId,
+            calls: [...visibleCalls],
             ids: result.interactions.map((i) => i.interactionId),
             expires: Date.now() + 300_000,
           });
@@ -301,48 +509,13 @@ export async function POST(req: Request) {
         );
       } finally {
         if (!waiting) {
-          await session.end().catch(() => undefined);
+          // Let the client unlock the validated result while Eve retires the session.
+          waitUntil(session.end().catch(() => undefined));
         }
       }
     };
 
-    if (!req.headers.get("accept")?.includes(draftStream)) {
-      return await complete();
-    }
-
-    const encoder = new TextEncoder();
-    let cancelled = false;
-    const body = new ReadableStream({
-      async start(controller) {
-        const send = (event: unknown) => {
-          if (!cancelled) {
-            controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
-          }
-        };
-
-        try {
-          const final = await complete(send);
-          send(final.ok ? await final.json() : { error: true });
-        } catch {
-          send({ error: true });
-        } finally {
-          if (!cancelled) {
-            controller.close();
-          }
-        }
-      },
-      cancel() {
-        cancelled = true;
-      },
-    });
-
-    return new Response(body, {
-      headers: {
-        "Content-Type": draftStream + "; charset=utf-8",
-        "Cache-Control": "no-store, no-transform",
-        "X-Accel-Buffering": "no",
-      },
-    });
+    return await respond(req, started, prewarmed, complete);
   } catch {
     return fail(502);
   }

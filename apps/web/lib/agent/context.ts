@@ -37,6 +37,8 @@ export async function snapshot(
   thread: string | null,
   full = false,
 ) {
+  // Membership is already checked. Fetch team guidance alongside the exchange.
+  const memory = tenant === "demo" ? undefined : guidance(tenant, team);
   const { rows, profile } =
     tenant === "demo"
       ? { rows: samples.filter((m) => m.thread === thread), profile: undefined }
@@ -65,7 +67,7 @@ export async function snapshot(
 
   return {
     profile,
-    memory: tenant === "demo" ? undefined : await guidance(tenant, team),
+    memory: await memory,
     exchange: rows.map(({ subject, body, status, created_at }) => ({
       subject,
       body,

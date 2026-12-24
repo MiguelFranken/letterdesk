@@ -5,7 +5,13 @@ import { z } from "zod";
 
 import { POST as context } from "@/app/api/agent-context/route";
 import { POST } from "@/app/api/draft/route";
-import { draftStream, readDraft } from "@/lib/agent/stream";
+import type { Step } from "@/lib/agent/stream";
+import {
+  draftStream,
+  readDraft,
+  summaryRequest,
+  timelineStream,
+} from "@/lib/agent/stream";
 import { scoped } from "@/lib/db";
 import {
   messages,
@@ -181,6 +187,29 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
         };
 
         yield {
+          type: "content.delta",
+          data: { kind: "reasoning", partId: "next", delta: "hidden" },
+        };
+
+        yield {
+          type: "call.requested",
+          data: {
+            callId: "tool",
+            capability: {
+              kind: "tool",
+              name: "mcp-" + "a".repeat(32) + "__lookup",
+            },
+            input: { token: "secret" },
+          },
+        };
+
+        yield { type: "call.started", data: { callId: "tool" } };
+        yield {
+          type: "call.settled",
+          data: { callId: "tool", outcome: "completed", output: "secret" },
+        };
+
+        yield {
           type: "call.input",
           data: { name: "lookup", callId: "private", delta: "secret" },
         };
@@ -213,18 +242,35 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
     },
   });
 
+  let steps: Array<Step> = [];
   const chunks: Array<string> = [];
   const streamed = readDraft(
-    await ask(thread, {}, origin, draftStream),
+    await ask(thread, {}, origin, timelineStream),
     (chunk) => {
       chunks.push(chunk.text);
       if (chunk.text === "Hello") {
         first.resolve(chunk.kind);
       }
     },
+    (snapshot) => {
+      steps = snapshot;
+    },
   );
 
   expect(await first.promise).toBe("reply");
+  expect(steps).toEqual([
+    { activity: "thinking" },
+    { activity: "text", id: "text:intro", text: "Checking..." },
+    { activity: "thinking" },
+    {
+      activity: "tool",
+      callId: "tool",
+      label: "MCP · lookup",
+      state: "completed",
+    },
+    { activity: "card" },
+  ]);
+
   gate.resolve();
   expect(await streamed).toEqual({
     reply: "Hello world",
@@ -290,6 +336,79 @@ test("drafts use fresh public mail from one workspace, without notes or failed m
 
   create.mockRejectedValueOnce(Error("private failure"));
   expect((await ask(thread)).status).toBe(502);
+});
+
+test("summary uses a scoped idle Eve session and follow-ups keep Eve history", async () => {
+  vi.stubEnv("BETTER_AUTH_URL", origin);
+  vi.stubEnv("LETTERDESK_EVE_SECRET", randomUUID());
+  const tenant = await createTenant();
+  const team = randomUUID();
+  const thread = randomUUID();
+  await scoped(tenant, async (tx) => {
+    await tx.insert(teams).values({ tenantId: tenant, id: team, name: "Desk" });
+    await tx.insert(messages).values({
+      tenantId: tenant,
+      thread,
+      subject: "Voucher",
+      sender: "customer@example.org",
+      recipient: "desk@example.org",
+      body: "How long is it valid?",
+      status: "received",
+    });
+  });
+
+  const member = await addMember(tenant, team, randomUUID());
+  const other = await addMember(tenant, team, randomUUID());
+  identity.mockResolvedValue(member);
+  create.mockResolvedValueOnce({ session: { id: "idle" } });
+  const response = await ask(thread, {
+    prewarm: true,
+    hasDraft: false,
+    server: "all",
+    history: undefined,
+    request: undefined,
+  });
+
+  expect(response.status).toBe(200);
+  expect(create.mock.calls[0][0]).not.toHaveProperty("message");
+  const { prepared } = z
+    .object({ prepared: z.string() })
+    .parse(await response.json());
+
+  const delivery = {
+    stream: () => [],
+    result: async () => ({ status: "completed", reply: "Voucher question" }),
+  };
+
+  const send = vi.fn<(message: string, options: unknown) => Promise<unknown>>(
+    async () => delivery,
+  );
+
+  attach.mockReturnValue({ send, end });
+  const input = { prepared, server: "all", request: summaryRequest };
+  const summary = await ask(thread, input, origin, timelineStream);
+  expect(await readDraft(summary, () => {})).toEqual({
+    reply: "Voucher question",
+  });
+
+  expect(attach).toHaveBeenCalledWith("idle");
+  expect(send).toHaveBeenCalledWith(
+    JSON.stringify({ request: summaryRequest }),
+    { idempotencyKey: "first" },
+  );
+
+  expect(create).toHaveBeenCalledOnce();
+  create.mockResolvedValue({ session: { end }, delivery });
+  const history = [{ request: summaryRequest, reply: "Voucher question" }];
+  await ask(thread, { history, request: "What do I need to check?" });
+  expect(JSON.parse(create.mock.calls[1][0].message).history).toEqual(history);
+
+  // Changed context or identity must fall back to a fresh authorized turn.
+  await ask(thread, { ...input, currentDraft: "New draft" });
+  identity.mockResolvedValue(other);
+  await ask(thread, input);
+  expect(attach).toHaveBeenCalledOnce();
+  expect(create).toHaveBeenCalledTimes(4);
 });
 
 test("approval continues only the original member's scoped session", async () => {

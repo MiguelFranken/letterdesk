@@ -258,10 +258,10 @@ const ThreadPreview = memo(function ThreadPreview({
         <span className="grid size-5 shrink-0 place-items-center rounded-full bg-identity/10 text-[11px] font-medium text-identity uppercase">
           <ProfileAvatar label={sender} picture={incoming?.senderPicture} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-body group-focus-within/row:pr-20 group-hover/row:pr-20 pointer-coarse:pr-20">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-body pointer-coarse:pr-20">
           {done ? settledTitle || "(No subject)" : sender}
         </span>
-        <span className="group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
+        <span className="min-w-20 text-right group-focus-within/row:invisible group-hover/row:invisible pointer-coarse:hidden">
           {!done && scheduled ? (
             <>
               Settle <SettlementTimer deadline={scheduled.autoSettlement} />

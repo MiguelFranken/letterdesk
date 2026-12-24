@@ -1,5 +1,6 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Mail, Check, TriangleAlert, LoaderCircle } from "lucide-react";
-import { memo, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { ProfileAvatar } from "@/components/inbox/profile-avatar";
 import type { ReplyDraft } from "@/lib/drafts/store";
@@ -125,6 +126,91 @@ function ChatEntry({
   );
 }
 
+type Entry = Message | InternalNote;
+
+function entryId(entry: Entry) {
+  return "author" in entry ? "note-" + entry.id : entry.id;
+}
+
+const EntryBody = memo(function EntryBody({
+  entry,
+  showDate,
+}: {
+  entry: Entry;
+  showDate: boolean;
+}) {
+  return (
+    <div className="mx-auto max-w-reading">
+      {"author" in entry ? (
+        <NoteEntry note={entry} showDate={showDate} />
+      ) : (
+        <ChatEntry message={entry} showDate={showDate} />
+      )}
+    </div>
+  );
+});
+
+function startsDay(entries: Array<Entry>, index: number) {
+  return (
+    index === 0 ||
+    entries[index - 1].created_at.slice(0, 10) !==
+      entries[index].created_at.slice(0, 10)
+  );
+}
+
+const VirtualEntries = memo(function VirtualEntries({
+  entries,
+  viewport,
+}: {
+  entries: Array<Entry>;
+  viewport: HTMLDivElement | null;
+}) {
+  const getItemKey = useCallback(
+    (index: number) => entryId(entries[index]),
+    [entries],
+  );
+
+  // Seed the last screen before the viewport ref is connected. The scroller
+  // then owns pinning to the end, including composer and draft height changes.
+  const estimatedHeight = 144;
+  const gap = 20;
+  const initialHeight = 900;
+  // Only plain entry props cross the memo boundary. Keep the mutable list local.
+  // oxlint-disable-next-line react/incompatible-library
+  const list = useVirtualizer({
+    count: entries.length,
+    getScrollElement: () => viewport,
+    initialRect: { width: 800, height: initialHeight },
+    initialOffset: Math.max(
+      0,
+      entries.length * (estimatedHeight + gap) - initialHeight,
+    ),
+    getItemKey,
+    estimateSize: () => estimatedHeight,
+    gap,
+    overscan: 6,
+    directDomUpdates: true,
+  });
+
+  return (
+    <div ref={list.containerRef} className="relative shrink-0">
+      {list.getVirtualItems().map(({ key, index }) => (
+        <div
+          key={key}
+          ref={list.measureElement}
+          data-index={index}
+          className="absolute inset-x-0 top-0"
+        >
+          <EntryBody
+            entry={entries[index]}
+            showDate={startsDay(entries, index)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+});
+
 export const History = memo(function History({
   attachDraft,
   suggestion,
@@ -142,11 +228,16 @@ export const History = memo(function History({
   notes: Array<InternalNote>;
   thread: Array<Message>;
 }) {
-  const entries: Array<Message | InternalNote> = thread.slice().reverse();
-  if (notes.length) {
-    entries.push(...notes);
-    entries.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  }
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const entries = useMemo(() => {
+    const ordered: Array<Entry> = thread.slice().reverse();
+    if (notes.length) {
+      ordered.push(...notes);
+      ordered.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    }
+
+    return ordered;
+  }, [thread, notes]);
 
   return (
     <MessageScrollerProvider
@@ -156,31 +247,29 @@ export const History = memo(function History({
     >
       <MessageScroller className="flex-1">
         <MessageScrollerViewport
+          ref={setViewport}
           aria-label="Message history"
           role="region"
           tabIndex={0}
           className="history-viewport focus-visible:-outline-offset-2"
         >
           <MessageScrollerContent className="composer-log gap-5 px-3 pt-5 pb-6 sm:px-8 lg:px-12">
-            {entries.map((m, index) => {
-              const id = ("author" in m ? "note-" : "") + m.id;
-              const previous = entries[index - 1];
-              const showDate =
-                !previous ||
-                previous.created_at.slice(0, 10) !== m.created_at.slice(0, 10);
-
-              return (
-                <MessageScrollerItem key={id} messageId={id}>
-                  <div className="mx-auto max-w-reading">
-                    {"author" in m ? (
-                      <NoteEntry note={m} showDate={showDate} />
-                    ) : (
-                      <ChatEntry message={m} showDate={showDate} />
-                    )}
-                  </div>
+            {entries.length > 60 ? (
+              <VirtualEntries entries={entries} viewport={viewport} />
+            ) : (
+              entries.map((entry, index) => (
+                <MessageScrollerItem
+                  key={entryId(entry)}
+                  messageId={entryId(entry)}
+                >
+                  <EntryBody
+                    entry={entry}
+                    showDate={startsDay(entries, index)}
+                  />
                 </MessageScrollerItem>
-              );
-            })}
+              ))
+            )}
+            {/* Keep the draft mounted even when its editor scrolls out of view. */}
             {suggestion && (
               <MessageScrollerItem
                 key={suggestion.id}

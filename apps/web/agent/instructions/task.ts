@@ -28,7 +28,7 @@ export function taskInstructions({ thread, run, server, hasDraft }: Scope) {
 
     if (hasDraft) {
       parts.push(
-        "Use currentDraft as the latest working text, ahead of history, even for short follow-ups. Preserve manual edits and wording unless the request or verified facts require changes. Answer questions about the draft without rewriting unless asked.",
+        "For requested edits, immediately write one short sentence in the operator’s language describing the specific change you will make before calling render_ui. Keep this progress update separate from the customer reply. Do not claim completion. Use currentDraft as the latest working text, ahead of history, even for short follow-ups. Preserve manual edits and wording unless the request or verified facts require changes. Answer questions about the draft without rewriting unless asked.",
       );
     }
   }

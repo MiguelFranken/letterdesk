@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { generateText, tool } from "ai";
+import { generateText, streamText, tool } from "ai";
 import { expect, test } from "vitest";
 
 import { taskInstructions } from "@/agent/instructions/task";
@@ -83,4 +83,50 @@ test("operator summaries stay in chat", async () => {
 
   expect(result.toolCalls).toHaveLength(0);
   expect(result.text).toMatch(/voucher|gift card/i);
+});
+
+test("draft edits stream a specific update before the editable card", async () => {
+  const started = performance.now();
+  const result = streamText({
+    model: modelFor("generation"),
+    system: [system, taskInstructions({ hasDraft: true })].join("\n\n"),
+    prompt: JSON.stringify({
+      currentDraft:
+        "Hallo Anna, vielen Dank für deine Anfrage. Viele Grüße, Lea",
+      request: "Ergänze bitte, dass der Gutschein 18 Monate gültig ist.",
+    }),
+    tools: {
+      render_ui: tool({ description: replyDescription, inputSchema: uiInput }),
+    },
+    maxRetries: 0,
+    abortSignal: AbortSignal.timeout(55_000),
+    providerOptions: { gateway: { transcripts: false } },
+  });
+
+  let update = "";
+  let firstTextMs: number | undefined;
+  let cardMs: number | undefined;
+  for await (const part of result.fullStream) {
+    if (part.type === "error") {
+      throw part.error;
+    }
+
+    if (part.type === "text-delta" && cardMs === undefined) {
+      firstTextMs ??= performance.now() - started;
+      update += part.text;
+    }
+
+    if (part.type === "tool-input-start" || part.type === "tool-call") {
+      cardMs ??= performance.now() - started;
+    }
+  }
+
+  console.info("Draft revision latency", { firstTextMs, cardMs });
+  expect(update).toMatch(/Gutschein|Gültigkeit|Monat|Laufzeit/i);
+  expect(update).not.toContain("Hallo Anna");
+  const calls = await result.toolCalls;
+  expect(calls).toHaveLength(1);
+  const body = uiInput.parse(calls[0].input).props.text;
+  expect(body).toMatch(/18 Monate/i);
+  expect(body).toContain("Lea");
 });

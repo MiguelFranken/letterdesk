@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   startTransition,
+  useCallback,
   useOptimistic,
   useMemo,
   useState,
@@ -106,6 +107,7 @@ export function Gate({ person }: { person?: { name: string; email: string } }) {
   return <Welcome person={person} demo={() => setDemo(true)} />;
 }
 
+const emptyThread: Array<Message> = [];
 const emptyNotes: Array<InternalNote> = [];
 const emptyIds: Array<string> = [];
 
@@ -240,7 +242,9 @@ export function Desk({
   const showClosed = query ? searchExpanded && closed.length > 0 : expanded;
   const threads = showClosed ? [...activeThreads, ...closed] : activeThreads;
   const thread =
-    threads.find((ms) => ms[0].thread === selected) ?? threads[0] ?? [];
+    threads.find((ms) => ms[0].thread === selected) ??
+    threads[0] ??
+    emptyThread;
 
   const current = thread.find((m) => m.status === "received");
   const channel = current?.recipient.startsWith("instagram:")
@@ -257,7 +261,20 @@ export function Desk({
     connected &&
     (current.recipient === mailbox || current.recipient === instagram);
 
-  const scheduled = scheduledMessage(thread);
+  const threadId = current?.thread;
+  const attachDraft = useCallback<AttachDraft>(
+    (draft, show) => {
+      if (show) {
+        setAgent(true);
+        select(threadId);
+      }
+
+      agentRef.current?.(draft, show);
+    },
+    [threadId],
+  );
+
+  const scheduled = useMemo(() => scheduledMessage(thread), [thread]);
   const [cancelling, cancelTransition] = useTransition();
   const suggestion = suggestions.find((d) => d.source === current?.id);
   const threadNotes = useMemo(
@@ -651,16 +668,10 @@ export function Desk({
         <div className="conversation-content flex min-h-0 min-w-0 flex-1 flex-col">
           {current ? (
             <History
+              key={current.thread}
               editor={account?.name}
               suggestion={suggestion}
-              attachDraft={(draft, show) => {
-                if (show) {
-                  setAgent(true);
-                  select(current.thread);
-                }
-
-                agentRef.current?.(draft, show);
-              }}
+              attachDraft={attachDraft}
               canSend={canReply}
               thread={thread}
               current={current}
