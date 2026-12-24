@@ -419,7 +419,7 @@ export function Desk({
           selected && current ? "hidden" : "flex",
         )}
       >
-        <ResizeHandle side="left" close={() => collapse(true)} />
+        <ResizeHandle side="left" onCollapsedChange={collapse} />
         <header className="flex min-h-toolbar shrink-0 items-center justify-between gap-1 border-b px-3 md:pl-4">
           <Brand />
           <div className="flex items-center gap-2">
@@ -758,7 +758,7 @@ export function Desk({
           demo={!!demo}
           open={agent}
           desktopOnly={!selected}
-          close={() => setAgent(false)}
+          onOpenChange={setAgent}
         />
       )}
     </main>

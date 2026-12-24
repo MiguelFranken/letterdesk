@@ -210,6 +210,7 @@ export function ReplySuggestion({
             )}
             <Button
               size="icon"
+              variant="ghost"
               className="relative"
               title={deadline ? "Confirm send" : "Review before sending"}
               aria-label={deadline ? "Confirm send" : "Review before sending"}
