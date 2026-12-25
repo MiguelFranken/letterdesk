@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SettingsContext } from "@/hooks/use-settings";
@@ -8,7 +7,7 @@ import type { SettingsClient } from "@/lib/api/settings";
 import type { Destination } from "@/lib/settings/pages";
 import { consumeReturn } from "@/lib/settings/return";
 
-const SettingsDialog = dynamic(() => import("./dialog"));
+import SettingsDialog from "./dialog";
 
 export function SettingsProvider({
   owner,

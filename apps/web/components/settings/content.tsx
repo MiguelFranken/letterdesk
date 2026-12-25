@@ -2,6 +2,8 @@ import { ChevronLeft } from "lucide-react";
 import { lazy } from "react";
 
 import { ThemeToggle } from "@/components/workspace/controls";
+import { PanelPlaceholder } from "@/components/workspace/placeholders";
+import { SettingsScope } from "@/hooks/use-autosave";
 import { useSettings } from "@/hooks/use-settings";
 import type { Panel, SettingsClient } from "@/lib/api/settings";
 import { catalog } from "@/lib/channels/catalog";
@@ -136,7 +138,27 @@ function Body({ panel, target, client }: Props) {
   }
 }
 
-export function SettingsContent(props: Props) {
+export default function SettingsContent({
+  data,
+  client,
+  target,
+}: {
+  data: Awaited<ReturnType<SettingsClient["section"]>> | undefined;
+  client: SettingsClient;
+  target: Destination;
+}) {
+  if (!data) {
+    return <PanelPlaceholder />;
+  }
+
+  return (
+    <SettingsScope value={data.scope}>
+      <Section client={client} target={target} panel={data.panel} />
+    </SettingsScope>
+  );
+}
+
+function Section(props: Props) {
   const { panel, target } = props;
   const open = useSettings();
   const page = pages.find((item) => item.id === panel.section);
