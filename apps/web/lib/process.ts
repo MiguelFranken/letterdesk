@@ -44,7 +44,9 @@ export async function processInbox(
       await sleep("2s");
     }
 
-    await Promise.all(drafts.map((draft) => runDraft(tenant, draft.id)));
+    await Promise.all(
+      drafts.map((draft) => runDraft(tenant, draft.id, direct)),
+    );
   }
 
   await Promise.all([
@@ -54,10 +56,10 @@ export async function processInbox(
   ]);
 }
 
-export async function runDraft(tenant: string, id: string) {
+export async function runDraft(tenant: string, id: string, direct = false) {
   "use step";
 
-  await generateDraft(tenant, id);
+  await generateDraft(tenant, id, direct);
 }
 
 async function importEmail(tenant: string, version: string, id: string) {

@@ -13,8 +13,8 @@ import {
 import { scoped } from "../db";
 import type { Transaction } from "../db";
 import { lockPolicy, policyFor } from "../decisions/store";
-import { cancelDraft } from "../drafts/runner";
-import type { Superseded } from "../drafts/runner";
+import { cancelDraft } from "../drafts/session";
+import type { Superseded } from "../drafts/session";
 import { latestInbound, lockThread } from "../drafts/store";
 import { clearAssessment } from "./settlement";
 import type { inbound } from "./validation";

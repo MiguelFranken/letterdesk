@@ -1,53 +1,20 @@
+import { waitUntil } from "@vercel/functions";
 import { and, eq } from "drizzle-orm";
-import { Client } from "eve/client";
 
 import { draftRuns } from "@letterdesk/database/schema";
 
+import { firstTurn, retireSession } from "../agent/session";
 import { scoped } from "../db";
 import type { Transaction } from "../db";
 import { list } from "../mcp/store";
+import { draftRequest } from "./request";
 import { runningDraft } from "./scope";
+import { agentClient, cancelDraft } from "./session";
 import { addReplyDraft, lockThread, unanswered } from "./store";
 
 type Context = NonNullable<Awaited<ReturnType<typeof runningDraft>>>;
 
-function agentClient(scope: object, zone = "UTC") {
-  const baseUrl = process.env.BETTER_AUTH_URL;
-  const bearer = process.env.LETTERDESK_EVE_SECRET;
-  if (!baseUrl || !bearer || bearer.length < 32) {
-    throw Error("Agent unavailable");
-  }
-
-  return new Client({
-    baseUrl,
-    auth: { bearer },
-    headers: {
-      "x-letterdesk-zone": zone,
-      "x-letterdesk-scope": JSON.stringify(scope),
-    },
-    redirect: "manual",
-  });
-}
-
-export type Superseded = Pick<typeof draftRuns.$inferSelect, "id" | "session">;
-
-export async function cancelDraft(tenant: string, { id, session }: Superseded) {
-  if (!session) {
-    return;
-  }
-
-  try {
-    const client = agentClient({ tenant, run: id, userId: session.userId });
-    await client.sessions.attach(session.id).cancel({
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch {
-    // The superseded run already lost its right to publish in Postgres.
-    console.warn("Could not interrupt a superseded draft");
-  }
-}
-
-async function draftReply({ settings, run, userId }: Context) {
+async function draftReply({ settings, run, userId }: Context, direct: boolean) {
   const hasLookup =
     settings.connectorIds.length > 0 &&
     (await list({ tenant: run.tenantId, userId })).some(
@@ -67,13 +34,25 @@ async function draftReply({ settings, run, userId }: Context) {
   };
 
   const client = agentClient(scope, settings.zone);
-  const { session, delivery } = await client.sessions.create({
-    message: JSON.stringify({
-      request:
-        "Write one reply covering every outstanding request across all messages marked awaitingReply. Use the entire exchange for context.",
-      guidance: settings.instructions,
-    }),
-  });
+  const message = draftRequest(settings.instructions);
+  const idle = run.session;
+  const reusable =
+    idle?.preparedUntil &&
+    idle.preparedUntil > Date.now() &&
+    idle.userId === userId;
+
+  if (idle && !reusable) {
+    waitUntil(cancelDraft(run.tenantId, run));
+  }
+
+  const started = performance.now();
+  const { session, delivery, prewarmed } = await firstTurn(
+    client,
+    message,
+    reusable ? idle.id : undefined,
+  );
+
+  const admitted = performance.now();
 
   try {
     // A follow-up may have committed while Eve was opening this session.
@@ -99,19 +78,30 @@ async function draftReply({ settings, run, userId }: Context) {
       throw Error("No draft");
     }
 
+    console.info("Automatic draft timing", {
+      channel: direct ? "instagram" : "email",
+      prewarmed,
+      admissionMs: Math.round(admitted - started),
+      totalMs: Math.round(performance.now() - started),
+    });
+
     return result.reply;
   } finally {
-    await session.end().catch(() => undefined);
+    retireSession(session);
   }
 }
 
-export async function generateDraft(tenant: string, id: string) {
+export async function generateDraft(
+  tenant: string,
+  id: string,
+  direct: boolean,
+) {
   const claimed = await scoped(tenant, (tx) =>
     tx
       .update(draftRuns)
       .set({ status: "running" })
       .where(and(eq(draftRuns.id, id), eq(draftRuns.status, "queued")))
-      .returning({ id: draftRuns.id }),
+      .returning({ id: draftRuns.id, session: draftRuns.session }),
   );
 
   if (!claimed.length) {
@@ -139,10 +129,14 @@ export async function generateDraft(tenant: string, id: string) {
     });
 
     if (!context) {
+      if (claimed[0].session) {
+        waitUntil(cancelDraft(tenant, claimed[0]));
+      }
+
       return;
     }
 
-    const text = await draftReply(context);
+    const text = await draftReply(context, direct);
     if (!text) {
       return;
     }

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
+import { waitUntil } from "@vercel/functions";
 import { start } from "workflow/api";
 
 import { destination, instagram } from "@/lib/channels/instagram";
@@ -7,6 +8,7 @@ import {
   directMessages,
   verifySignature,
 } from "@/lib/channels/instagram-events";
+import { prepareDraft } from "@/lib/drafts/session";
 import { saveIncoming } from "@/lib/inbox/events";
 import { processInbox } from "@/lib/process";
 
@@ -67,6 +69,9 @@ export async function POST(request: Request) {
     if (work && (work.assessment || work.drafts.length)) {
       try {
         await start(processInbox, [tenant, work, true]);
+        for (const draft of work.drafts) {
+          waitUntil(prepareDraft(tenant, draft.id));
+        }
       } catch {
         return new Response(null, { status: 503 });
       }

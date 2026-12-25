@@ -8,7 +8,11 @@ import {
 
 import type { Transaction } from "../db";
 
-export async function runningDraft(tx: Transaction, id: string) {
+async function draftContext(
+  tx: Transaction,
+  id: string,
+  status: "queued" | "running",
+) {
   const [row] = await tx
     .select({
       settings: draftSettings,
@@ -34,7 +38,7 @@ export async function runningDraft(tx: Transaction, id: string) {
     .where(
       and(
         eq(draftRuns.id, id),
-        eq(draftRuns.status, "running"),
+        eq(draftRuns.status, status),
         eq(draftSettings.enabled, true),
       ),
     )
@@ -43,6 +47,14 @@ export async function runningDraft(tx: Transaction, id: string) {
     .for("share");
 
   return row;
+}
+
+export function queuedDraft(tx: Transaction, id: string) {
+  return draftContext(tx, id, "queued");
+}
+
+export function runningDraft(tx: Transaction, id: string) {
+  return draftContext(tx, id, "running");
 }
 
 export async function checkDraftAccess(
