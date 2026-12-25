@@ -2,10 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, vi } from "vitest";
 
-import {
-  configureDecisions,
-  editDecision,
-} from "@/app/actions/decision-actions";
+import { configureDecisions, editDecision } from "@/actions/decisions";
 import { GET as revision } from "@/app/api/inbox/revision/route";
 import { checkConversation } from "@/lib/check-conversation";
 import { scoped } from "@/lib/db";

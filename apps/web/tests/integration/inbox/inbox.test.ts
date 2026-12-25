@@ -2,13 +2,13 @@ import { randomUUID, createHmac } from "node:crypto";
 
 import { expect, vi, test } from "vitest";
 
-import { configure, renameChannel, sync } from "@/app/actions/channel-actions";
 import {
   addNote,
   setSettled,
   reply,
   cancelAutoSettlement,
-} from "@/app/actions/inbox-actions";
+} from "@/actions/inbox";
+import { configure, renameChannel, sync } from "@/actions/settings/channels";
 import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { active, saveChannel } from "@/lib/channels/resend";

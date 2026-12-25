@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { useInboxSocket } from "@/components/inbox/use-socket";
+import { useInboxSocket } from "@/hooks/use-inbox-socket";
 
 const effects = vi.hoisted(() => ({
   cleanup: undefined as (() => void) | undefined,

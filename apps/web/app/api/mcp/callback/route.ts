@@ -1,4 +1,5 @@
 import { finish } from "@/lib/mcp/store";
+import { settingsReturn } from "@/lib/settings/return-cookie";
 import { identity } from "@/lib/workspace/session";
 
 export async function GET(req: Request) {
@@ -35,12 +36,5 @@ export async function GET(req: Request) {
     /* No OAuth error details in redirects. */
   }
 
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: "/settings/connectors?mcp=" + status,
-      "referrer-policy": "no-referrer",
-      "cache-control": "no-store",
-    },
-  });
+  return settingsReturn("mcp", status);
 }

@@ -8,7 +8,7 @@ import { samples } from "@/lib/inbox/samples";
 import { Bubble, BubbleContent } from "@letterdesk/ui/components/bubble";
 import { Message } from "@letterdesk/ui/components/message";
 
-vi.mock("@/app/actions/review-actions", () => ({}));
+vi.mock("@/actions/reviews", () => ({}));
 
 it.each(["start", "end"] as const)(
   "renders %s-aligned messages through the UI package",

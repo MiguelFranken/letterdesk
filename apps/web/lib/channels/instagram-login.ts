@@ -10,7 +10,6 @@ type Owner = { tenant: string; userId: string; owner: boolean };
 
 export const loginCookie = "instagram-login";
 export const callbackPath = "/api/instagram/callback";
-export const settingsPath = "/settings/channels?channel=instagram";
 export const lifetime = 600;
 
 export function available() {

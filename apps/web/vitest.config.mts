@@ -15,7 +15,7 @@ export default defineConfig({
       thresholds: { lines: 90, statements: 85, branches: 75, functions: 90 },
       include: [
         "lib/**/*.{ts,tsx}",
-        "app/**/*actions.ts",
+        "actions/**/*.ts",
         "app/api/**/route.ts",
       ],
       reporter: ["text", "html", "json-summary"],

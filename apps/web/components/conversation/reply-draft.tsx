@@ -8,11 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
-import {
-  reviewDraft,
-  confirmDraft,
-  discardDraft,
-} from "@/app/actions/review-actions";
+import { reviewDraft, confirmDraft, discardDraft } from "@/actions/reviews";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import { Avatar, initials } from "@letterdesk/ui/components/avatar";
 import { Button } from "@letterdesk/ui/components/button";

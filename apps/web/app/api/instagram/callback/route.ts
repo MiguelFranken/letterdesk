@@ -5,8 +5,8 @@ import {
   callbackPath,
   finishLogin,
   loginCookie,
-  settingsPath,
 } from "@/lib/channels/instagram-login";
+import { settingsReturn } from "@/lib/settings/return-cookie";
 import { identity } from "@/lib/workspace/session";
 
 export async function GET(request: Request) {
@@ -33,12 +33,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: settingsPath + "&instagram=" + status,
-      "referrer-policy": "no-referrer",
-      "cache-control": "no-store",
-    },
-  });
+  return settingsReturn("instagram", status);
 }

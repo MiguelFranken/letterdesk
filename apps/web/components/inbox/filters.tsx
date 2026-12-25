@@ -12,8 +12,8 @@ import {
   Tag,
   X,
 } from "lucide-react";
-import Link from "next/link";
 
+import { useSettings } from "@/hooks/use-settings";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import { displayAddress } from "@/lib/inbox/mail";
 import { Button } from "@letterdesk/ui/components/button";
@@ -110,6 +110,7 @@ function FilterGroup({
 }: Props & { group: Group; demo: boolean }) {
   const { field, name, icon, options } = group;
   const selected = filters[field];
+  const openSettings = useSettings();
   const searchable = field === "channel" || options.length > 10;
   const submenu = (
     <Menu.SubmenuRoot>
@@ -175,12 +176,12 @@ function FilterGroup({
             {field === "channel" && !demo && (
               <>
                 <Menu.Separator className="my-1 border-t" />
-                <Menu.LinkItem
-                  render={<Link href="/settings/channels" />}
+                <Menu.Item
+                  onClick={() => openSettings({ section: "channels" })}
                   className={row}
                 >
                   <Settings size={16} /> Manage channels
-                </Menu.LinkItem>
+                </Menu.Item>
               </>
             )}
           </Menu.Popup>

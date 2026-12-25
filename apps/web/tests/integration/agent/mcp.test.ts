@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { connectorAction } from "@/actions/settings/connectors";
 import { POST as gateway } from "@/app/api/mcp/gateway/route";
-import { connectorAction } from "@/app/settings/connections/connector-actions";
 import type * as originalModule from "@/lib/mcp/network";
 import {
   membership,
@@ -43,9 +43,9 @@ import { randomUUID } from "node:crypto";
 
 import { expect, vi, test } from "vitest";
 
+import { updateAgent } from "@/actions/settings/profile";
 import { localTime } from "@/agent/instructions/time";
 import { GET } from "@/app/api/mcp/callback/route";
-import { updateAgent } from "@/app/settings/agent/profile-actions";
 import { scoped } from "@/lib/db";
 import { isPublic, publicUrl } from "@/lib/mcp/network";
 import { begin, finish, list, manage, invoke } from "@/lib/mcp/store";
@@ -62,6 +62,7 @@ const { identity, remote } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/workspace/session", () => ({
+  currentSession: () => ({ session: { id: "local-session" } }),
   identity,
   requireIdentity: identity,
 }));
@@ -187,22 +188,17 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
     GET(new Request(origin + "/api/mcp/callback?code=ok&state=" + s));
 
   identity.mockReturnValue({ ...owner, userId: "stranger" });
-  expect((await callback()).headers.get("location")).toBe(
-    "/settings/connectors?mcp=failed",
-  );
+  expect((await callback()).headers.get("set-cookie")).toContain("mcp.failed");
 
   identity.mockReturnValue(owner);
-  expect((await callback(state + "x")).headers.get("location")).toContain(
-    "failed",
+  expect((await callback(state + "x")).headers.get("set-cookie")).toContain(
+    "mcp.failed",
   );
 
-  expect((await callback()).headers.get("location")).toBe(
-    "/settings/connectors?mcp=connected",
-  );
-
-  expect((await callback()).headers.get("location")).toBe(
-    "/settings/connectors?mcp=failed",
-  );
+  const success = await callback();
+  expect(success.headers.get("location")).toBe("/inbox");
+  expect(success.headers.get("set-cookie")).toContain("mcp.connected");
+  expect((await callback()).headers.get("set-cookie")).toContain("mcp.failed");
 
   const [saved] = await scoped(tenant, (tx) => tx.select().from(mcpConnectors));
   expect(saved.config).toBe("");

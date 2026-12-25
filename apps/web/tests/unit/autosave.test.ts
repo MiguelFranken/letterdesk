@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { createAutosave, typingDelay } from "@/app/settings/autosave";
-import type { SettingsWrite } from "@/app/settings/autosave";
+import { createAutosave, typingDelay } from "@/lib/settings/autosave";
+import type { SettingsWrite } from "@/lib/settings/autosave";
 
 function setup() {
   vi.useFakeTimers();

@@ -79,12 +79,15 @@ test("workspace settings are session-only and isolated by tenant and role", asyn
   expect(
     JSON.stringify(await other.settings.section("developer")),
   ).not.toContain("Studio key");
+
   expect(
     JSON.stringify(await other.settings.section("channels")),
   ).not.toContain("studio@example.org");
+
   await expect(member.settings.memory(who.team)).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
+
   await expect(other.settings.memory(who.team)).rejects.toThrow("Forbidden");
   expect(await settings.memory(who.team)).toBeNull();
 });

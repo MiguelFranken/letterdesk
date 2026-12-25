@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useImperativeHandle, useEffect, useRef, useState } from "react";
 
-import { reviewDraft, confirmDraft } from "@/app/actions/review-actions";
+import { reviewDraft, confirmDraft } from "@/actions/reviews";
 import { measureComposer } from "@/components/workspace/composer-overlay";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
 import { readDraft, summaryRequest, timelineStream } from "@/lib/agent/stream";

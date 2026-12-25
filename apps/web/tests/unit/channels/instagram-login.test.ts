@@ -6,7 +6,7 @@ import {
   loginInstagram,
   disconnectInstagram,
   refreshInstagram,
-} from "@/app/actions/channel-actions";
+} from "@/actions/settings/channels";
 import { GET } from "@/app/api/instagram/callback/route";
 import { callbackPath, loginCookie } from "@/lib/channels/instagram-login";
 
@@ -18,6 +18,7 @@ const session = vi.hoisted(() => ({
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("@/lib/workspace/session", () => ({
+  currentSession: () => ({ session: { id: "local-session" } }),
   identity: () => session,
   requireIdentity: () => session,
 }));
@@ -76,34 +77,32 @@ test("login consumes its cookie and never redirects with OAuth credentials", asy
   expect(jar.has(loginCookie)).toBe(true);
   const response = await GET(new Request(url));
   expect(response.status).toBe(303);
-  expect(response.headers.get("location")).toBe(
-    "/settings/channels?channel=instagram&instagram=connected",
-  );
+  expect(response.headers.get("location")).toBe("/inbox");
+  expect(response.headers.get("set-cookie")).toContain("instagram.connected");
+  expect(response.headers.get("set-cookie")).not.toContain("private-code");
 
   expect(jar.has(loginCookie)).toBe(false);
   const replay = await GET(new Request(url));
-  expect(replay.headers.get("location")).toContain("instagram=failed");
-  await expect(disconnectInstagram(randomUUID())).rejects.toThrow(
-    "instagram=disconnected",
-  );
+  expect(replay.headers.get("set-cookie")).toContain("instagram.failed");
+  expect(await disconnectInstagram(randomUUID())).toBe("disconnected");
 });
 
 test("cancelled, tampered and expired callbacks fail closed", async () => {
   const url = await login();
   url.searchParams.set("error", "access_denied");
-  expect((await GET(new Request(url))).headers.get("location")).toContain(
-    "instagram=cancelled",
+  expect((await GET(new Request(url))).headers.get("set-cookie")).toContain(
+    "instagram.cancelled",
   );
 
   jar.set(loginCookie, "not-a-cookie");
-  expect((await GET(new Request(url))).headers.get("location")).toContain(
-    "instagram=failed",
+  expect((await GET(new Request(url))).headers.get("set-cookie")).toContain(
+    "instagram.failed",
   );
 
   const expired = await login();
   vi.spyOn(Date, "now").mockReturnValue(Date.now() + 601_000);
-  expect((await GET(new Request(expired))).headers.get("location")).toContain(
-    "instagram=failed",
+  expect((await GET(new Request(expired))).headers.get("set-cookie")).toContain(
+    "instagram.failed",
   );
 });
 

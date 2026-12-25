@@ -8,7 +8,6 @@ import {
   LogOut,
   RefreshCw,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   startTransition,
@@ -21,13 +20,10 @@ import {
   useRef,
 } from "react";
 
-import { sync } from "@/app/actions/channel-actions";
-import {
-  cancelAutoSettlement,
-  addNote,
-  reply,
-} from "@/app/actions/inbox-actions";
+import { cancelAutoSettlement, addNote, reply } from "@/actions/inbox";
+import { sync } from "@/actions/settings/channels";
 import { DraftPanel } from "@/components/agent/draft-panel";
+import { Welcome } from "@/components/auth/welcome";
 import { DraftActivity } from "@/components/conversation/draft-activity";
 import type { AttachDraft } from "@/components/conversation/reply-draft";
 import { scheduledMessage } from "@/components/conversation/settlement-timer";
@@ -35,6 +31,8 @@ import { ThreadDecisions } from "@/components/conversation/thread-decisions";
 import { MailList } from "@/components/inbox/mail-list";
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
+import { useInboxSocket } from "@/hooks/use-inbox-socket";
+import { useSettings } from "@/hooks/use-settings";
 import { matchesFilters } from "@/lib/decisions/types";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { DraftProgress } from "@/lib/drafts/progress";
@@ -62,9 +60,7 @@ import { ThreadEditor } from "../conversation/editor";
 import { EmptyConversation } from "../conversation/empty";
 import { History } from "../conversation/history";
 import { ConversationBar } from "../conversation/toolbar";
-import { Welcome } from "../workspace/welcome";
 import { ThreadHistory } from "./thread-history";
-import { useInboxSocket } from "./use-socket";
 
 function contactLabel(message: Message) {
   if (message.status === "received") {
@@ -181,6 +177,7 @@ export function Desk({
   exit?: () => void;
 } & SettlementMode) {
   const router = useRouter();
+  const openSettings = useSettings();
   const [selected, select] = useState<string>();
   const [query, search] = useState("");
   const [note, notify] = useState("");
@@ -528,15 +525,15 @@ export function Desk({
               <div className="flex items-center gap-1 px-3 py-2">
                 <div className="mr-auto flex min-w-0 items-center gap-0.5">
                   {!demo && (
-                    <Link
-                      href="/settings/teams"
-                      scroll={false}
+                    <button
+                      type="button"
+                      onClick={() => openSettings({ section: "teams" })}
                       aria-label="Settings"
                       title="Settings"
                       className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-selected hover:text-foreground"
                     >
                       <Settings size={16} />
-                    </Link>
+                    </button>
                   )}
                   <a
                     href="/docs"
