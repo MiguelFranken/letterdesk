@@ -28,7 +28,7 @@ export async function connectorAction(input: z.infer<typeof action>) {
       ? { location: await begin(who, data.kind === "add" ? data : data.id) }
       : { message: await manage(who, data) };
 
-  revalidatePath("/");
+  revalidatePath("/inbox");
   revalidatePath("/settings", "layout");
 
   return result;

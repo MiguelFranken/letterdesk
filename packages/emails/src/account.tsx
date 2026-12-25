@@ -18,7 +18,7 @@ export type Mail =
 
 export async function renderMail(mail: Mail, base: string) {
   const verify = mail.kind === "verify";
-  const url = new URL("/", base);
+  const url = new URL("/login", base);
   url.hash = verify ? "verify=" + mail.token : "invite=" + mail.code;
   const subject = verify
     ? "Confirm your Letterdesk email"

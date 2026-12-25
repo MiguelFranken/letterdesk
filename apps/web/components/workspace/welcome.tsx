@@ -174,7 +174,7 @@ export function Welcome({
       }).catch(() => null);
 
       if (res?.ok) {
-        location.replace("/");
+        location.replace("/login");
       } else {
         showError("Couldn’t log out. Try again.");
       }
@@ -190,7 +190,9 @@ export function Welcome({
       <div className="grid min-h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl border bg-panel lg:grid-cols-[minmax(28rem,44%)_1fr] lg:p-2">
         <section className="flex min-w-0 flex-col">
           <header className="flex items-center justify-between px-6 py-5 sm:px-10">
-            <Brand />
+            <Link href="/">
+              <Brand />
+            </Link>
             <nav className="flex flex-wrap items-center justify-end gap-2">
               <Link
                 href="/privacy-policy"
@@ -265,7 +267,7 @@ export function Welcome({
                 <Button
                   size="lg"
                   variant="outline"
-                  onClick={() => location.replace("/")}
+                  onClick={() => location.replace("/inbox")}
                 >
                   Open inbox
                 </Button>
@@ -290,7 +292,7 @@ export function Welcome({
                       );
                     } else if (mode === "join") {
                       sessionStorage.removeItem("invite");
-                      location.replace("/");
+                      location.replace("/inbox");
                     } else {
                       sessionStorage.removeItem("invite");
                       finish(true);
@@ -417,7 +419,7 @@ export function Welcome({
                         "Check your email to confirm your account, then sign in. If you already have an account, sign in directly.",
                       );
                     } else {
-                      location.replace("/");
+                      location.replace("/inbox");
                     }
                   });
                 }}

@@ -53,7 +53,7 @@ export async function reviewDraft(data: z.infer<typeof reviewSchema>) {
     expires: Date.now() + 300_000,
   });
 
-  revalidatePath("/");
+  revalidatePath("/inbox");
 
   return { ticket, version: next };
 }
@@ -77,7 +77,7 @@ export async function discardDraft(id: string, version: string) {
     throw Error("Draft changed");
   }
 
-  revalidatePath("/");
+  revalidatePath("/inbox");
 }
 
 export async function confirmDraft(ticket: string) {
@@ -110,5 +110,5 @@ export async function confirmDraft(ticket: string) {
     { team, draft: approved.original },
   );
 
-  revalidatePath("/");
+  revalidatePath("/inbox");
 }

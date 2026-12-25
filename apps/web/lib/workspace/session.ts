@@ -41,7 +41,7 @@ function createAuth() {
         allowUnauthenticatedClientRegistration: true,
         storeTokens: { hash: tokenHash },
         postLogin: {
-          page: "/",
+          page: "/inbox",
           shouldRedirect: () => false,
           consentReferenceId: async ({ user }) => {
             const member = await membershipFor(user.id);
