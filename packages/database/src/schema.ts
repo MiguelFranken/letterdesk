@@ -469,3 +469,21 @@ export const decisionHistory = pgTable(
     tenantPolicy(),
   ],
 );
+
+// A newer invalidation supersedes any undelivered one for the same scope.
+export const inboxVersions = pgTable(
+  "inbox_versions",
+  {
+    tenantId: tenantId(),
+    scope: text().notNull(),
+    version: uuid().defaultRandom().notNull(),
+    pending: boolean().default(true).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.scope] }),
+    index("pending_inbox")
+      .on(t.tenantId)
+      .where(sql`pending`),
+    tenantPolicy(),
+  ],
+);
