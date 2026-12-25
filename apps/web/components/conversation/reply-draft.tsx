@@ -154,13 +154,13 @@ export function ReplySuggestion({
           }}
         />
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-y-1">
         {busy && (
-          <LoaderCircle className="motion-safe:animate-spin" size={14} />
+          <LoaderCircle className="mr-1 motion-safe:animate-spin" size={14} />
         )}
         {conflict ? (
           <>
-            <span className="text-xs text-warning">
+            <span className="mr-1 text-xs text-warning">
               A teammate changed this draft.
             </span>
             <Button
@@ -202,6 +202,7 @@ export function ReplySuggestion({
             {changed && (
               <Button
                 variant="ghost"
+                className="mx-1"
                 disabled={busy || !text.trim()}
                 onClick={() => act("save")}
               >
