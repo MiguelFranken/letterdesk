@@ -72,6 +72,7 @@ function LiveInbox({ account }: { account: Account }) {
 
     return {
       messages: Array.from(messages.values()),
+      progress: pages.flatMap((page) => page.progress),
       suggestions: pages.flatMap((page) => page.suggestions),
       settledIds: pages.flatMap((page) => page.settledIds),
       names: Object.fromEntries(

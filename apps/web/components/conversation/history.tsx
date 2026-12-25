@@ -213,6 +213,7 @@ const VirtualEntries = memo(function VirtualEntries({
 
 export const History = memo(function History({
   earlier,
+  draftActivity,
   attachDraft,
   suggestion,
   editor,
@@ -222,6 +223,7 @@ export const History = memo(function History({
   thread,
 }: {
   earlier?: React.ReactNode;
+  draftActivity?: React.ReactNode;
   editor?: string;
   attachDraft: AttachDraft;
   suggestion?: ReplyDraft;
@@ -271,6 +273,11 @@ export const History = memo(function History({
                   />
                 </MessageScrollerItem>
               ))
+            )}
+            {draftActivity && (
+              <MessageScrollerItem messageId={"activity-" + current.id}>
+                {draftActivity}
+              </MessageScrollerItem>
             )}
             {/* Keep the draft mounted even when its editor scrolls out of view. */}
             {suggestion && (

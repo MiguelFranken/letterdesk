@@ -21,6 +21,8 @@ import { retryNotifications } from "@/lib/realtime/retry";
 import { auth } from "@/lib/workspace/session";
 import {
   account,
+  draftRuns,
+  draftSettings,
   inboxVersions,
   messages,
   notes,
@@ -284,6 +286,26 @@ test("commits reach authenticated sockets through Redis and reconnect recovers m
     expect(
       (await client.conversation({ thread: entry.thread })).messages[0].body,
     ).toBe(entry.body);
+
+    const drafting = once(browser, "message");
+    await scoped(who.tenant, async (tx) => {
+      const [settings] = await tx.select().from(draftSettings);
+      await tx.insert(draftRuns).values({
+        tenantId: who.tenant,
+        teamId: who.team,
+        settingsId: settings.id,
+        version: settings.version,
+        source: entry.id,
+        thread: entry.thread,
+        status: "running",
+      });
+    });
+
+    expect(String((await drafting)[0])).toBe("changed");
+    await Promise.all(tasks);
+    expect((await client.inbox()).progress).toMatchObject([
+      { source: entry.id, status: "running" },
+    ]);
 
     const closed = once(browser, "close");
     browser.close();

@@ -28,6 +28,7 @@ import {
   reply,
 } from "@/app/actions/inbox-actions";
 import { DraftPanel } from "@/components/agent/draft-panel";
+import { DraftActivity } from "@/components/conversation/draft-activity";
 import type { AttachDraft } from "@/components/conversation/reply-draft";
 import { scheduledMessage } from "@/components/conversation/settlement-timer";
 import { ThreadDecisions } from "@/components/conversation/thread-decisions";
@@ -36,6 +37,7 @@ import { Brand, ThemeToggle } from "@/components/workspace/controls";
 import { ResizeHandle } from "@/components/workspace/resize-handle";
 import { matchesFilters } from "@/lib/decisions/types";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
+import type { DraftProgress } from "@/lib/drafts/progress";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
 import { displayAddress } from "@/lib/inbox/mail";
@@ -128,6 +130,7 @@ export function Desk({
   account,
   connected,
   suggestions = [],
+  progress = [],
   notes = emptyNotes,
   client,
   more,
@@ -156,6 +159,7 @@ export function Desk({
   account?: { name: string; email: string };
   connected: boolean;
   suggestions?: Array<ReplyDraft>;
+  progress?: Array<DraftProgress>;
   notes?: Array<InternalNote>;
   client?: InboxClient;
   more?: React.ReactNode;
@@ -319,6 +323,13 @@ export function Desk({
   const scheduled = useMemo(() => scheduledMessage(thread), [thread]);
   const [cancelling, cancelTransition] = useTransition();
   const suggestion = suggestions.find((d) => d.source === current?.id);
+  const activity = progress.find((run) => run.source === current?.id);
+  const showActivity =
+    activity &&
+    !suggestion &&
+    !windowClosed &&
+    (thread[0]?.status === "received" || thread[0]?.status === "failed");
+
   const threadNotes = useMemo(
     () => visibleNotes.filter((n) => n.thread === current?.thread),
     [visibleNotes, current?.thread],
@@ -347,7 +358,7 @@ export function Desk({
     (!live || retryRevision) &&
       inboxVisible &&
       !demo &&
-      (connected || waiting || realtime)
+      (connected || waiting || realtime || showActivity)
       ? revision
       : undefined,
     hasCountdown || importing || (waiting && pendingId !== slowed),
@@ -731,6 +742,15 @@ export function Desk({
               <ThreadHistory
                 key={current.thread}
                 client={client}
+                draftActivity={
+                  showActivity && (
+                    <DraftActivity
+                      key={activity.started}
+                      progress={activity}
+                      openAgent={() => setAgent(true)}
+                    />
+                  )
+                }
                 names={names}
                 editor={account?.name}
                 suggestion={suggestion}
