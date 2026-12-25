@@ -51,8 +51,14 @@ function LiveInbox({ account }: { account: Account }) {
   const [searching, transition] = useTransition();
   const cache = useQueryClient();
   const options = inboxOptions(client, search);
-  const { data, fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } =
-    useSuspenseInfiniteQuery(options);
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isRefetchError,
+    isFetchNextPageError,
+  } = useSuspenseInfiniteQuery(options);
 
   const first = data.pages[0];
   const visible = useMemo(() => {
@@ -84,9 +90,31 @@ function LiveInbox({ account }: { account: Account }) {
     transition(() => setSearch(next));
   }, []);
 
-  const refresh = useCallback(() => {
-    // Inactive searches must also be stale when the operator returns.
-    void cache.invalidateQueries({ queryKey: ["inbox"] });
+  const refresh = useMemo(() => {
+    let refreshing = false;
+    let queued = false;
+
+    async function reconcile() {
+      refreshing = true;
+      try {
+        do {
+          queued = false;
+          await cache.invalidateQueries({ queryKey: ["inbox"] });
+        } while (queued);
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    return () => {
+      // Finish the current read even under sustained traffic. A later commit
+      // needs one more snapshot because it may have missed that read.
+      if (refreshing) {
+        queued = true;
+      } else {
+        void reconcile();
+      }
+    };
   }, [cache]);
 
   async function settle(change: SettlementChange) {
@@ -114,6 +142,7 @@ function LiveInbox({ account }: { account: Account }) {
     <Desk
       {...first}
       {...visible}
+      retryRevision={isRefetchError}
       client={client}
       onSearch={filter}
       searching={searching}

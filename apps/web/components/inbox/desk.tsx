@@ -136,6 +136,7 @@ export function Desk({
   onSearch,
   searching,
   realtime = false,
+  retryRevision = false,
   onRevision,
   settle,
   settledIds = emptyIds,
@@ -163,6 +164,7 @@ export function Desk({
   onSearch?: (next: Search) => void;
   searching?: boolean;
   realtime?: boolean;
+  retryRevision?: boolean;
   onRevision?: () => void;
   settledIds?: Array<string>;
   revision?: string;
@@ -342,7 +344,10 @@ export function Desk({
   );
 
   const offline = useInboxPolling(
-    !live && inboxVisible && !demo && (connected || waiting || realtime)
+    (!live || retryRevision) &&
+      inboxVisible &&
+      !demo &&
+      (connected || waiting || realtime)
       ? revision
       : undefined,
     hasCountdown || importing || (waiting && pendingId !== slowed),
