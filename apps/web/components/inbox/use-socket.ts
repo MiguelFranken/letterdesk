@@ -6,10 +6,11 @@ const idle = 300_000;
 
 export function useInboxSocket(
   enabled: boolean,
+  realtime: boolean,
   revision: string | undefined,
   refresh?: () => void,
 ) {
-  const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState("");
   const invalidate = useEffectEvent(() => refresh?.());
   const reconcile = useEffectEvent((current: string) => {
     if (revision !== current) {
@@ -18,10 +19,11 @@ export function useInboxSocket(
   });
 
   useEffect(() => {
-    if (!enabled || !window.WebSocket) {
+    if (!enabled) {
       return;
     }
 
+    const available = realtime && !!window.WebSocket;
     let socket: WebSocket | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let watchdog: ReturnType<typeof setTimeout>;
@@ -38,13 +40,13 @@ export function useInboxSocket(
       const previous = socket;
       socket = undefined;
       previous?.close();
-      setConnected(false);
+      setStatus("");
     }
 
     function reconnect() {
       clearTimeout(watchdog);
       socket = undefined;
-      setConnected(false);
+      setStatus("Reconnecting to live updates…");
       if (active) {
         const delay = Math.min(60_000, 1000 * 2 ** failures++);
         retry = setTimeout(connect, delay + Math.random() * 500);
@@ -53,7 +55,7 @@ export function useInboxSocket(
 
     function connect() {
       retry = undefined;
-      if (!active || socket) {
+      if (!active || socket || !available) {
         return;
       }
 
@@ -89,7 +91,7 @@ export function useInboxSocket(
           invalidate();
         } else if (/^[a-f0-9]{64}$/.test(data)) {
           failures = 0;
-          setConnected(true);
+          setStatus("");
           reconcile(data);
         }
       };
@@ -117,6 +119,10 @@ export function useInboxSocket(
         return;
       }
 
+      if (!active && !available) {
+        setStatus("Live updates unavailable. Refresh to see changes.");
+      }
+
       active = true;
       clearTimeout(expiry);
       expiry = setTimeout(pause, idle);
@@ -125,22 +131,37 @@ export function useInboxSocket(
       }
     }
 
-    const events = [
-      "pointerdown",
-      "keydown",
-      "wheel",
-      "touchstart",
-      "focus",
-      "online",
-      "pageshow",
-    ];
+    function resume() {
+      if (document.hidden) {
+        pause();
+
+        return;
+      }
+
+      // Focus and network recovery are explicit catch-up opportunities.
+      // Neither failed handshakes nor reconnect timers request inbox data.
+      if (!available || !socket) {
+        invalidate();
+        clearTimeout(retry);
+        retry = undefined;
+      }
+
+      activity();
+    }
+
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"];
 
     for (const event of events) {
       window.addEventListener(event, activity, { passive: true });
     }
 
+    const resumeEvents = ["focus", "online", "pageshow"];
+    for (const event of resumeEvents) {
+      window.addEventListener(event, resume);
+    }
+
     window.addEventListener("pagehide", pause);
-    document.addEventListener("visibilitychange", activity);
+    document.addEventListener("visibilitychange", resume);
     activity();
 
     return () => {
@@ -148,11 +169,15 @@ export function useInboxSocket(
         window.removeEventListener(event, activity);
       }
 
+      for (const event of resumeEvents) {
+        window.removeEventListener(event, resume);
+      }
+
       window.removeEventListener("pagehide", pause);
-      document.removeEventListener("visibilitychange", activity);
+      document.removeEventListener("visibilitychange", resume);
       pause();
     };
-  }, [enabled]);
+  }, [enabled, realtime]);
 
-  return enabled && connected;
+  return enabled ? status : "";
 }

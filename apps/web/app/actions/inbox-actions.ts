@@ -8,7 +8,7 @@ import { queueReply, settle } from "@/lib/api/commands";
 import { scoped } from "@/lib/db";
 import { lockPolicy } from "@/lib/decisions/store";
 import { lockThread } from "@/lib/drafts/store";
-import { receivedDigest } from "@/lib/inbox/revision";
+import { receivedDigest } from "@/lib/inbox/received-digest";
 import { noteInput, settlementInput } from "@/lib/inbox/validation";
 import { requireIdentity } from "@/lib/workspace/session";
 import { decisionJobs, messages, notes } from "@letterdesk/database/schema";

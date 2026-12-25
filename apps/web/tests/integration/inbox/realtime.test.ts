@@ -15,7 +15,7 @@ import { GET } from "@/app/api/ws/route";
 import { privateRouter } from "@/lib/api/inbox";
 import { db, scoped } from "@/lib/db";
 import { inboxOptions } from "@/lib/inbox/queries";
-import { receivedDigest } from "@/lib/inbox/revision";
+import { receivedDigest } from "@/lib/inbox/received-digest";
 import { publisher, streamKey, topic } from "@/lib/realtime/redis";
 import { retryNotifications } from "@/lib/realtime/retry";
 import { auth } from "@/lib/workspace/session";

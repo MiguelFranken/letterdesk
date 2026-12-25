@@ -10,7 +10,7 @@ import { scoped } from "../db";
 import type { Transaction } from "../db";
 import { invalidate, lockPolicy } from "../decisions/store";
 import { lockThread } from "../drafts/store";
-import { receivedDigest } from "./revision";
+import { receivedDigest } from "./received-digest";
 
 export async function clearAssessment(tx: Transaction, thread: string) {
   await invalidate(tx, thread);

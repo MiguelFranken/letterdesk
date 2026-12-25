@@ -17,7 +17,7 @@ import {
   saveMetadata,
 } from "./decisions/store";
 import { lockThread } from "./drafts/store";
-import { receivedDigest } from "./inbox/revision";
+import { receivedDigest } from "./inbox/received-digest";
 import { settle } from "./inbox/settlement";
 
 export async function checkConversation(

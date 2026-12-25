@@ -13,7 +13,6 @@ import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { active, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
-import { settledThreads } from "@/lib/inbox/revision";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import {
   decisionJobs,
@@ -125,16 +124,15 @@ test("notes and settlement advance the inbox revision, late replies reopen only 
   expect(await setSettled(snapshot)).toBe(true);
   await addNote({ thread: first.thread, body: "Private handoff" });
   const [note] = await scoped(tenant, (tx) => tx.select().from(notes));
-  const [state] = await scoped(tenant, (tx) => tx.select().from(settlements));
   expect(note.author).toBe("Alex");
-  const settled = { ...first, settlement: state.receivedDigest };
+  const who = { tenant, team: tenant };
   const version = await (await GET()).text();
   expect(version).not.toBe(before);
   expect(version).toBe(
     (await inboxSnapshot({ tenant, team: tenant })).revision,
   );
 
-  expect(settledThreads([settled])).toEqual([first.thread]);
+  expect((await inboxSnapshot(who)).settledIds).toEqual([first.thread]);
   const followUp = {
     parent: "<first@example.org>",
     id: randomUUID(),
@@ -143,11 +141,7 @@ test("notes and settlement advance the inbox revision, late replies reopen only 
 
   await post(followUp);
   expect(await setSettled(snapshot)).toBe(false);
-  expect(
-    settledThreads(
-      (await rows()).map((m) => ({ ...m, settlement: state.receivedDigest })),
-    ),
-  ).toEqual([]);
+  expect((await inboxSnapshot(who)).settledIds).toEqual([]);
 
   await post({ ...followUp, id: randomUUID(), sender: "other@example.org" });
   expect((await rows()).filter((m) => m.thread === first.thread)).toHaveLength(

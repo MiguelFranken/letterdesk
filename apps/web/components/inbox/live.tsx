@@ -143,7 +143,7 @@ function LiveInbox({ account }: { account: Account }) {
     <Desk
       {...first}
       {...visible}
-      retryRevision={isRefetchError}
+      refreshFailed={isRefetchError}
       client={client}
       onSearch={filter}
       searching={searching}

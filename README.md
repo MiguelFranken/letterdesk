@@ -18,6 +18,8 @@ Use **Conversation details** in the top-right toolbar to review suggestions or o
 
 Under **Reply agent → Automatic drafts**, choose a team, enable drafting, set guidance and select allowed read-only connectors. Each enabled team gets a separate Luna draft for review. Drafting never sends email. Run history is available on the same page.
 
+Instagram waits two seconds before starting automatic drafts. A follow-up supersedes pending work, requests cancellation of active Eve sessions and starts a fresh draft covering the unanswered messages since the last sent reply. The chat shows queued, writing, delayed and failure states for the current team. Earlier attempts cannot publish after a replacement is queued.
+
 The inbound workflow persists work with each message. A bridge startup failure returns HTTP 503 so senders must retry with the same event ID. Resend imports resume pending work on replay. No scheduled poller or cron secret is required.
 
 Migration 0015 preserves draft settings and run history. During a rolling upgrade the previous release can use temporary compatibility views. Once the new release is serving traffic and old workflows have drained, run [finish-drafting.sql](packages/database/scripts/finish-drafting.sql) as the migration role. Rolling back to the old code afterwards requires restoring the views first.
@@ -138,7 +140,7 @@ Send JSON containing string fields id (provider email ID), recipient, sender (bo
 
 ## Inbox updates
 
-Run `pnpm db:migrate` before switching traffic. Link the Letterdesk Upstash Redis store to the web project and redeploy with the server-only `REDIS_URL` (TLS TCP, `rediss://`). Set `BETTER_AUTH_URL` to the exact browser origin. Plain Next.js development servers without WebSocket upgrades can leave Redis unset and use revision checks.
+Run `pnpm db:migrate` before switching traffic. Link the Letterdesk Upstash Redis store to the web project and redeploy with the server-only `REDIS_URL` (TLS TCP, `rediss://`). Set `BETTER_AUTH_URL` to the exact browser origin. Plain Next.js development servers without WebSocket upgrades can leave Redis unset and refresh manually.
 
 ```mermaid
 flowchart LR
@@ -151,7 +153,7 @@ flowchart LR
 
 Redis carries hashed audience identifiers. The stream is partitioned by environment and database, trimmed to roughly 4,096 entries and shared by readers on each active server instance. Every instance follows its own cursor. Reconnecting browsers compare a durable workspace and team revision after subscribing, so trimming cannot prevent catch-up. Failed writes to Redis leave pending revisions for workflow retry or the next connection. Use the scoped transaction helper for application writes. Direct SQL updates to tracked tables advance revisions but need a subsequent flush or reconnect for delivery.
 
-A healthy socket replaces recurring revision checks. During outages, active inboxes fall back to `/api/inbox/revision`. Hidden tabs and tabs idle for five minutes pause updates. Incoming messages still require the configured webhook or bridge. For integration tests use Docker, or set `LETTERDESK_TEST_REDIS_URL` to a development Redis URL to replace the Redis container. PostgreSQL remains disposable.
+The browser never polls the inbox. During outages it reconnects with backoff. Focus and network recovery let a disconnected inbox catch up, and Refresh remains available. The release smoke test uses `/api/inbox/revision` to verify the deployed commit. Hidden tabs and tabs idle for five minutes pause updates. Incoming messages still require the configured webhook or bridge. For integration tests use Docker, or set `LETTERDESK_TEST_REDIS_URL` to a development Redis URL to replace the Redis container. PostgreSQL remains disposable.
 
 ## Interface
 

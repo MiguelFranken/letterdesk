@@ -64,7 +64,6 @@ import { History } from "../conversation/history";
 import { ConversationBar } from "../conversation/toolbar";
 import { Welcome } from "../workspace/welcome";
 import { ThreadHistory } from "./thread-history";
-import { useInboxPolling } from "./use-polling";
 import { useInboxSocket } from "./use-socket";
 
 function contactLabel(message: Message) {
@@ -139,7 +138,7 @@ export function Desk({
   onSearch,
   searching,
   realtime = false,
-  retryRevision = false,
+  refreshFailed = false,
   onRevision,
   settle,
   settledIds = emptyIds,
@@ -168,7 +167,7 @@ export function Desk({
   onSearch?: (next: Search) => void;
   searching?: boolean;
   realtime?: boolean;
-  retryRevision?: boolean;
+  refreshFailed?: boolean;
   onRevision?: () => void;
   settledIds?: Array<string>;
   revision?: string;
@@ -335,54 +334,14 @@ export function Desk({
     [visibleNotes, current?.thread],
   );
 
-  const pendingMail = useMemo(
-    () => messages.find((m) => m.status === "pending"),
-    [messages],
-  );
-
-  const hasCountdown = useMemo(() => !!scheduledMessage(messages), [messages]);
   const importing = note.startsWith("Importing");
-  const [expired, setExpired] = useState<string>();
-  const [slowed, setSlowed] = useState<string>();
-  const pendingId = pendingMail?.id;
-  const created = pendingMail?.created_at;
-  const waiting = importing || (pendingId !== expired && !!pendingId);
   const inboxVisible = usePathname() === "/";
-  const live = useInboxSocket(
-    realtime && inboxVisible && !demo,
+  const connection = useInboxSocket(
+    inboxVisible && !demo && !!revision,
+    realtime,
     revision,
     onRevision,
   );
-
-  const offline = useInboxPolling(
-    (!live || retryRevision) &&
-      inboxVisible &&
-      !demo &&
-      (connected || waiting || realtime || showActivity)
-      ? revision
-      : undefined,
-    hasCountdown || importing || (waiting && pendingId !== slowed),
-    onRevision,
-  );
-
-  useEffect(() => {
-    if (!pendingId || !created) {
-      return;
-    }
-
-    const remaining = Date.parse(created) + 120_000 - Date.now();
-    const expire = setTimeout(
-      () => setExpired(pendingId),
-      Math.max(0, remaining),
-    );
-
-    const slow = setTimeout(() => setSlowed(pendingId), 30_000);
-
-    return () => {
-      clearTimeout(expire);
-      clearTimeout(slow);
-    };
-  }, [pendingId, created]);
 
   useEffect(() => {
     if (!importing) {
@@ -398,6 +357,7 @@ export function Desk({
   }, [importing]);
 
   function refresh() {
+    onRevision?.();
     router.refresh();
     notify("");
   }
@@ -489,7 +449,9 @@ export function Desk({
     (row ?? document.getElementById("mail-search"))?.focus();
   }, [selected]);
 
-  const status = note || (offline ? "Can’t refresh the inbox. Retrying…" : "");
+  const status =
+    note ||
+    (refreshFailed ? "Refresh failed. Try refreshing the inbox." : connection);
 
   return (
     <main className="flex h-dvh overflow-hidden bg-background max-md:flex-col">
