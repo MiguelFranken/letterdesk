@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { identity } from "@/lib/workspace/session";
+import { currentSession, identity } from "@/lib/workspace/session";
 
 import { Approval } from "./approval";
 
@@ -15,11 +15,12 @@ export default async function OAuth({
   }
 
   const member = await identity();
+  const login = step === "login" || !(await currentSession());
 
   return (
     <main className="mx-auto my-20 max-w-lg space-y-5 rounded-xl border bg-panel p-8">
       <h1 className="text-xl font-semibold">Connect to Letterdesk</h1>
-      <Approval login={step === "login"} workspace={member?.workspace} />
+      <Approval login={login} workspace={member?.workspace} />
     </main>
   );
 }

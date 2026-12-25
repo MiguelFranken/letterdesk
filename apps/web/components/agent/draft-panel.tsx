@@ -17,6 +17,7 @@ import { ResizeHandle } from "@/components/workspace/resize-handle";
 import { readDraft, summaryRequest, timelineStream } from "@/lib/agent/stream";
 import type { AgentBlock, Step } from "@/lib/agent/stream";
 import type { ReplyDraft } from "@/lib/drafts/store";
+import { sessionFetch } from "@/lib/workspace/session-fetch";
 import { Button } from "@letterdesk/ui/components/button";
 import { IconButton } from "@letterdesk/ui/components/icon-button";
 import { Textarea } from "@letterdesk/ui/components/textarea";
@@ -176,7 +177,7 @@ function DraftSession({
     const controller = new AbortController();
 
     async function prewarm() {
-      const response = await fetch("/api/draft", {
+      const response = await sessionFetch("/api/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
@@ -298,7 +299,7 @@ function DraftSession({
     setText("");
     setError("");
     try {
-      const response = await fetch("/api/draft", {
+      const response = await sessionFetch("/api/draft", {
         method: "POST",
         headers: { Accept: timelineStream, "Content-Type": "application/json" },
         body: JSON.stringify({

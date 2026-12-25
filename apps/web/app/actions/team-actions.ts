@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { auth, currentSession, requireIdentity } from "@/lib/workspace/session";
 import { sendMail } from "@/lib/workspace/system-mail";
@@ -9,7 +10,11 @@ import type { Command } from "@/lib/workspace/teams";
 
 export async function onboard(input: unknown) {
   const session = await currentSession();
-  if (!session?.user.emailVerified) {
+  if (!session) {
+    redirect("/login");
+  }
+
+  if (!session.user.emailVerified) {
     return false;
   }
 

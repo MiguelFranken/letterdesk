@@ -1,9 +1,8 @@
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import SettingsDialog from "@/app/settings/dialog";
 import { SettingsNav } from "@/app/settings/navigation";
-import { identity } from "@/lib/workspace/session";
+import { requireIdentity } from "@/lib/workspace/session";
 
 export default function SettingsLayout({
   children,
@@ -30,10 +29,7 @@ export default function SettingsLayout({
 }
 
 async function Navigation() {
-  const who = await identity();
-  if (!who) {
-    redirect("/");
-  }
+  const who = await requireIdentity();
 
   return <SettingsNav owner={who.owner} />;
 }

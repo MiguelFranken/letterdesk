@@ -17,6 +17,7 @@ import { inboxOptions, initialSearch } from "@/lib/inbox/queries";
 import type { InboxClient, Search } from "@/lib/inbox/queries";
 import { confirmSettlement } from "@/lib/inbox/threads";
 import type { SettlementChange } from "@/lib/inbox/threads";
+import { sessionFetch } from "@/lib/workspace/session-fetch";
 
 import { Desk } from "./desk";
 
@@ -43,7 +44,11 @@ export function Inbox({
 function LiveInbox({ account }: { account: Account }) {
   const [client] = useState<InboxClient>(() =>
     createORPCClient(
-      new RPCLink({ origin: () => location.origin, url: "/api/rpc" }),
+      new RPCLink({
+        origin: () => location.origin,
+        url: "/api/rpc",
+        fetch: sessionFetch,
+      }),
     ),
   );
 

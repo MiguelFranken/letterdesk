@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import type { Channel } from "@/lib/channels/catalog";
+import { sessionFetch } from "@/lib/workspace/session-fetch";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 import { Select } from "@letterdesk/ui/components/select";
@@ -225,7 +226,7 @@ export function PasswordSettings() {
           e.preventDefault();
           const form = e.currentTarget;
           run(async () => {
-            const response = await fetch("/api/auth/change-password", {
+            const response = await sessionFetch("/api/auth/change-password", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({

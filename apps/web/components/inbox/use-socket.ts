@@ -103,7 +103,7 @@ export function useInboxSocket(
 
         if (code === 4001) {
           pause();
-          location.reload();
+          location.replace("/login");
 
           return;
         }
@@ -112,11 +112,17 @@ export function useInboxSocket(
       };
     }
 
-    function activity() {
+    function activity(event?: Event) {
       if (document.hidden) {
         pause();
 
         return;
+      }
+
+      // A failed WebSocket handshake hides its HTTP status. Check the session
+      // through the inbox on the first interaction after an idle pause.
+      if (!active && event) {
+        invalidate();
       }
 
       if (!active && !available) {
