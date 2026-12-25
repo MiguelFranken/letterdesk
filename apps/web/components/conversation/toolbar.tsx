@@ -83,7 +83,7 @@ export function ConversationBar({
 
   return (
     <>
-      <header className="relative z-10 flex min-h-toolbar shrink-0 bg-background/70 backdrop-blur-md items-center gap-0 border-b px-1 sm:gap-1 md:px-3 lg:gap-2">
+      <header className="relative z-10 flex min-h-toolbar shrink-0 bg-background/70 backdrop-blur-md items-center border-b px-1 md:px-3">
         <IconButton
           label="Back"
           icon={ArrowLeft}

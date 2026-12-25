@@ -123,7 +123,7 @@ function Toolbar({ label }: { label: string }) {
     <div
       role="group"
       aria-label={label + " formatting"}
-      className="flex flex-wrap items-center gap-0.5"
+      className="flex flex-wrap items-center gap-y-0.5"
     >
       {[...marks, ...blocks].map(([key, Icon, title]) => (
         <Fragment key={key}>
