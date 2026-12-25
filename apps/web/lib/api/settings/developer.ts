@@ -42,5 +42,11 @@ export async function developerAccess(
       ),
   ]);
 
-  return { keys, apps, owner: who.owner, url: resource() };
+  return {
+    checkedAt: Date.now(),
+    keys,
+    apps,
+    owner: who.owner,
+    url: resource(),
+  };
 }

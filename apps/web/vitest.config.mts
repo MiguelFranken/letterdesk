@@ -13,11 +13,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       thresholds: { lines: 90, statements: 85, branches: 75, functions: 90 },
-      include: [
-        "lib/**/*.{ts,tsx}",
-        "actions/**/*.ts",
-        "app/api/**/route.ts",
-      ],
+      include: ["lib/**/*.{ts,tsx}", "actions/**/*.ts", "app/api/**/route.ts"],
       reporter: ["text", "html", "json-summary"],
     },
     projects: [

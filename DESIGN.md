@@ -35,3 +35,5 @@ Import `@letterdesk/ui/theme.css` once. The entry point includes semantic tokens
 - Use the shadcn Message, Bubble and MessageScroller primitives for plain-text mail. Align incoming mail left and outgoing mail right. Keep sender, time and delivery labels readable independently of color.
 - Keep the row selection and Settle action as sibling controls. Reveal the action on hover or keyboard focus and keep it available on touch devices. The reader toolbar offers the same action.
 - Count active threads in Inbox. Keep Settled collapsed by default in a separate scrollable region. Reveal matching settled results during search and preserve the query when collapsing them.
+
+Settings always opens over the inbox. In-app section changes keep the current conversation and browser history intact. A bookmark such as `/settings/channels` redirects to `/inbox` and opens that section once. Closing or refreshing returns to the inbox.

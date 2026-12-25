@@ -25,8 +25,8 @@ export function SettingsProvider({
 
   const trigger = useRef<HTMLElement | null>(null);
   const open = useCallback((destination: Destination) => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && !active.closest('[role="dialog"]')) {
+    const active = document.querySelector<HTMLElement>(":focus");
+    if (active && !active.closest('[role="dialog"]')) {
       trigger.current = active;
     }
 
@@ -41,10 +41,14 @@ export function SettingsProvider({
   }
 
   useEffect(() => {
-    const destination = consumeReturn(returnCookie);
-    if (destination) {
-      setTarget(destination);
-    }
+    const frame = requestAnimationFrame(() => {
+      const destination = consumeReturn(returnCookie);
+      if (destination) {
+        setTarget(destination);
+      }
+    });
+
+    return () => cancelAnimationFrame(frame);
   }, [returnCookie]);
 
   return (

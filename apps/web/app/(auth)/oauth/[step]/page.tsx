@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Approval } from "@/components/auth/approval";
 import { currentSession, identity } from "@/lib/workspace/session";
 
+export const metadata = { title: "Authorize access · Letterdesk" };
+
 export default async function OAuth({
   params,
 }: {

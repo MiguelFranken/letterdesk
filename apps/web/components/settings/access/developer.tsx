@@ -12,7 +12,7 @@ import { KeyForm } from "./key-form";
 
 type Access = Awaited<ReturnType<typeof developerAccess>>;
 
-export function Developer({ keys, apps, owner, url }: Access) {
+export function Developer({ checkedAt, keys, apps, owner, url }: Access) {
   const refresh = useRefreshSettings();
 
   async function remove(kind: "key" | "app", id: string) {
@@ -103,7 +103,7 @@ export function Developer({ keys, apps, owner, url }: Access) {
                     {k.scopes.join(" · ")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {k.expires.getTime() < Date.now() ? "Expired" : "Expires"}{" "}
+                    {k.expires.getTime() < checkedAt ? "Expired" : "Expires"}{" "}
                     {k.expires.toISOString().slice(0, 10)} · Last used{" "}
                     {k.lastUsed?.toISOString().slice(0, 10) ?? "never"}
                   </p>

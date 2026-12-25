@@ -1,8 +1,10 @@
 import Link from "next/link";
 
 import { Brand, ThemeToggle } from "@/components/workspace/controls";
+import { publicRobots } from "@/lib/site";
 
 export const metadata = {
+  robots: publicRobots,
   title: "Privacy policy · Letterdesk",
   description:
     "How Fluid Bodies handles Instagram messages, email and workspace data in Letterdesk, and how to request deletion.",

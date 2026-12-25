@@ -1,11 +1,5 @@
-"use client";
+import Demo from "@/components/inbox/demo";
 
-import { useRouter } from "next/navigation";
+export const metadata = { title: "Sample inbox · Letterdesk" };
 
-import { SampleInbox } from "@/components/inbox/desk";
-
-export default function Demo() {
-  const router = useRouter();
-
-  return <SampleInbox exit={() => router.replace("/")} />;
-}
+export default Demo;

@@ -7,8 +7,10 @@ import { Hero } from "@/components/marketing/hero";
 import { InboxPreview } from "@/components/marketing/inbox-preview";
 import { heading, width } from "@/components/marketing/styles";
 import { Workflow } from "@/components/marketing/workflow";
+import { publicRobots } from "@/lib/site";
 
 export const metadata = {
+  robots: publicRobots,
   title: "Letterdesk · Shared inbox for teams",
   description:
     "Handle email and Instagram messages together. Share private notes, review AI drafts and keep track of conversations that need a reply.",

@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 import { OpenAPIPage } from "@/components/docs/api-page";
 import { getMDXComponents } from "@/components/docs/mdx";
 import { source } from "@/lib/docs/source";
+import { publicRobots } from "@/lib/site";
 
 export default async function Page(props: {
   params: Promise<{ slug?: Array<string> }>;
@@ -64,6 +65,7 @@ export async function generateMetadata(props: {
   }
 
   return {
+    robots: publicRobots,
     title: page.data.title + " · Letterdesk Docs",
     description: page.data.description,
   };

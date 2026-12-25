@@ -46,7 +46,7 @@ test("workspace settings are session-only and isolated by tenant and role", asyn
       userId: who.userId,
       teamId: who.team,
       hash: "private-key-hash",
-      expires: new Date(Date.now() + 60000),
+      expires: new Date(Date.now() + 60_000),
       scopes: ["threads:read"],
       name: "Studio key",
     }),
