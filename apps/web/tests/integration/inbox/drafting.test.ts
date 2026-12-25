@@ -14,6 +14,7 @@ import { snapshot } from "@/lib/agent/context";
 import * as memory from "@/lib/agent/memory";
 import { saveChannel, active } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
+import { prepareDraft } from "@/lib/drafts/session";
 import { saveIncoming as storeMail } from "@/lib/inbox/events";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import { environment } from "@/lib/mcp/credentials";
@@ -37,14 +38,18 @@ async function saveIncoming(...args: Parameters<typeof storeMail>) {
   return work?.drafts ?? [];
 }
 
-const { session, start, create, cancel, attach } = vi.hoisted(() => ({
-  cancel: vi.fn<() => Promise<void>>(),
-  attach: vi.fn<(id: string) => void>(),
-  session:
-    vi.fn<() => Awaited<ReturnType<typeof addMember>> & { name?: string }>(),
-  start: vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
-  create: vi.fn<() => Promise<unknown>>(),
-}));
+const { session, start, create, cancel, attach, sendFirst, end } = vi.hoisted(
+  () => ({
+    sendFirst: vi.fn<(message: string, options: unknown) => Promise<unknown>>(),
+    end: vi.fn<() => Promise<void>>(async () => {}),
+    cancel: vi.fn<() => Promise<void>>(),
+    attach: vi.fn<(id: string) => void>(),
+    session:
+      vi.fn<() => Awaited<ReturnType<typeof addMember>> & { name?: string }>(),
+    start: vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
+    create: vi.fn<() => Promise<unknown>>(),
+  }),
+);
 
 vi.mock("@/lib/workspace/session", () => ({
   requireIdentity: session,
@@ -54,13 +59,15 @@ vi.mock("@/lib/workspace/session", () => ({
 vi.mock("workflow/api", () => ({ start }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn<() => void>() }));
 vi.mock("eve/client", () => ({
+  SessionNotActiveError: { is: (error: unknown) => error === "expired" },
+  ClientSessionStrandedError: { is: () => false },
   Client: class {
     sessions = {
       create,
       attach(id: string) {
         attach(id);
 
-        return { cancel };
+        return { id, cancel, send: sendFirst, end };
       },
     };
   },
@@ -476,4 +483,116 @@ test("Instagram bursts interrupt active work and only the complete turn can publ
   ]);
 
   expect(done.revision).not.toBe(combined.revision);
+});
+
+async function directDraft() {
+  const { tenant, owner, mail } = await setup();
+  const incoming = {
+    ...mail,
+    recipient: "instagram:123",
+    sender: "instagram:456",
+    messageId: null,
+  };
+
+  const [job] = await saveIncoming(tenant, incoming);
+
+  return { tenant, owner, incoming, job };
+}
+
+test("preparation sends no prompt and the suggestion is visible before Eve cleanup finishes", async () => {
+  const { tenant, owner, job } = await directDraft();
+  const before = await inboxSnapshot(owner);
+  create.mockResolvedValueOnce({ session: { id: "idle", end } });
+  await prepareDraft(tenant, job.id);
+  await prepareDraft(tenant, job.id);
+  expect(create).toHaveBeenCalledOnce();
+  expect(create.mock.calls[0]).toEqual([{ signal: expect.any(AbortSignal) }]);
+  expect(sendFirst).not.toHaveBeenCalled();
+  expect((await inboxSnapshot(owner)).revision).toBe(before.revision);
+
+  const cleanup = Promise.withResolvers<void>();
+  end.mockReturnValueOnce(cleanup.promise);
+  sendFirst.mockResolvedValueOnce({
+    result: async () => ({ status: "completed", reply: "Friday" }),
+  });
+
+  try {
+    await runDraft(tenant, job.id);
+    expect(attach).toHaveBeenCalledWith("idle");
+    expect(sendFirst).toHaveBeenCalledWith(
+      expect.stringContaining("awaitingReply"),
+      {
+        idempotencyKey: "first",
+      },
+    );
+
+    expect(end).toHaveBeenCalledOnce();
+    expect((await inboxSnapshot(owner)).suggestions).toMatchObject([
+      { body: "Friday" },
+    ]);
+  } finally {
+    cleanup.resolve();
+  }
+});
+
+test("a delayed idle session never holds up a normal draft or replaces it", async () => {
+  const { tenant, owner, job } = await directDraft();
+  const opening = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  create.mockImplementationOnce(async () => {
+    opening.resolve();
+    await release.promise;
+
+    return { session: { id: "late", end } };
+  });
+
+  const pending = prepareDraft(tenant, job.id);
+  await opening.promise;
+  await runDraft(tenant, job.id);
+  release.resolve();
+  await pending;
+  expect(end).toHaveBeenCalledOnce();
+  expect(sendFirst).not.toHaveBeenCalled();
+  expect((await inboxSnapshot(owner)).suggestions).toMatchObject([
+    { body: "Wednesday" },
+  ]);
+});
+
+test("a follow-up retires the idle session without starting the superseded turn", async () => {
+  const { tenant, incoming, job } = await directDraft();
+  create.mockResolvedValueOnce({ session: { id: "old", end } });
+  await prepareDraft(tenant, job.id);
+  await saveIncoming(tenant, {
+    ...incoming,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  });
+
+  await runDraft(tenant, job.id);
+  expect(attach).toHaveBeenCalledWith("old");
+  expect(end).toHaveBeenCalledOnce();
+  expect(sendFirst).not.toHaveBeenCalled();
+  expect(create).toHaveBeenCalledOnce();
+});
+
+async function failedAdmission(failure: string) {
+  const { tenant, owner, job } = await directDraft();
+  create.mockResolvedValueOnce({ session: { id: "idle", end } });
+  await prepareDraft(tenant, job.id);
+  sendFirst.mockRejectedValueOnce(failure);
+  await runDraft(tenant, job.id);
+
+  return inboxSnapshot(owner);
+}
+
+test("an expired session falls back to one fresh turn", async () => {
+  const result = await failedAdmission("expired");
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(result.suggestions).toMatchObject([{ body: "Wednesday" }]);
+});
+
+test("ambiguous admission never repeats a potentially accepted turn", async () => {
+  const result = await failedAdmission("ambiguous");
+  expect(create).toHaveBeenCalledOnce();
+  expect(result.progress).toMatchObject([{ status: "failed" }]);
 });

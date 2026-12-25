@@ -18,7 +18,7 @@ Use **Conversation details** in the top-right toolbar to review suggestions or o
 
 Under **Reply agent → Automatic drafts**, choose a team, enable drafting, set guidance and select allowed read-only connectors. Each enabled team gets a separate Luna draft for review. Drafting never sends email. Run history is available on the same page.
 
-Instagram waits two seconds before starting automatic drafts. A follow-up supersedes pending work, requests cancellation of active Eve sessions and starts a fresh draft covering the unanswered messages since the last sent reply. The chat shows queued, writing, delayed and failure states for the current team. Earlier attempts cannot publish after a replacement is queued.
+Instagram groups incoming messages for two seconds and prepares an idle Eve session during that window. Drafting starts on schedule even if preparation fails. A follow-up supersedes pending work, requests cancellation of active Eve sessions and starts a fresh draft covering the unanswered messages since the last sent reply. The chat shows queued, writing, delayed and failure states for the current team. Earlier attempts cannot publish after a replacement is queued.
 
 The inbound workflow persists work with each message. A bridge startup failure returns HTTP 503 so senders must retry with the same event ID. Resend imports resume pending work on replay. No scheduled poller or cron secret is required.
 

@@ -33,6 +33,14 @@ A local Eve dev server using a synthetic voucher exchange and the real generatio
 
 Run `pnpm eval eve` with local Gateway credentials for the paid channel comparison. Stop any existing Eve dev server for the checkout first. Run `pnpm --filter @letterdesk/web run test:agent` for the separate prompt and model evaluations. Compare production stream timings by the prewarmed flag. Setup includes authorization and Eve admission. First text measures the first nonempty server delta. Neither includes network transit to the browser.
 
+## Automatic draft startup
+
+Instagram uses the existing two-second grouping window to prepare an idle Eve session in the background after workflow dispatch. The workflow never waits for preparation. The database accepts an idle session only while its run is queued and has no other session. A claim, superseding message or duplicate registration that wins the race causes the unused session to be retired. Each run checks current settings, ownership and the unanswered message before sending. The first message supplies fresh connector permissions. Prepared handles expire for reuse after 90 seconds.
+
+Email goes straight to generation because there is no grouping window. Both paths retire sessions with `waitUntil` so suggestions can be saved while cleanup runs. Successful turns log `Automatic draft timing` with `channel`, `prewarmed`, `admissionMs` and `totalMs`. The timer runs from the first send until the validated model result. It excludes queueing, preparation, final database writes and browser rendering.
+
+Run `pnpm --filter @letterdesk/web run eval eve -t "automatic draft"` for two paid synthetic turns with the local Eve server. One local comparison took 70 ms for ordinary admission and 14 ms with preparation. The corresponding completed replies took 1,187 ms and 1,025 ms from send. Both addressed the two voucher questions. A single pair cannot establish a typical production improvement. Compare production timings within Instagram, since email has no warm-up window.
+
 ## Remaining limits
 
 The server snapshot, grouping and full-text search still scale with mailbox size. The thread list also keeps a row for each matched conversation. Virtualization limits bubble DOM work, while browser scroll height, client memory and offscreen browser find remain finite. Server-side pagination would need coordinated changes to search, settlement and the inbox snapshot.
