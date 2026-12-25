@@ -1,14 +1,10 @@
 import { createHash } from "node:crypto";
 
-import { waitUntil } from "@vercel/functions";
 import { and, eq, sql } from "drizzle-orm";
-import {
-  Client,
-  SessionNotActiveError,
-  ClientSessionStrandedError,
-} from "eve/client";
+import { Client } from "eve/client";
 import { z } from "zod";
 
+import { firstTurn, retireSession } from "@/lib/agent/session";
 import { draftStream, timelineStream } from "@/lib/agent/stream";
 import { AgentUiStream } from "@/lib/agent/ui-stream";
 import { db, scoped } from "@/lib/db";
@@ -320,34 +316,6 @@ export async function POST(req: Request) {
         ? preparedSession(who.tenant, warmKey, prepared)
         : undefined;
 
-    let prewarmed = false;
-
-    async function startTurn() {
-      if (idleId) {
-        const session = client.sessions.attach(idleId);
-        try {
-          // A ticket authorizes only the first delivery, including on retries.
-          const delivery = await session.send(message, {
-            idempotencyKey: "first",
-          });
-
-          prewarmed = true;
-
-          return { session, delivery };
-        } catch (error) {
-          // Only retry errors for which Eve guarantees no accepted delivery.
-          if (
-            !SessionNotActiveError.is(error) &&
-            !ClientSessionStrandedError.is(error)
-          ) {
-            throw error;
-          }
-        }
-      }
-
-      return client.sessions.create({ message });
-    }
-
     const key = "approval:" + JSON.stringify(scope) + ":" + catalogKey;
     const resume =
       decision && who
@@ -365,17 +333,18 @@ export async function POST(req: Request) {
       return fail(403);
     }
 
-    const { session, delivery } = resume
+    const turnResult = resume
       ? await (async () => {
           const session = client.sessions.attach(resume.sessionId);
           if (!decision?.allow) {
             await session.end();
 
-            return { session, delivery: null };
+            return { session, delivery: null, prewarmed: false };
           }
 
           return {
             session,
+            prewarmed: false,
             delivery: await session.respond(
               resume.ids.map((interactionId) => ({
                 interactionId,
@@ -384,7 +353,9 @@ export async function POST(req: Request) {
             ),
           };
         })()
-      : await startTurn();
+      : await firstTurn(client, message, idleId);
+
+    const { session, delivery, prewarmed } = turnResult;
 
     if (!delivery) {
       return Response.json({ reply: "Tool request cancelled." });
@@ -510,7 +481,7 @@ export async function POST(req: Request) {
       } finally {
         if (!waiting) {
           // Let the client unlock the validated result while Eve retires the session.
-          waitUntil(session.end().catch(() => undefined));
+          retireSession(session);
         }
       }
     };
