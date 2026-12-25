@@ -1,5 +1,4 @@
 import { createRouterClient } from "@orpc/server";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
 
@@ -7,6 +6,7 @@ import { Gate } from "@/components/inbox/desk";
 import { Inbox } from "@/components/inbox/live";
 import { InboxPlaceholder } from "@/components/workspace/placeholders";
 import { privateRouter } from "@/lib/api/inbox";
+import { inboxOptions } from "@/lib/inbox/queries";
 import { identity, currentSession } from "@/lib/workspace/session";
 
 export default function Page() {
@@ -30,13 +30,11 @@ async function SessionInbox() {
   }
 
   const cache = new QueryClient();
-  const api = createTanstackQueryUtils(
-    createRouterClient(privateRouter, {
-      context: { who: { ...who, actor: "web:" + who.userId, scopes: [] } },
-    }),
-  );
+  const api = createRouterClient(privateRouter, {
+    context: { who: { ...who, actor: "web:" + who.userId, scopes: [] } },
+  });
 
-  await cache.fetchQuery(api.inbox.queryOptions({ input: undefined }));
+  await cache.fetchInfiniteQuery(inboxOptions(api));
 
   return (
     <Inbox

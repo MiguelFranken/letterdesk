@@ -39,6 +39,7 @@ import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import type { ReplyDraft } from "@/lib/drafts/store";
 import type { Message } from "@/lib/inbox/mail";
 import { displayAddress } from "@/lib/inbox/mail";
+import type { InboxClient, Search } from "@/lib/inbox/queries";
 import { samples } from "@/lib/inbox/samples";
 import type { SettlementChange } from "@/lib/inbox/threads";
 import {
@@ -60,7 +61,9 @@ import { EmptyConversation } from "../conversation/empty";
 import { History } from "../conversation/history";
 import { ConversationBar } from "../conversation/toolbar";
 import { Welcome } from "../workspace/welcome";
+import { ThreadHistory } from "./thread-history";
 import { useInboxPolling } from "./use-polling";
+import { useInboxSocket } from "./use-socket";
 
 function contactLabel(message: Message) {
   if (message.status === "received") {
@@ -126,6 +129,13 @@ export function Desk({
   connected,
   suggestions = [],
   notes = emptyNotes,
+  client,
+  more,
+  openCount,
+  closedCount,
+  onSearch,
+  searching,
+  realtime = false,
   onRevision,
   settle,
   settledIds = emptyIds,
@@ -146,6 +156,13 @@ export function Desk({
   connected: boolean;
   suggestions?: Array<ReplyDraft>;
   notes?: Array<InternalNote>;
+  client?: InboxClient;
+  more?: React.ReactNode;
+  openCount?: number;
+  closedCount?: number;
+  onSearch?: (next: Search) => void;
+  searching?: boolean;
+  realtime?: boolean;
   onRevision?: () => void;
   settledIds?: Array<string>;
   revision?: string;
@@ -208,9 +225,32 @@ export function Desk({
     [groups, mailbox, instagram],
   );
 
+  useEffect(() => {
+    if (!onSearch) {
+      return;
+    }
+
+    const timer = setTimeout(
+      () => {
+        const status =
+          filters.status === "open" || filters.status === "settled"
+            ? filters.status
+            : undefined;
+
+        onSearch({
+          query: query.slice(0, 512),
+          filters: { ...filters, status },
+        });
+      },
+      query ? 180 : 0,
+    );
+
+    return () => clearTimeout(timer);
+  }, [onSearch, query, filters]);
+
   const filtering = Object.values(filters).some(Boolean);
   const matched = useMemo(() => {
-    const results = searchThreads(groups, query);
+    const results = client ? groups : searchThreads(groups, query);
     if (!filtering) {
       return results;
     }
@@ -223,7 +263,7 @@ export function Desk({
         decisions?.records[latest.thread]?.data,
       ),
     );
-  }, [groups, query, filtering, filters, settled, decisions]);
+  }, [client, groups, query, filtering, filters, settled, decisions]);
 
   const { activeThreads, closed } = useMemo(() => {
     const activeThreads: Array<Array<Message>> = [];
@@ -295,8 +335,16 @@ export function Desk({
   const created = pendingMail?.created_at;
   const waiting = importing || (pendingId !== expired && !!pendingId);
   const inboxVisible = usePathname() === "/";
+  const live = useInboxSocket(
+    realtime && inboxVisible && !demo,
+    revision,
+    onRevision,
+  );
+
   const offline = useInboxPolling(
-    inboxVisible && !demo && (connected || waiting) ? revision : undefined,
+    !live && inboxVisible && !demo && (connected || waiting || realtime)
+      ? revision
+      : undefined,
     hasCountdown || importing || (waiting && pendingId !== slowed),
     onRevision,
   );
@@ -376,6 +424,7 @@ export function Desk({
         const ok = await settle({
           thread: id,
           settled: closing,
+          digest: ms[0].digest,
           received: ms.flatMap((m) => (m.status === "received" ? [m.id] : [])),
         });
 
@@ -457,7 +506,13 @@ export function Desk({
             search(value);
             setSearchExpanded(true);
           }}
-          count={activeThreads.length}
+          count={
+            filters.status === "settled"
+              ? (closedCount ?? activeThreads.length)
+              : (openCount ?? activeThreads.length)
+          }
+          settledCount={closedCount}
+          more={more}
           channels={channels}
           names={names}
           filters={filters}
@@ -485,7 +540,7 @@ export function Desk({
           pending={pending}
           active={current?.thread}
           select={open}
-          status={status}
+          status={searching ? "Searching…" : status}
           actions={
             <footer className="shrink-0">
               <div className="flex items-center gap-1 px-3 py-2">
@@ -667,16 +722,31 @@ export function Desk({
         )}
         <div className="conversation-content flex min-h-0 min-w-0 flex-1 flex-col">
           {current ? (
-            <History
-              key={current.thread}
-              editor={account?.name}
-              suggestion={suggestion}
-              attachDraft={attachDraft}
-              canSend={canReply}
-              thread={thread}
-              current={current}
-              notes={threadNotes}
-            />
+            client ? (
+              <ThreadHistory
+                key={current.thread}
+                client={client}
+                names={names}
+                editor={account?.name}
+                suggestion={suggestion}
+                attachDraft={attachDraft}
+                canSend={canReply}
+                thread={thread}
+                current={current}
+                notes={threadNotes}
+              />
+            ) : (
+              <History
+                key={current.thread}
+                editor={account?.name}
+                suggestion={suggestion}
+                attachDraft={attachDraft}
+                canSend={canReply}
+                thread={thread}
+                current={current}
+                notes={threadNotes}
+              />
+            )
           ) : (
             <>
               {collapsed && (
