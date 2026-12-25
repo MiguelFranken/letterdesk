@@ -11,13 +11,43 @@ import { addReplyDraft, lockThread, unanswered } from "./store";
 
 type Context = NonNullable<Awaited<ReturnType<typeof runningDraft>>>;
 
-async function draftReply({ settings, run, userId }: Context) {
+function agentClient(scope: object, zone = "UTC") {
   const baseUrl = process.env.BETTER_AUTH_URL;
   const bearer = process.env.LETTERDESK_EVE_SECRET;
   if (!baseUrl || !bearer || bearer.length < 32) {
     throw Error("Agent unavailable");
   }
 
+  return new Client({
+    baseUrl,
+    auth: { bearer },
+    headers: {
+      "x-letterdesk-zone": zone,
+      "x-letterdesk-scope": JSON.stringify(scope),
+    },
+    redirect: "manual",
+  });
+}
+
+export type Superseded = Pick<typeof draftRuns.$inferSelect, "id" | "session">;
+
+export async function cancelDraft(tenant: string, { id, session }: Superseded) {
+  if (!session) {
+    return;
+  }
+
+  try {
+    const client = agentClient({ tenant, run: id, userId: session.userId });
+    await client.sessions.attach(session.id).cancel({
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // The superseded run already lost its right to publish in Postgres.
+    console.warn("Could not interrupt a superseded draft");
+  }
+}
+
+async function draftReply({ settings, run, userId }: Context) {
   const hasLookup =
     settings.connectorIds.length > 0 &&
     (await list({ tenant: run.tenantId, userId })).some(
@@ -36,16 +66,7 @@ async function draftReply({ settings, run, userId }: Context) {
     expires: Date.now() + 240_000,
   };
 
-  const client = new Client({
-    baseUrl,
-    auth: { bearer },
-    headers: {
-      "x-letterdesk-zone": settings.zone,
-      "x-letterdesk-scope": JSON.stringify(scope),
-    },
-    redirect: "manual",
-  });
-
+  const client = agentClient(scope, settings.zone);
   const { session, delivery } = await client.sessions.create({
     message: JSON.stringify({
       request:
@@ -55,6 +76,21 @@ async function draftReply({ settings, run, userId }: Context) {
   });
 
   try {
+    // A follow-up may have committed while Eve was opening this session.
+    const registered = await scoped(run.tenantId, (tx) =>
+      tx
+        .update(draftRuns)
+        .set({ session: { id: session.id, userId } })
+        .where(and(eq(draftRuns.id, run.id), eq(draftRuns.status, "running")))
+        .returning({ id: draftRuns.id }),
+    );
+
+    if (!registered.length) {
+      await session.cancel({ signal: AbortSignal.timeout(5000) });
+
+      return;
+    }
+
     const result = await delivery.result({
       signal: AbortSignal.timeout(90_000),
     });
@@ -85,7 +121,7 @@ export async function generateDraft(tenant: string, id: string) {
   async function finish(tx: Transaction, status: string) {
     await tx
       .update(draftRuns)
-      .set({ status, finished: new Date() })
+      .set({ status, session: null, finished: new Date() })
       .where(and(eq(draftRuns.id, id), eq(draftRuns.status, "running")));
   }
 
@@ -107,6 +143,10 @@ export async function generateDraft(tenant: string, id: string) {
     }
 
     const text = await draftReply(context);
+    if (!text) {
+      return;
+    }
+
     await scoped(tenant, async (tx) => {
       // Take locks in the same order as inbound processing. A stale run
       // must never replace a newer draft, even if its model finishes last.

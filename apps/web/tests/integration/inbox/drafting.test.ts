@@ -10,10 +10,12 @@ import {
 } from "@/app/actions/review-actions";
 import { POST } from "@/app/api/agent-context/route";
 import { saveDraftSettings } from "@/app/settings/agent/draft-actions";
+import { snapshot } from "@/lib/agent/context";
 import * as memory from "@/lib/agent/memory";
 import { saveChannel, active } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { saveIncoming as storeMail } from "@/lib/inbox/events";
+import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import { environment } from "@/lib/mcp/credentials";
 import { invoke } from "@/lib/mcp/store";
 import { runDraft, deliver } from "@/lib/process";
@@ -35,7 +37,9 @@ async function saveIncoming(...args: Parameters<typeof storeMail>) {
   return work?.drafts ?? [];
 }
 
-const { session, start, create } = vi.hoisted(() => ({
+const { session, start, create, cancel, attach } = vi.hoisted(() => ({
+  cancel: vi.fn<() => Promise<void>>(),
+  attach: vi.fn<(id: string) => void>(),
   session:
     vi.fn<() => Awaited<ReturnType<typeof addMember>> & { name?: string }>(),
   start: vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
@@ -51,7 +55,14 @@ vi.mock("workflow/api", () => ({ start }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn<() => void>() }));
 vi.mock("eve/client", () => ({
   Client: class {
-    sessions = { create };
+    sessions = {
+      create,
+      attach(id: string) {
+        attach(id);
+
+        return { cancel };
+      },
+    };
   },
 }));
 
@@ -93,7 +104,7 @@ async function setup() {
   };
 
   create.mockResolvedValue({
-    session: { end: async () => {} },
+    session: { id: randomUUID(), end: async () => {} },
     delivery: {
       result: async () => ({ status: "completed", reply: "Wednesday" }),
     },
@@ -320,6 +331,8 @@ test("full thread snapshot and selected read tools are bound to an active run", 
   const data = await (await read(false)).json();
   expect(data.profile).toEqual(profile);
   expect(data.exchange).toHaveLength(19);
+  expect(data.exchange[17].awaitingReply).toBe(false);
+  expect(data.exchange[18].awaitingReply).toBe(true);
   expect(data.exchange[0].body).toHaveLength(6100);
   await expect(
     invoke(owner, b.id, b.version, undefined, scope),
@@ -367,6 +380,10 @@ test("model failures leave mail intact and record a failed run", async () => {
   create.mockRejectedValueOnce(Error("offline"));
   const [job] = await saveIncoming(tenant, mail);
   await runDraft(tenant, job.id);
+  expect((await inboxSnapshot(session())).progress).toMatchObject([
+    { status: "failed" },
+  ]);
+
   expect(
     await scoped(tenant, (tx) => tx.select().from(draftRuns)),
   ).toMatchObject([{ status: "failed" }]);
@@ -374,4 +391,89 @@ test("model failures leave mail intact and record a failed run", async () => {
   expect(
     await scoped(tenant, (tx) => tx.select().from(messages)),
   ).toMatchObject([{ status: "received" }]);
+});
+
+test("Instagram bursts interrupt active work and only the complete turn can publish", async () => {
+  const { tenant, owner, team, mail } = await setup();
+  const incoming = {
+    ...mail,
+    recipient: "instagram:123",
+    sender: "instagram:456",
+    messageId: null,
+  };
+
+  const [first] = await saveIncoming(tenant, incoming);
+  const queued = await inboxSnapshot(owner);
+  expect(queued.progress).toMatchObject([{ status: "queued" }]);
+  expect(
+    (await inboxSnapshot({ tenant, team: randomUUID() })).progress,
+  ).toEqual([]);
+
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const id = randomUUID();
+  create.mockResolvedValueOnce({
+    session: { id, end: async () => {} },
+    delivery: {
+      async result() {
+        started.resolve();
+        await finish.promise;
+
+        return { status: "completed", reply: "Stale" };
+      },
+    },
+  });
+
+  const previous = runDraft(tenant, first.id);
+  await started.promise;
+  const running = await inboxSnapshot(owner);
+  expect(running.progress).toMatchObject([{ status: "running" }]);
+  expect(running.revision).not.toBe(queued.revision);
+
+  const next = {
+    ...incoming,
+    id: randomUUID(),
+    text: "How much?",
+    createdAt: new Date().toISOString(),
+  };
+
+  const [second] = await saveIncoming(tenant, next);
+  expect(attach).toHaveBeenCalledWith(id);
+  expect(cancel).toHaveBeenCalledOnce();
+
+  const delayed = {
+    ...incoming,
+    id: randomUUID(),
+    text: "Where?",
+    createdAt: new Date(Date.parse(next.createdAt) - 1000).toISOString(),
+  };
+
+  const [latest] = await saveIncoming(tenant, delayed);
+  expect(await saveIncoming(tenant, delayed)).toEqual([latest]);
+  await runDraft(tenant, second.id);
+  expect(create).toHaveBeenCalledOnce();
+
+  const combined = await inboxSnapshot(owner);
+  const head = combined.messages[0];
+  expect(combined.progress).toMatchObject([
+    { source: head.id, status: "queued" },
+  ]);
+
+  const data = await snapshot(tenant, team, head.thread, true);
+  expect(data?.exchange).toMatchObject([
+    { body: "When?", awaitingReply: true },
+    { body: "Where?", awaitingReply: true },
+    { body: "How much?", awaitingReply: true },
+  ]);
+
+  await runDraft(tenant, latest.id);
+  finish.resolve();
+  await previous;
+  const done = await inboxSnapshot(owner);
+  expect(done.progress).toEqual([]);
+  expect(done.suggestions).toMatchObject([
+    { source: head.id, body: "Wednesday" },
+  ]);
+
+  expect(done.revision).not.toBe(combined.revision);
 });

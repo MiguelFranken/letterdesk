@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -12,6 +13,8 @@ import {
 import { scoped } from "../db";
 import type { Transaction } from "../db";
 import { lockPolicy, policyFor } from "../decisions/store";
+import { cancelDraft } from "../drafts/runner";
+import type { Superseded } from "../drafts/runner";
 import { latestInbound, lockThread } from "../drafts/store";
 import { clearAssessment } from "./settlement";
 import type { inbound } from "./validation";
@@ -64,6 +67,7 @@ type Context = {
   message: Source;
   first: boolean;
   work: InboxWork;
+  superseded: Array<Superseded>;
 };
 
 type Handler = (context: Context) => Promise<void>;
@@ -115,7 +119,14 @@ async function draftTarget(tx: Transaction, { thread, source }: Source) {
   }
 }
 
-async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
+async function prepareDrafts({
+  tx,
+  tenantId,
+  message,
+  first,
+  work,
+  superseded,
+}: Context) {
   const { thread, source } = message;
   const target = first ? source : await draftTarget(tx, message);
   if (!target) {
@@ -124,7 +135,7 @@ async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
 
   if (!first) {
     // Revoke tool access and publication rights before queuing the replacement.
-    await tx
+    const previous = await tx
       .update(draftRuns)
       .set({ status: "skipped", finished: new Date() })
       .where(
@@ -132,8 +143,10 @@ async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
           eq(draftRuns.thread, thread),
           inArray(draftRuns.status, ["queued", "running"]),
         ),
-      );
+      )
+      .returning({ id: draftRuns.id, session: draftRuns.session });
 
+    superseded.push(...previous);
     await tx.delete(drafts).where(eq(drafts.thread, thread));
   }
 
@@ -197,7 +210,8 @@ async function prepareDecisions({
 
 /** Thread only within the same pair of mailboxes. Deduplicate in the same statement. */
 export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
-  return scoped(tenant, async (database) => {
+  const superseded: Array<Superseded> = [];
+  const work = await scoped(tenant, async (database) => {
     const direct = m.recipient.startsWith("instagram:");
     if (direct) {
       // Serialize the first two DMs even before a thread UUID exists.
@@ -267,6 +281,7 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
       message: added,
       first,
       work: { drafts: [] },
+      superseded,
     };
 
     if (first) {
@@ -277,4 +292,13 @@ export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
 
     return context.work;
   });
+
+  // Never cancel a session if the incoming transaction rolls back.
+  for (const previous of superseded) {
+    if (previous.session) {
+      waitUntil(cancelDraft(tenant, previous));
+    }
+  }
+
+  return work;
 }
