@@ -20,11 +20,7 @@ export async function lockThread(
   );
 }
 
-export async function unanswered(
-  tx: Transaction,
-  thread: string,
-  source: string,
-) {
+export async function latestInbound(tx: Transaction, thread: string) {
   const [last] = await tx
     .select({ id: messages.id, status: messages.status })
     .from(messages)
@@ -32,7 +28,15 @@ export async function unanswered(
     .orderBy(desc(messages.created_at), desc(messages.id))
     .limit(1);
 
-  return last?.id === source && last.status === "received";
+  return last?.status === "received" ? last.id : undefined;
+}
+
+export async function unanswered(
+  tx: Transaction,
+  thread: string,
+  source: string,
+) {
+  return (await latestInbound(tx, thread)) === source;
 }
 
 // A suggestion is never mail. Callers may only add one for the latest unanswered message.

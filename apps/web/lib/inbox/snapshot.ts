@@ -9,6 +9,7 @@ import { readVersion } from "@/lib/realtime/version";
 import { drafts, mcpConnectors } from "@letterdesk/database/schema";
 
 import { catalog } from "../decisions/store";
+import { draftProgress } from "../drafts/progress";
 import { displayAddress } from "./mail";
 import { previews } from "./pages";
 import type { ListInput } from "./pages";
@@ -18,53 +19,62 @@ export async function inboxSnapshot(
   who: { tenant: string; team: string },
   input: ListInput = { page: 0, filters: {}, query: "" },
 ) {
-  const [page, revision, channel, direct, servers, suggestions, decisions] =
-    await scoped(
-      who.tenant,
-      async (database) => {
-        const page = await previews(database, input);
-        const threads = page.rows.map((row) => row.thread);
+  const [
+    page,
+    revision,
+    channel,
+    direct,
+    servers,
+    suggestions,
+    decisions,
+    progress,
+  ] = await scoped(
+    who.tenant,
+    async (database) => {
+      const page = await previews(database, input);
+      const threads = page.rows.map((row) => row.thread);
 
-        return [
-          page,
-          await readVersion(database, who),
-          await readChannel(who.tenant, database),
-          await instagram.readChannel(who.tenant, database),
-          await database
-            .select({
-              id: mcpConnectors.id,
-              name: mcpConnectors.name,
-              status: mcpConnectors.status,
-            })
-            .from(mcpConnectors)
-            .where(
-              and(
-                eq(mcpConnectors.environment, environment()),
-                eq(mcpConnectors.provider, "connect"),
-                inArray(mcpConnectors.status, [
-                  "connected",
-                  "reauthorization-required",
-                ]),
-              ),
+      return [
+        page,
+        await readVersion(database, who),
+        await readChannel(who.tenant, database),
+        await instagram.readChannel(who.tenant, database),
+        await database
+          .select({
+            id: mcpConnectors.id,
+            name: mcpConnectors.name,
+            status: mcpConnectors.status,
+          })
+          .from(mcpConnectors)
+          .where(
+            and(
+              eq(mcpConnectors.environment, environment()),
+              eq(mcpConnectors.provider, "connect"),
+              inArray(mcpConnectors.status, [
+                "connected",
+                "reauthorization-required",
+              ]),
             ),
-          await database
-            .select({
-              id: drafts.id,
-              source: drafts.source,
-              thread: drafts.thread,
-              body: drafts.body,
-              editedBy: drafts.editedBy,
-              version: drafts.version,
-            })
-            .from(drafts)
-            .where(
-              and(eq(drafts.teamId, who.team), inArray(drafts.thread, threads)),
-            ),
-          await catalog(database, threads),
-        ] as const;
-      },
-      "snapshot",
-    );
+          ),
+        await database
+          .select({
+            id: drafts.id,
+            source: drafts.source,
+            thread: drafts.thread,
+            body: drafts.body,
+            editedBy: drafts.editedBy,
+            version: drafts.version,
+          })
+          .from(drafts)
+          .where(
+            and(eq(drafts.teamId, who.team), inArray(drafts.thread, threads)),
+          ),
+        await catalog(database, threads),
+        await draftProgress(database, who.team, threads),
+      ] as const;
+    },
+    "snapshot",
+  );
 
   const { rows, openCount, closedCount, nextPage } = page;
   const { names, pictures } = await inboxProfiles(
@@ -85,6 +95,7 @@ export async function inboxSnapshot(
       ? instagramAddress(direct.config.accountId)
       : undefined,
     suggestions,
+    progress,
     decisions,
     revision,
     realtime: Boolean(process.env.REDIS_URL),

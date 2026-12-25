@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { sleep } from "workflow";
 import { z } from "zod";
 
 import { messages } from "@letterdesk/database/schema";
@@ -29,14 +30,27 @@ export async function receive(tenant: string, version: string, id: string) {
   }
 }
 
-export async function processInbox(tenant: string, work: InboxWork) {
+export async function processInbox(
+  tenant: string,
+  work: InboxWork,
+  direct = false,
+) {
   "use workflow";
 
   const { assessment, drafts } = work;
+
+  async function draftBurst() {
+    if (direct && drafts.length) {
+      await sleep("2s");
+    }
+
+    await Promise.all(drafts.map((draft) => runDraft(tenant, draft.id)));
+  }
+
   await Promise.all([
     assessment &&
       checkConversation(tenant, assessment.thread, assessment.source),
-    ...drafts.map((draft) => runDraft(tenant, draft.id)),
+    draftBurst(),
   ]);
 }
 

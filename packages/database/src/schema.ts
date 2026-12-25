@@ -327,6 +327,8 @@ export const draftRuns = pgTable(
     ...teamScope(),
     id: uuid().defaultRandom().primaryKey(),
     settingsId: uuid("settings_id").notNull(),
+    // A delayed webhook can belong to a burst whose newest message is already stored.
+    target: uuid(),
     version: uuid().notNull(),
     source: uuid().notNull(),
     thread: uuid().notNull(),

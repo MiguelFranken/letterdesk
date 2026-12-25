@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import {
@@ -12,7 +12,7 @@ import {
 import { scoped } from "../db";
 import type { Transaction } from "../db";
 import { lockPolicy, policyFor } from "../decisions/store";
-import { lockThread, unanswered } from "../drafts/store";
+import { latestInbound, lockThread } from "../drafts/store";
 import { clearAssessment } from "./settlement";
 import type { inbound } from "./validation";
 
@@ -90,12 +90,49 @@ async function prepareFollowUp(context: Context) {
   await prepareDecisions(context);
 }
 
+// Webhooks can arrive out of order or share a timestamp. Preserve the
+// provider message as the replay key but draft against the newest DM.
+async function draftTarget(tx: Transaction, { thread, source }: Source) {
+  const latest = await latestInbound(tx, thread);
+  if (!latest || latest === source) {
+    return latest;
+  }
+
+  const [incoming] = await tx
+    .select({
+      recipient: messages.recipient,
+      answered: sql<boolean>`exists (
+      select 1 from workspace_messages reply
+      where reply.thread = ${messages.thread} and reply.status in ('sent', 'pending')
+        and (reply.created_at, reply.id) > (${messages.created_at}, ${messages.id})
+    )`,
+    })
+    .from(messages)
+    .where(eq(messages.id, source));
+
+  if (incoming.recipient.startsWith("instagram:") && !incoming.answered) {
+    return latest;
+  }
+}
+
 async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
   const { thread, source } = message;
+  const target = first ? source : await draftTarget(tx, message);
+  if (!target) {
+    return;
+  }
+
   if (!first) {
-    if (!(await unanswered(tx, thread, source))) {
-      return;
-    }
+    // Revoke tool access and publication rights before queuing the replacement.
+    await tx
+      .update(draftRuns)
+      .set({ status: "skipped", finished: new Date() })
+      .where(
+        and(
+          eq(draftRuns.thread, thread),
+          inArray(draftRuns.status, ["queued", "running"]),
+        ),
+      );
 
     await tx.delete(drafts).where(eq(drafts.thread, thread));
   }
@@ -113,7 +150,12 @@ async function prepareDrafts({ tx, tenantId, message, first, work }: Context) {
     work.drafts = await tx
       .insert(draftRuns)
       .values(
-        enabled.map((settings) => ({ tenantId, ...message, ...settings })),
+        enabled.map((settings) => ({
+          tenantId,
+          ...message,
+          target,
+          ...settings,
+        })),
       )
       .returning({ id: draftRuns.id });
   }

@@ -65,10 +65,13 @@ export async function snapshot(
     return null;
   }
 
+  const lastReply = rows.findLastIndex((row) => row.status === "sent");
+
   return {
     profile,
     memory: await memory,
-    exchange: rows.map(({ subject, body, status, created_at }) => ({
+    exchange: rows.map(({ subject, body, status, created_at }, index) => ({
+      awaitingReply: index > lastReply && status === "received",
       subject,
       body,
       at: created_at,

@@ -7,7 +7,7 @@ import { scoped } from "../db";
 import type { Transaction } from "../db";
 import { list } from "../mcp/store";
 import { runningDraft } from "./scope";
-import { addReplyDraft, unanswered } from "./store";
+import { addReplyDraft, lockThread, unanswered } from "./store";
 
 type Context = NonNullable<Awaited<ReturnType<typeof runningDraft>>>;
 
@@ -48,7 +48,8 @@ async function draftReply({ settings, run, userId }: Context) {
 
   const { session, delivery } = await client.sessions.create({
     message: JSON.stringify({
-      request: "Draft a reply using the entire exchange.",
+      request:
+        "Write one reply covering every outstanding request across all messages marked awaitingReply. Use the entire exchange for context.",
       guidance: settings.instructions,
     }),
   });
@@ -85,13 +86,16 @@ export async function generateDraft(tenant: string, id: string) {
     await tx
       .update(draftRuns)
       .set({ status, finished: new Date() })
-      .where(eq(draftRuns.id, id));
+      .where(and(eq(draftRuns.id, id), eq(draftRuns.status, "running")));
   }
 
   try {
     const context = await scoped(tenant, async (tx) => {
       const row = await runningDraft(tx, id);
-      if (row && (await unanswered(tx, row.run.thread, row.run.source))) {
+      if (
+        row &&
+        (await unanswered(tx, row.run.thread, row.run.target ?? row.run.source))
+      ) {
         return row;
       }
 
@@ -104,6 +108,9 @@ export async function generateDraft(tenant: string, id: string) {
 
     const text = await draftReply(context);
     await scoped(tenant, async (tx) => {
+      // Take locks in the same order as inbound processing. A stale run
+      // must never replace a newer draft, even if its model finishes last.
+      await lockThread(tx, tenant, context.run.thread);
       const current = await runningDraft(tx, id);
       if (!current) {
         return finish(tx, "skipped");
@@ -115,7 +122,7 @@ export async function generateDraft(tenant: string, id: string) {
         tenant,
         teamId,
         thread,
-        source,
+        current.run.target ?? source,
         text,
       );
 

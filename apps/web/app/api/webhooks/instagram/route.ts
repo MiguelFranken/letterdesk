@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     const work = await saveIncoming(tenant, message);
     if (work && (work.assessment || work.drafts.length)) {
       try {
-        await start(processInbox, [tenant, work]);
+        await start(processInbox, [tenant, work, true]);
       } catch {
         return new Response(null, { status: 503 });
       }
