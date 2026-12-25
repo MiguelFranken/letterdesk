@@ -55,6 +55,7 @@ export type SettlementChange = {
   thread: string;
   settled: boolean;
   received: Array<string>;
+  digest?: string;
 };
 
 export function confirmSettlement<
@@ -65,7 +66,15 @@ export function confirmSettlement<
     return snapshot;
   }
 
-  // A poll may already have delivered a new reply while the action ran.
+  // The list carries the complete received digest, even for paged history.
+  if (change.digest) {
+    const current = snapshot.messages.find((m) => m.thread === thread);
+    if (current?.digest !== change.digest) {
+      return snapshot;
+    }
+  }
+
+  // A new reply may already have arrived while the action ran.
   const expected = new Set(received);
   for (const message of snapshot.messages) {
     if (message.thread === thread && message.status === "received") {
