@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       );
 
       if (status === "connected") {
-        revalidatePath("/");
+        revalidatePath("/inbox");
       }
     } catch {
       // Neither OAuth parameters nor provider errors belong in the redirect.

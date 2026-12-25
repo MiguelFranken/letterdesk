@@ -139,6 +139,19 @@ test("registration requires a confirmed address before onboarding and sign-out r
 
   expect(logout.ok).toBe(true);
   expect(await identity()).toBeNull();
+  const expired = await rpc(
+    new Request(origin + "/api/rpc/inbox", {
+      method: "POST",
+      headers: { origin },
+    }),
+  );
+
+  expect(expired.status).toBe(401);
+  const redirect = { digest: expect.stringContaining(";/login;") };
+  await expect(changeTeam(invite)).rejects.toMatchObject(redirect);
+  await expect(
+    onboard({ mode: "create", name: "Support" }),
+  ).rejects.toMatchObject(redirect);
 });
 
 test("auth endpoints reject unlisted flows and invalid signup names before sending mail", async () => {

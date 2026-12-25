@@ -13,6 +13,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 
@@ -40,7 +41,7 @@ function createAuth() {
         allowUnauthenticatedClientRegistration: true,
         storeTokens: { hash: tokenHash },
         postLogin: {
-          page: "/",
+          page: "/inbox",
           shouldRedirect: () => false,
           consentReferenceId: async ({ user }) => {
             const member = await membershipFor(user.id);
@@ -121,7 +122,8 @@ export const identity = cache(async function identity() {
 export async function requireIdentity() {
   const who = await identity();
   if (!who) {
-    throw Error("Sign in required");
+    // Redirecting to the already mounted inbox can leave its cached UI visible.
+    redirect("/login");
   }
 
   return who;

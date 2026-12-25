@@ -94,18 +94,22 @@ function useInstagramExpiry(received?: string) {
   return !!received && expired === received;
 }
 
+export function SampleInbox({ exit }: { exit: () => void }) {
+  return (
+    <Desk
+      demo
+      messages={samples}
+      connected={false}
+      webhook={false}
+      exit={exit}
+    />
+  );
+}
+
 export function Gate({ person }: { person?: { name: string; email: string } }) {
   const [demo, setDemo] = useState(false);
   if (demo) {
-    return (
-      <Desk
-        demo
-        messages={samples}
-        connected={false}
-        webhook={false}
-        exit={() => setDemo(false)}
-      />
-    );
+    return <SampleInbox exit={() => setDemo(false)} />;
   }
 
   return <Welcome person={person} demo={() => setDemo(true)} />;
@@ -335,7 +339,7 @@ export function Desk({
   );
 
   const importing = note.startsWith("Importing");
-  const inboxVisible = usePathname() === "/";
+  const inboxVisible = usePathname() === "/inbox";
   const connection = useInboxSocket(
     inboxVisible && !demo && !!revision,
     realtime,
@@ -620,7 +624,7 @@ export function Desk({
                         }).catch(() => null);
 
                         if (res?.ok) {
-                          window.location.replace("/");
+                          window.location.replace("/login");
                         } else {
                           notify("Sign out failed. Try again.");
                         }

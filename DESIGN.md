@@ -2,7 +2,7 @@
 
 ## Screen inventory
 
-The single App Router page selects the workspace gate or authenticated mailbox. The sample inbox renders the same mailbox with in-memory content. Keep authentication, authorization and delivery in the existing server actions.
+The public homepage lives at `/`. The workspace gate at `/login` handles sign-in and onboarding. The authenticated mailbox lives at `/inbox` and stays mounted behind Settings. The sample inbox renders the same mailbox with in-memory content. Keep authentication, authorization and delivery in the existing server actions.
 
 | Area           | States and interaction                                                                              |
 | -------------- | --------------------------------------------------------------------------------------------------- |

@@ -3,7 +3,18 @@ import { identity } from "@/lib/workspace/session";
 
 export async function GET(req: Request) {
   const who = await identity();
-  if (!who?.owner) {
+  if (!who) {
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: "/login",
+        "referrer-policy": "no-referrer",
+        "cache-control": "no-store",
+      },
+    });
+  }
+
+  if (!who.owner) {
     return new Response(null, { status: 403 });
   }
 

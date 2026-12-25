@@ -45,6 +45,12 @@ export function Approval({
         },
       );
 
+      if (!login && res.status === 401) {
+        location.replace("/oauth/login" + location.search);
+
+        return;
+      }
+
       const body = z.object({ url: z.string() }).parse(await res.json());
       if (!res.ok || !body.url) {
         throw Error();

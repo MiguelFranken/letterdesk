@@ -46,7 +46,7 @@ export default function SettingsDialog({
       onOpenChange={(open) => {
         // Let a native child dialog handle its own Escape or backdrop click.
         if (!open && !document.querySelector("dialog:modal")) {
-          router.replace("/", { scroll: false });
+          router.replace("/inbox", { scroll: false });
         }
       }}
     >

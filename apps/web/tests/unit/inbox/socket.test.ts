@@ -36,7 +36,7 @@ function TestInbox(available = true) {
 
   const page = Object.assign(new EventTarget(), { hidden: false });
   const window = Object.assign(new EventTarget(), { WebSocket: Socket });
-  const reload = vi.fn<() => void>();
+  const replace = vi.fn<(url: string) => void>();
   const fetch = vi.fn<() => void>();
   vi.stubGlobal("document", page);
   vi.stubGlobal("window", window);
@@ -45,17 +45,17 @@ function TestInbox(available = true) {
   vi.stubGlobal("location", {
     href: "https://example.org/",
     protocol: "https:",
-    reload,
+    replace,
   });
 
   const refresh = vi.fn<() => void>();
   useInboxSocket(true, available, "a".repeat(64), refresh);
 
-  return { page, window, sockets, reload, refresh, fetch };
+  return { page, window, sockets, replace, refresh, fetch };
 }
 
 test("only changes or a mismatched revision trigger a socket refresh", () => {
-  const { sockets, refresh, fetch, reload } = TestInbox();
+  const { sockets, refresh, fetch, replace } = TestInbox();
   const [first] = sockets;
   expect(first.url.href).toBe("wss://example.org/api/ws");
   first.onmessage?.({ data: "a".repeat(64) });
@@ -70,7 +70,7 @@ test("only changes or a mismatched revision trigger a socket refresh", () => {
   sockets[1].onmessage?.({ data: "b".repeat(64) });
   expect(refresh).toHaveBeenCalledTimes(2);
   sockets[1].onclose?.({ code: 4001 });
-  expect(reload).toHaveBeenCalledOnce();
+  expect(replace).toHaveBeenCalledWith("/login");
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -98,4 +98,12 @@ test("without Redis, focus allows catch-up without a recurring request", () => {
   window.dispatchEvent(new Event("focus"));
   expect(refresh).toHaveBeenCalledOnce();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("returning from idle checks the inbox once even without live updates", () => {
+  const { window, refresh } = TestInbox(false);
+  vi.advanceTimersByTime(300_000);
+  window.dispatchEvent(new Event("pointerdown"));
+  window.dispatchEvent(new Event("keydown"));
+  expect(refresh).toHaveBeenCalledOnce();
 });

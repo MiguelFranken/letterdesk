@@ -29,7 +29,7 @@ import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { policyFor } from "@/lib/decisions/store";
 import { list } from "@/lib/mcp/store";
-import { identity } from "@/lib/workspace/session";
+import { requireIdentity } from "@/lib/workspace/session";
 import { roster, teamGroups } from "@/lib/workspace/teams";
 import {
   draftSettings,
@@ -44,10 +44,7 @@ export default async function Settings({
   params: Promise<{ section: string }>;
   searchParams: Promise<{ mcp?: string; channel?: string; instagram?: string }>;
 }) {
-  const who = await identity();
-  if (!who) {
-    redirect("/");
-  }
+  const who = await requireIdentity();
 
   const { section } = await params;
   if (section === "automations") {

@@ -56,7 +56,7 @@ export async function disconnectInstagram(version: string) {
 
   const status = await disconnect(who.tenant, version);
   revalidatePath("/settings", "layout");
-  revalidatePath("/");
+  revalidatePath("/inbox");
   redirect(settingsPath + "&instagram=" + status);
 }
 
@@ -100,7 +100,7 @@ export async function renameChannel(
   }
 
   revalidatePath("/settings", "layout");
-  revalidatePath("/");
+  revalidatePath("/inbox");
 
   return updated.name;
 }
@@ -114,7 +114,7 @@ export async function configure(form: FormData) {
   const version = await writeChannel(who.tenant, form);
   if (version) {
     revalidatePath("/settings", "layout");
-    revalidatePath("/");
+    revalidatePath("/inbox");
   }
 
   return version;

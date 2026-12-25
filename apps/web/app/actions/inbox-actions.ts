@@ -30,7 +30,7 @@ export async function reply(
     { team, draft: z.string().max(30_000).optional().parse(original) },
   );
 
-  revalidatePath("/");
+  revalidatePath("/inbox");
 }
 
 export async function setSettled(input: unknown) {
@@ -44,7 +44,7 @@ export async function setSettled(input: unknown) {
 
   const digest = expected ?? receivedDigest(received);
   const ok = await settle(tenant, thread, settled, digest);
-  revalidatePath("/");
+  revalidatePath("/inbox");
 
   return ok;
 }
@@ -68,7 +68,7 @@ export async function addNote(input: unknown) {
     await tx.insert(notes).values({ ...data, tenantId: tenant, author: name });
   });
 
-  revalidatePath("/");
+  revalidatePath("/inbox");
 }
 
 export async function cancelAutoSettlement(source: string, deadline: string) {
