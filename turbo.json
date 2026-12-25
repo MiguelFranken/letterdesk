@@ -14,6 +14,7 @@
         "BETTER_AUTH_*",
         "CONNECTOR_*",
         "LETTERDESK_*",
+        "REDIS_URL",
         "RESEND_API_KEY",
         "PORT"
       ]
@@ -35,15 +36,27 @@
     },
     "test:integration": {
       "cache": false,
-      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+      "passThroughEnv": [
+        "DOCKER_*",
+        "TESTCONTAINERS_*",
+        "LETTERDESK_TEST_REDIS_URL"
+      ]
     },
     "test:coverage": {
       "cache": false,
-      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+      "passThroughEnv": [
+        "DOCKER_*",
+        "TESTCONTAINERS_*",
+        "LETTERDESK_TEST_REDIS_URL"
+      ]
     },
     "test": {
       "cache": false,
-      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+      "passThroughEnv": [
+        "DOCKER_*",
+        "TESTCONTAINERS_*",
+        "LETTERDESK_TEST_REDIS_URL"
+      ]
     }
   },
   "globalPassThroughEnv": ["NEXT_TELEMETRY_DISABLED"]

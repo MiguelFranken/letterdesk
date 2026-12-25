@@ -32,6 +32,8 @@ export function MailList({
   query,
   search,
   count,
+  settledCount,
+  more,
   threads,
   closed,
   expanded,
@@ -52,6 +54,8 @@ export function MailList({
   query: string;
   search: (value: string) => void;
   count: number;
+  settledCount?: number;
+  more?: React.ReactNode;
   threads: Array<Array<Message>>;
   closed: Array<Array<Message>>;
   expanded: boolean;
@@ -196,6 +200,7 @@ export function MailList({
                 : "No conversations yet"}
           </div>
         )}
+        {more}
       </nav>
       {!filters.status && (
         <Collapsible
@@ -204,7 +209,10 @@ export function MailList({
           className="shrink-0 border-y"
         >
           <CollapsibleTrigger className="group flex h-11 w-full items-center gap-2 px-4 text-ui font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2">
-            Settled<span className="ml-auto tabular-nums">{closed.length}</span>
+            Settled
+            <span className="ml-auto tabular-nums">
+              {settledCount ?? closed.length}
+            </span>
             <ChevronRight
               aria-hidden
               size={15}
@@ -243,6 +251,7 @@ const ThreadPreview = memo(function ThreadPreview({
   done: boolean;
 }) {
   const latest = ms[0];
+  const total = latest.total ?? ms.length;
   const scheduled = scheduledMessage(ms);
   const incoming = ms.find((m) => m.status === "received");
   const sender =
@@ -277,9 +286,9 @@ const ThreadPreview = memo(function ThreadPreview({
             <span className="truncate text-sm leading-5 font-semibold tracking-tight">
               {latest.subject || "(No subject)"}
             </span>
-            {ms.length > 1 && (
+            {total > 1 && (
               <span className="shrink-0 rounded bg-foreground/5 px-1 text-[11px] leading-4 text-muted-foreground tabular-nums">
-                {ms.length}
+                {total}
               </span>
             )}
           </span>

@@ -212,6 +212,7 @@ const VirtualEntries = memo(function VirtualEntries({
 });
 
 export const History = memo(function History({
+  earlier,
   attachDraft,
   suggestion,
   editor,
@@ -220,6 +221,7 @@ export const History = memo(function History({
   current,
   thread,
 }: {
+  earlier?: React.ReactNode;
   editor?: string;
   attachDraft: AttachDraft;
   suggestion?: ReplyDraft;
@@ -254,6 +256,7 @@ export const History = memo(function History({
           className="history-viewport focus-visible:-outline-offset-2"
         >
           <MessageScrollerContent className="composer-log gap-5 px-3 pt-5 pb-6 sm:px-8 lg:px-12">
+            {earlier}
             {entries.length > 60 ? (
               <VirtualEntries entries={entries} viewport={viewport} />
             ) : (

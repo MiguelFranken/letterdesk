@@ -63,6 +63,14 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "drizzle": {
+      "commit": "fc08ea0691a9d09168dbc2921c24ab279fb929b6",
+      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9",
+      "ref": "beta",
+      "skillPath": "drizzle-kit/skills/drizzle/SKILL.md",
+      "source": "drizzle-team/drizzle-orm",
+      "sourceType": "github"
+    },
     "emil-design-eng": {
       "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
       "computedHash": "04a0079d8c7ffa2223872da7ec4422608ceefa5e07b714355ed9b7000c028b3d",
@@ -131,6 +139,13 @@
       "computedHash": "5a0abd703e9dbe3fa2da28e839097454bafeaac60a6d804be372af5c92f72768",
       "skillPath": "skills/mobile-native/SKILL.md",
       "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "neon": {
+      "commit": "5f2ade383126f871c904c69c166b07026709302a",
+      "computedHash": "aa3065bea776168b4f8cd7fcdc02c1639cd217f82b132a2694aed3f409734c47",
+      "skillPath": "skills/neon/SKILL.md",
+      "source": "neondatabase/agent-skills",
       "sourceType": "github"
     },
     "orpc": {

@@ -2,20 +2,19 @@
 
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { RouterClient } from "@orpc/server";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import {
   HydrationBoundary,
   QueryClientProvider,
   QueryClient,
   useQueryClient,
-  useSuspenseQuery,
+  useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
 import type { DehydratedState } from "@tanstack/react-query";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo, useTransition } from "react";
 
 import { setSettled } from "@/app/actions/inbox-actions";
-import type { privateRouter } from "@/lib/api/inbox";
+import { inboxOptions, initialSearch } from "@/lib/inbox/queries";
+import type { InboxClient, Search } from "@/lib/inbox/queries";
 import { confirmSettlement } from "@/lib/inbox/threads";
 import type { SettlementChange } from "@/lib/inbox/threads";
 
@@ -42,46 +41,128 @@ export function Inbox({
 }
 
 function LiveInbox({ account }: { account: Account }) {
-  const [api] = useState(() => {
-    const client: RouterClient<typeof privateRouter> = createORPCClient(
+  const [client] = useState<InboxClient>(() =>
+    createORPCClient(
       new RPCLink({ origin: () => location.origin, url: "/api/rpc" }),
+    ),
+  );
+
+  const [search, setSearch] = useState(initialSearch);
+  const [searching, transition] = useTransition();
+  const cache = useQueryClient();
+  const options = inboxOptions(client, search);
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isRefetchError,
+    isFetchNextPageError,
+  } = useSuspenseInfiniteQuery(options);
+
+  const first = data.pages[0];
+  const visible = useMemo(() => {
+    const { pages } = data;
+    // A new arrival can shift offset boundaries during "load more".
+    const messages = new Map(
+      pages.flatMap((page) =>
+        page.messages.map((message) => [message.id, message] as const),
+      ),
     );
 
-    return createTanstackQueryUtils(client);
-  });
+    return {
+      messages: Array.from(messages.values()),
+      suggestions: pages.flatMap((page) => page.suggestions),
+      settledIds: pages.flatMap((page) => page.settledIds),
+      names: Object.fromEntries(
+        pages.flatMap((page) => Object.entries(page.names)),
+      ),
+      decisions: {
+        ...first.decisions,
+        records: Object.fromEntries(
+          pages.flatMap((page) => Object.entries(page.decisions.records)),
+        ),
+      },
+    };
+  }, [data, first]);
 
-  const cache = useQueryClient();
-  const options = api.inbox.queryOptions({
-    input: undefined,
-    staleTime: Infinity,
-  });
+  const filter = useCallback((next: Search) => {
+    transition(() => setSearch(next));
+  }, []);
 
-  const { data, refetch } = useSuspenseQuery(options);
+  const refresh = useMemo(() => {
+    let refreshing = false;
+    let queued = false;
+
+    async function reconcile() {
+      refreshing = true;
+      try {
+        do {
+          queued = false;
+          await cache.invalidateQueries({ queryKey: ["inbox"] });
+        } while (queued);
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    return () => {
+      // Finish the current read even under sustained traffic. A later commit
+      // needs one more snapshot because it may have missed that read.
+      if (refreshing) {
+        queued = true;
+      } else {
+        void reconcile();
+      }
+    };
+  }, [cache]);
 
   async function settle(change: SettlementChange) {
     if (!(await setSettled(change))) {
       return false;
     }
 
-    // Hydration applies the refreshed route after commit. Bridge that gap
-    // before React drops the preview, without masking the newer snapshot.
     const { queryKey } = options;
     await cache.cancelQueries({ queryKey });
     cache.setQueryData(
       queryKey,
-      (snapshot) => snapshot && confirmSettlement(snapshot, change),
-      { updatedAt: cache.getQueryState(queryKey)?.dataUpdatedAt },
+      (snapshot) =>
+        snapshot && {
+          ...snapshot,
+          pages: snapshot.pages.map((page) => confirmSettlement(page, change)),
+        },
     );
+
+    refresh();
 
     return true;
   }
 
-  const refresh = useCallback(() => {
-    // A second revision check must not cancel a slow inbox download.
-    void refetch({ cancelRefetch: false });
-  }, [refetch]);
-
   return (
-    <Desk {...data} account={account} onRevision={refresh} settle={settle} />
+    <Desk
+      {...first}
+      {...visible}
+      retryRevision={isRefetchError}
+      client={client}
+      onSearch={filter}
+      searching={searching}
+      more={
+        hasNextPage && (
+          <button
+            type="button"
+            className="w-full rounded-lg py-3 text-ui text-muted-foreground hover:bg-selected"
+            disabled={isFetching}
+            onClick={() => void fetchNextPage()}
+          >
+            {isFetchNextPageError
+              ? "Retry loading conversations"
+              : "Load more conversations"}
+          </button>
+        )
+      }
+      account={account}
+      onRevision={refresh}
+      settle={settle}
+    />
   );
 }

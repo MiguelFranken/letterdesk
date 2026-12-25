@@ -9,9 +9,9 @@ import {
 import { GET as revision } from "@/app/api/inbox/revision/route";
 import { checkConversation } from "@/lib/check-conversation";
 import { scoped } from "@/lib/db";
-import { catalog, metadata, saveMetadata } from "@/lib/decisions/store";
+import { metadata, saveMetadata } from "@/lib/decisions/store";
 import { saveIncoming } from "@/lib/inbox/events";
-import { inboxRevision } from "@/lib/inbox/revision";
+import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import { defaults } from "@letterdesk/database/policy";
 import type { Policy } from "@letterdesk/database/policy";
 import { messages, teams } from "@letterdesk/database/schema";
@@ -92,11 +92,12 @@ const answers = {
   priority: { type: "choice", choice: "high" },
 };
 
-test("first mail is classified once and suggestions and overrides reach the polling digest", async () => {
+test("first mail is classified once and suggestions and overrides advance the inbox version", async () => {
   const { tenant, topic, mail, first, read, run } = await setup();
   const retry = await saveIncoming(tenant, mail);
   expect(retry?.assessment).toEqual({ thread: first.thread, source: first.id });
 
+  const before = await (await revision()).text();
   decide.mockResolvedValueOnce({ answers });
   await Promise.all([run(), run()]);
   expect(decide).toHaveBeenCalledOnce();
@@ -104,10 +105,10 @@ test("first mail is classified once and suggestions and overrides reach the poll
   expect(initial.data.topic?.value).toBe(topic);
   expect(initial.data.priority?.suggestion?.value).toBe("high");
 
-  const snapshot = await scoped(tenant, catalog);
-  expect(await (await revision()).text()).toBe(
-    inboxRevision([first], [], [], snapshot),
-  );
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
+  const snapshot = await inboxSnapshot(identity());
+  expect(snapshot.revision).not.toBe(before);
+  expect(await (await revision()).text()).toBe(snapshot.revision);
 
   const edit = {
     thread: first.thread,

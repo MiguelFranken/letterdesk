@@ -27,3 +27,4 @@ GRANT SELECT, INSERT, UPDATE ON decision_policies, decision_jobs, thread_decisio
 GRANT SELECT, INSERT ON decision_history TO letterdesk_runtime;
 GRANT SELECT, INSERT, DELETE ON instagram_routes TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON instagram_profiles TO letterdesk_runtime;
+GRANT SELECT, INSERT, UPDATE ON inbox_versions TO letterdesk_runtime;

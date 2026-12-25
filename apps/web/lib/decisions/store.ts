@@ -35,9 +35,12 @@ export async function metadata(tx: Transaction, thread: string) {
   return { version: row?.version ?? null, data: row?.data ?? {} };
 }
 
-export async function catalog(tx: Transaction) {
+export async function catalog(tx: Transaction, threads?: Array<string>) {
   const { config, version } = await policyFor(tx);
-  const records = await tx.select().from(threadDecisions);
+  const records = await tx
+    .select()
+    .from(threadDecisions)
+    .where(threads && inArray(threadDecisions.thread, threads));
 
   return {
     version,

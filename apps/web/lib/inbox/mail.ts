@@ -38,6 +38,9 @@ export type Message = Omit<
 > & {
   created_at: string;
   autoSettlement?: string | null;
+  total?: number;
+  digest?: string;
+  historyVersion?: string | null;
   senderLabel?: string;
   senderPicture?: string;
   recipientLabel?: string;

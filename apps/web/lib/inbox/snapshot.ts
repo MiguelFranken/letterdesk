@@ -1,58 +1,33 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { instagram, instagramAddress } from "@/lib/channels/instagram";
 import { inboxProfiles } from "@/lib/channels/instagram-profiles";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
-import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
 import { environment } from "@/lib/mcp/credentials";
-import {
-  drafts,
-  mcpConnectors,
-  messages,
-  notes,
-  settlements,
-} from "@letterdesk/database/schema";
+import { readVersion } from "@/lib/realtime/version";
+import { drafts, mcpConnectors } from "@letterdesk/database/schema";
 
 import { catalog } from "../decisions/store";
 import { displayAddress } from "./mail";
+import { previews } from "./pages";
+import type { ListInput } from "./pages";
 
-// One consistent view prevents a poll from observing half of an inbound commit.
-export async function inboxSnapshot(who: { tenant: string; team: string }) {
-  const [rows, privateNotes, channel, direct, servers, suggestions, decisions] =
+// Capture the revision and the visible rows in the same repeatable read.
+export async function inboxSnapshot(
+  who: { tenant: string; team: string },
+  input: ListInput = { page: 0, filters: {}, query: "" },
+) {
+  const [page, revision, channel, direct, servers, suggestions, decisions] =
     await scoped(
       who.tenant,
       async (database) => {
-        const rows = await database
-          .select({
-            id: messages.id,
-            thread: messages.thread,
-            subject: messages.subject,
-            sender: messages.sender,
-            recipient: messages.recipient,
-            body: messages.body,
-            settlement: settlements.receivedDigest,
-            autoSettlement: messages.autoSettlement,
-            status: messages.status,
-            created_at: messages.created_at,
-          })
-          .from(messages)
-          .leftJoin(settlements, eq(messages.thread, settlements.thread))
-          .orderBy(desc(messages.created_at), desc(messages.id));
-
-        const privateNotes = await database
-          .select({
-            id: notes.id,
-            thread: notes.thread,
-            body: notes.body,
-            author: notes.author,
-            created_at: notes.created_at,
-          })
-          .from(notes);
+        const page = await previews(database, input);
+        const threads = page.rows.map((row) => row.thread);
 
         return [
-          rows,
-          privateNotes,
+          page,
+          await readVersion(database, who),
           await readChannel(who.tenant, database),
           await instagram.readChannel(who.tenant, database),
           await database
@@ -82,13 +57,16 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
               version: drafts.version,
             })
             .from(drafts)
-            .where(eq(drafts.teamId, who.team)),
-          await catalog(database),
+            .where(
+              and(eq(drafts.teamId, who.team), inArray(drafts.thread, threads)),
+            ),
+          await catalog(database, threads),
         ] as const;
       },
       "snapshot",
     );
 
+  const { rows, openCount, closedCount, nextPage } = page;
   const { names, pictures } = await inboxProfiles(
     who.tenant,
     direct?.enabled ? direct.config : undefined,
@@ -108,17 +86,17 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
       : undefined,
     suggestions,
     decisions,
-    revision: inboxRevision(rows, privateNotes, suggestions, decisions),
-    notes: privateNotes.map((n) => ({
-      id: n.id,
-      thread: n.thread,
-      body: n.body,
-      author: n.author,
-      created_at: n.created_at.toISOString(),
-    })),
-    settledIds: settledThreads(rows),
+    revision,
+    realtime: Boolean(process.env.REDIS_URL),
+    openCount,
+    closedCount,
+    nextPage,
+    settledIds: [...new Set(rows.filter((m) => m.closed).map((m) => m.thread))],
     messages: rows.map((m) => ({
       id: m.id,
+      total: m.total,
+      digest: m.digest,
+      historyVersion: m.historyVersion,
       thread: m.thread,
       sender: m.sender,
       recipient: m.recipient,
@@ -129,7 +107,7 @@ export async function inboxSnapshot(who: { tenant: string; team: string }) {
       body: m.body,
       status: m.status,
       autoSettlement: m.autoSettlement,
-      created_at: m.created_at.toISOString(),
+      created_at: new Date(m.created_at).toISOString(),
     })),
     connected: !!channel?.enabled || !!direct?.enabled,
     bridge: !!channel?.enabled && channel.config.mode === "bridge",

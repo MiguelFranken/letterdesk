@@ -45,6 +45,10 @@ export const settlementInput = z.object({
   thread: z.uuid(),
   settled: z.boolean(),
   received: z.array(z.uuid()).min(1),
+  digest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 
 export const noteInput = z.strictObject({

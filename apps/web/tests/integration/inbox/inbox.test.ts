@@ -13,7 +13,8 @@ import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { active, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
-import { inboxRevision, settledThreads } from "@/lib/inbox/revision";
+import { settledThreads } from "@/lib/inbox/revision";
+import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import {
   decisionJobs,
   messages,
@@ -24,7 +25,10 @@ import {
 import { createTenant } from "../support/fixtures";
 
 const { session, start } = vi.hoisted(() => ({
-  session: vi.fn<() => { tenant: string; owner?: boolean; name?: string }>(),
+  session:
+    vi.fn<
+      () => { tenant: string; team?: string; owner?: boolean; name?: string }
+    >(),
   start: vi.fn<(workflow: unknown, args: Array<string>) => Promise<void>>(),
 }));
 
@@ -40,6 +44,7 @@ vi.mock("next/cache", () => ({
 vi.mock("workflow/api", () => ({ start }));
 
 async function mailbox() {
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
   const tenant = await createTenant();
   const form = new FormData();
   const secret = randomUUID();
@@ -105,9 +110,10 @@ test("concurrent retries deduplicate per tenant and signatures cannot cross work
   expect(await b.rows()).toHaveLength(1);
 });
 
-test("notes and settlement match the polling digest, late replies reopen only the right thread", async () => {
+test("notes and settlement advance the inbox revision, late replies reopen only the right thread", async () => {
   const { tenant, post, rows } = await mailbox();
-  session.mockReturnValue({ tenant, name: "Alex" });
+  session.mockReturnValue({ tenant, name: "Alex", team: tenant });
+  const before = await (await GET()).text();
   expect(await post()).toBe(204);
   const [first] = await rows();
   const snapshot = {
@@ -122,7 +128,12 @@ test("notes and settlement match the polling digest, late replies reopen only th
   const [state] = await scoped(tenant, (tx) => tx.select().from(settlements));
   expect(note.author).toBe("Alex");
   const settled = { ...first, settlement: state.receivedDigest };
-  expect(await (await GET()).text()).toBe(inboxRevision([settled], [note]));
+  const version = await (await GET()).text();
+  expect(version).not.toBe(before);
+  expect(version).toBe(
+    (await inboxSnapshot({ tenant, team: tenant })).revision,
+  );
+
   expect(settledThreads([settled])).toEqual([first.thread]);
   const followUp = {
     parent: "<first@example.org>",
@@ -162,7 +173,7 @@ test("a failed workflow enqueue records one failed reply, even after a duplicate
   const { tenant, post, rows } = await mailbox();
   await post();
   const [parent] = await rows();
-  session.mockReturnValue({ tenant });
+  session.mockReturnValue({ tenant, team: tenant });
   start.mockRejectedValueOnce(Error("offline"));
   const id = randomUUID();
   await reply(parent.thread, "Confirmed", id);
@@ -273,7 +284,7 @@ test.each([
   ["error", "failed"],
 ])("automatic settlement handles %s", async (scenario, expectedStatus) => {
   const { tenant, post, rows } = await mailbox();
-  session.mockReturnValue({ tenant });
+  session.mockReturnValue({ tenant, team: tenant });
   await post();
   expect(start).not.toHaveBeenCalled();
   const [first] = await rows();
@@ -327,7 +338,10 @@ test.each([
       date.toISOString(),
     );
 
-    expect(await (await GET()).text()).toBe(inboxRevision(pending));
+    expect(await (await GET()).text()).toBe(
+      (await inboxSnapshot({ tenant, team: tenant })).revision,
+    );
+
     if (scenario === "cancel") {
       await cancelAutoSettlement(source.id, date.toISOString());
     }

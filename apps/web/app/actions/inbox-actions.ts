@@ -35,8 +35,14 @@ export async function reply(
 
 export async function setSettled(input: unknown) {
   const { tenant } = await requireIdentity();
-  const { thread, settled, received } = settlementInput.parse(input);
-  const digest = receivedDigest(received);
+  const {
+    thread,
+    settled,
+    received,
+    digest: expected,
+  } = settlementInput.parse(input);
+
+  const digest = expected ?? receivedDigest(received);
   const ok = await settle(tenant, thread, settled, digest);
   revalidatePath("/");
 
