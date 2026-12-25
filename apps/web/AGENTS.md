@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Web routes
+
+Keep `app/` for Next.js route files, metadata and global styles. Group pages by audience in `(marketing)`, `(auth)`, `(workspace)` and `(docs)`. Keep UI under `components/`, hooks under `hooks/`, server actions under `actions/` and shared logic under `lib/`. Avoid underscore-prefixed feature folders.
+
+Open Settings with `useSettings()` in the mounted inbox. Keep section reads on the session RPC router and authorize every read and write on the server. Keep public metadata and the sitemap in sync when adding public pages.

@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { DecisionBadges } from "@/components/conversation/thread-decisions";
 import type { Metadata } from "@/lib/decisions/types";
 
-vi.mock("@/app/actions/decision-actions", () => ({
+vi.mock("@/actions/decisions", () => ({
   editDecision: vi.fn<() => Promise<boolean>>(),
 }));
 

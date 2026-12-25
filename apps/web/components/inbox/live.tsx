@@ -12,7 +12,9 @@ import {
 import type { DehydratedState } from "@tanstack/react-query";
 import { useState, useCallback, useMemo, useTransition } from "react";
 
-import { setSettled } from "@/app/actions/inbox-actions";
+import { setSettled } from "@/actions/inbox";
+import { SettingsProvider } from "@/components/settings/provider";
+import type { SettingsClient } from "@/lib/api/settings";
 import { inboxOptions, initialSearch } from "@/lib/inbox/queries";
 import type { InboxClient, Search } from "@/lib/inbox/queries";
 import { confirmSettlement } from "@/lib/inbox/threads";
@@ -21,12 +23,14 @@ import { sessionFetch } from "@/lib/workspace/session-fetch";
 
 import { Desk } from "./desk";
 
-type Account = { name: string; email: string };
+type Account = { name: string; email: string; owner: boolean };
 
 export function Inbox({
   state,
   account,
+  returnCookie,
 }: {
+  returnCookie: string;
   state: DehydratedState;
   account: Account;
 }) {
@@ -35,14 +39,20 @@ export function Inbox({
   return (
     <QueryClientProvider client={cache}>
       <HydrationBoundary state={state}>
-        <LiveInbox account={account} />
+        <LiveInbox account={account} returnCookie={returnCookie} />
       </HydrationBoundary>
     </QueryClientProvider>
   );
 }
 
-function LiveInbox({ account }: { account: Account }) {
-  const [client] = useState<InboxClient>(() =>
+function LiveInbox({
+  account,
+  returnCookie,
+}: {
+  account: Account;
+  returnCookie: string;
+}) {
+  const [client] = useState<InboxClient & { settings: SettingsClient }>(() =>
     createORPCClient(
       new RPCLink({
         origin: () => location.origin,
@@ -145,30 +155,36 @@ function LiveInbox({ account }: { account: Account }) {
   }
 
   return (
-    <Desk
-      {...first}
-      {...visible}
-      refreshFailed={isRefetchError}
-      client={client}
-      onSearch={filter}
-      searching={searching}
-      more={
-        hasNextPage && (
-          <button
-            type="button"
-            className="w-full rounded-lg py-3 text-ui text-muted-foreground hover:bg-selected"
-            disabled={isFetching}
-            onClick={() => void fetchNextPage()}
-          >
-            {isFetchNextPageError
-              ? "Retry loading conversations"
-              : "Load more conversations"}
-          </button>
-        )
-      }
-      account={account}
-      onRevision={refresh}
-      settle={settle}
-    />
+    <SettingsProvider
+      owner={account.owner}
+      client={client.settings}
+      returnCookie={returnCookie}
+    >
+      <Desk
+        {...first}
+        {...visible}
+        refreshFailed={isRefetchError}
+        client={client}
+        onSearch={filter}
+        searching={searching}
+        more={
+          hasNextPage && (
+            <button
+              type="button"
+              className="w-full rounded-lg py-3 text-ui text-muted-foreground hover:bg-selected"
+              disabled={isFetching}
+              onClick={() => void fetchNextPage()}
+            >
+              {isFetchNextPageError
+                ? "Retry loading conversations"
+                : "Load more conversations"}
+            </button>
+          )
+        }
+        account={account}
+        onRevision={refresh}
+        settle={settle}
+      />
+    </SettingsProvider>
   );
 }

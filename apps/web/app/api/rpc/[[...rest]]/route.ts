@@ -1,14 +1,18 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 
+import type { Actor } from "@/lib/api/access";
 import { privateRouter } from "@/lib/api/inbox";
 import { authUrl, unconfiguredPreview } from "@/lib/api/origin";
 import { router } from "@/lib/api/router";
+import { settingsRouter } from "@/lib/api/settings";
 import { identity } from "@/lib/workspace/session";
 import { scopes } from "@letterdesk/api-contract";
 
-const handler = new RPCHandler(
-  { ...router, ...privateRouter },
+type Member = NonNullable<Awaited<ReturnType<typeof identity>>>;
+
+const handler = new RPCHandler<{ who: Actor & Member }>(
+  { ...router, ...privateRouter, settings: settingsRouter },
   { plugins: [new RequestLimitHandlerPlugin({ maxBodySize: 256 * 1024 })] },
 );
 

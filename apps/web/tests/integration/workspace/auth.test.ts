@@ -3,11 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test, vi, expect } from "vitest";
 import { z } from "zod";
 
-import {
-  confirmAddress,
-  onboard,
-  changeTeam,
-} from "@/app/actions/team-actions";
+import { confirmAddress, onboard } from "@/actions/auth";
+import { changeTeam } from "@/actions/teams";
 import { POST } from "@/app/api/auth/[...all]/route";
 import { identity } from "@/lib/workspace/session";
 
@@ -82,8 +79,7 @@ test("registration requires a confirmed address before onboarding and sign-out r
   expect(await identity()).toMatchObject({ owner: true, workspace: "Support" });
   const who = await identity();
   await connectApp(origin, cookie, who!.userId, who!.tenant);
-  const { issue, revoke } =
-    await import("@/app/settings/access/access-actions");
+  const { issue, revoke } = await import("@/actions/settings/access");
 
   const { apiKeys } = await import("@letterdesk/database/schema");
   const { scoped } = await import("@/lib/db");

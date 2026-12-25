@@ -4,7 +4,7 @@ import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronDown, Tag } from "lucide-react";
 import { useState, useTransition } from "react";
 
-import { editDecision } from "@/app/actions/decision-actions";
+import { editDecision } from "@/actions/decisions";
 import {
   display,
   fields,

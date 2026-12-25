@@ -3,13 +3,9 @@ import { randomUUID } from "node:crypto";
 import { expect, vi, test } from "vitest";
 import { z } from "zod";
 
-import {
-  reviewDraft,
-  confirmDraft,
-  discardDraft,
-} from "@/app/actions/review-actions";
+import { reviewDraft, confirmDraft, discardDraft } from "@/actions/reviews";
+import { saveDraftSettings } from "@/actions/settings/drafting";
 import { POST } from "@/app/api/agent-context/route";
-import { saveDraftSettings } from "@/app/settings/agent/draft-actions";
 import { snapshot } from "@/lib/agent/context";
 import * as memory from "@/lib/agent/memory";
 import { saveChannel, active } from "@/lib/channels/resend";

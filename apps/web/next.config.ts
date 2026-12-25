@@ -9,6 +9,7 @@ export default withEve(
       cacheComponents: true,
       partialPrefetching: true,
       devIndicators: false,
+
       transpilePackages: [
         "@letterdesk/database",
         "@letterdesk/emails",
