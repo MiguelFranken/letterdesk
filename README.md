@@ -126,7 +126,7 @@ The handler acknowledges after Workflow accepts the event. Steps retrieve mail, 
 
 ## Scope
 
-One mailbox and one Instagram professional account per workspace. No attachment downloads or bulk historical sync. The inbox loads the full mailbox and is intended for small volumes. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
+One mailbox and one Instagram professional account per workspace. No attachment downloads or bulk historical sync. The inbox pages summaries and loads conversation history on demand. Search and summary aggregation still scan matching workspace data. Concurrent or out-of-order imports can split threads. Message text remains in Postgres until removed by the operator.
 
 MIT licensed.
 
@@ -138,7 +138,20 @@ Send JSON containing string fields id (provider email ID), recipient, sender (bo
 
 ## Inbox updates
 
-An active authenticated tab checks a private revision endpoint every five seconds in webhook or bridge mode. The check reads message IDs and statuses and returns one digest. New mail and delivery changes trigger a refresh. This approach targets small mailboxes. A pending send or import uses a two-second interval for up to 30 seconds. Checks stop while hidden or after five idle minutes and resume on activity or focus. An open tab never polls Resend directly. Your sender still needs to forward incoming messages to the configured endpoint.
+Run `pnpm db:migrate` before switching traffic. Link the Letterdesk Upstash Redis store to the web project and redeploy with the server-only `REDIS_URL` (TLS TCP, `rediss://`). Set `BETTER_AUTH_URL` to the exact browser origin. Plain Next.js development servers without WebSocket upgrades can leave Redis unset and use revision checks.
+
+```mermaid
+flowchart LR
+  A[Scoped write] --> B[Neon transaction and pending revision]
+  B -->|After commit| C[Upstash Redis Stream]
+  C -->|Blocking XREAD| D[Vercel WebSocket hub]
+  D -->|Change signal| E[Active inbox]
+  E -->|Typed oRPC read| F[Drizzle and Neon]
+```
+
+Redis carries hashed audience identifiers. The stream is partitioned by environment and database, trimmed to roughly 4,096 entries and shared by readers on each active server instance. Every instance follows its own cursor. Reconnecting browsers compare a durable workspace and team revision after subscribing, so trimming cannot prevent catch-up. Failed writes to Redis leave pending revisions for workflow retry or the next connection. Use the scoped transaction helper for application writes. Direct SQL updates to tracked tables advance revisions but need a subsequent flush or reconnect for delivery.
+
+A healthy socket replaces recurring revision checks. During outages, active inboxes fall back to `/api/inbox/revision`. Hidden tabs and tabs idle for five minutes pause updates. Incoming messages still require the configured webhook or bridge. For integration tests use Docker, or set `LETTERDESK_TEST_REDIS_URL` to a development Redis URL to replace the Redis container. PostgreSQL remains disposable.
 
 ## Interface
 
