@@ -4,11 +4,12 @@ import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { privateRouter } from "@/lib/api/inbox";
 import { authUrl, unconfiguredPreview } from "@/lib/api/origin";
 import { router } from "@/lib/api/router";
+import { settingsRouter } from "@/lib/api/settings";
 import { identity } from "@/lib/workspace/session";
 import { scopes } from "@letterdesk/api-contract";
 
 const handler = new RPCHandler(
-  { ...router, ...privateRouter },
+  { ...router, ...privateRouter, settings: settingsRouter },
   { plugins: [new RequestLimitHandlerPlugin({ maxBodySize: 256 * 1024 })] },
 );
 
