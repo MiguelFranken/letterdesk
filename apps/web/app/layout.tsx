@@ -2,7 +2,7 @@ import { ThemeProvider } from "next-themes";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 
-import { SettingsErrors } from "./settings/use-autosave";
+import { Toaster } from "./toaster";
 
 import "./globals.css";
 
@@ -29,7 +29,7 @@ export default function Layout({
         >
           {children}
           {settings}
-          <SettingsErrors />
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>

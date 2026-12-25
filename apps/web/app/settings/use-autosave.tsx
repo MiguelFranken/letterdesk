@@ -8,6 +8,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { toast } from "sonner";
 
 import { createAutosave } from "./autosave";
 import type { Snapshot, SettingsWrite } from "./autosave";
@@ -16,45 +17,6 @@ export const SettingsScope = createContext("");
 
 export function pendingWrites<T>() {
   return new Map<string, ReturnType<typeof createAutosave<T>>>();
-}
-
-const failureEvent = "letterdesk:settings-error";
-
-export function SettingsErrors() {
-  const [message, setMessage] = useState("");
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-
-    function show(event: Event) {
-      if (!("detail" in event) || typeof event.detail !== "string") {
-        return;
-      }
-
-      setMessage(event.detail);
-      clearTimeout(timer);
-      timer = setTimeout(() => setMessage(""), 6000);
-    }
-
-    window.addEventListener(failureEvent, show);
-
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener(failureEvent, show);
-    };
-  }, []);
-
-  if (!message) {
-    return null;
-  }
-
-  return (
-    <div
-      role="alert"
-      className="fixed top-4 right-4 z-[100] max-w-[min(22rem,90vw)] rounded-xl border border-destructive/50 bg-panel p-4 text-ui shadow-lg"
-    >
-      {message}
-    </div>
-  );
 }
 
 export function useAutosave<T>(
@@ -73,9 +35,7 @@ export function useAutosave<T>(
         initial,
         write,
         () => {
-          window.dispatchEvent(
-            new CustomEvent(failureEvent, { detail: error }),
-          );
+          toast.error(error, { id: key, duration: 6000 });
         },
         () => {
           pending.delete(key);
