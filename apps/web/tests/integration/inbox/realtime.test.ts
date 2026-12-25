@@ -268,6 +268,10 @@ test("commits reach authenticated sockets through Redis and reconnect recovers m
     expect(String((await once(browser, "message"))[0])).toBe(initial.revision);
     const second = connect();
     expect(String((await once(second, "message"))[0])).toBe(initial.revision);
+    // Admission also recovers pending notifications. Let both recoveries
+    // finish before asserting the exact stream entries from a single writer.
+    // Otherwise an overlapping recovery can legitimately publish it twice.
+    await Promise.all(tasks);
     const firstSignal = once(browser, "message");
     const secondSignal = once(second, "message");
     await redis.xadd(key, "*", "topic", topic(who.tenant, randomUUID()));
