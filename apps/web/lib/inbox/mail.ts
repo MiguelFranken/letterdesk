@@ -39,6 +39,7 @@ export type Message = Omit<
   created_at: string;
   autoSettlement?: string | null;
   total?: number;
+  decisionPending?: boolean;
   digest?: string;
   historyVersion?: string | null;
   senderLabel?: string;

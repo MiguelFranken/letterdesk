@@ -27,6 +27,7 @@ type Preview = Omit<Message, "created_at"> & {
   total: number;
   digest: string;
   closed: boolean;
+  decisionPending: boolean;
   matches: number;
   historyVersion: string | null;
 };
@@ -86,6 +87,10 @@ export async function previews(tx: Transaction, input: ListInput) {
     )
     select m.id, m.thread, m.sender, m.recipient, m.subject, left(m.body, 200) as body,
       m.created_at, m.status, m.auto_settlement as "autoSettlement",
+      (r.total = 1 and exists (
+        select 1 from decision_jobs j
+        where j.source = m.id and j.status in ('queued', 'running')
+      )) as "decisionPending",
       r.closed, r.total, r.digest, r.matches, v.version as "historyVersion"
     from ranked r
     join workspace_messages m on m.id in (r.latest, r.incoming)

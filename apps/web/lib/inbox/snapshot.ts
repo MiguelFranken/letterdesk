@@ -106,6 +106,7 @@ export async function inboxSnapshot(
     messages: rows.map((m) => ({
       id: m.id,
       total: m.total,
+      decisionPending: m.decisionPending,
       digest: m.digest,
       historyVersion: m.historyVersion,
       thread: m.thread,

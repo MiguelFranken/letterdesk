@@ -29,6 +29,7 @@ vi.mock("eve/ai", () => ({ decide }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn<() => void>() }));
 
 async function setup() {
+  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
   const tenant = await createTenant();
   const team = randomUUID();
   await scoped(tenant, (tx) =>
@@ -94,6 +95,9 @@ test("first mail is classified once and suggestions and overrides advance the in
   const retry = await saveIncoming(tenant, mail);
   expect(retry?.assessment).toEqual({ thread: first.thread, source: first.id });
 
+  expect((await inboxSnapshot(identity())).messages[0].decisionPending).toBe(
+    true,
+  );
   const before = await (await revision()).text();
   decide.mockResolvedValueOnce({ answers });
   await Promise.all([run(), run()]);
@@ -102,8 +106,8 @@ test("first mail is classified once and suggestions and overrides advance the in
   expect(initial.data.topic?.value).toBe(topic);
   expect(initial.data.priority?.suggestion?.value).toBe("high");
 
-  vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
   const snapshot = await inboxSnapshot(identity());
+  expect(snapshot.messages[0].decisionPending).toBe(false);
   expect(snapshot.revision).not.toBe(before);
   expect(await (await revision()).text()).toBe(snapshot.revision);
 
@@ -124,6 +128,19 @@ test("first mail is classified once and suggestions and overrides advance the in
   ).toBe(true);
 
   expect((await read()).data.priority).toBeUndefined();
+});
+
+test("a failed first assessment clears the pending row in realtime", async () => {
+  const { run, read } = await setup();
+  const before = await inboxSnapshot(identity());
+  decide.mockRejectedValueOnce(new Error("Unavailable"));
+
+  await run();
+
+  const after = await inboxSnapshot(identity());
+  expect(after.revision).not.toBe(before.revision);
+  expect(after.messages[0].decisionPending).toBe(false);
+  expect((await read()).data).toEqual({});
 });
 
 test("settings require ownership and cannot point to other workspaces", async () => {

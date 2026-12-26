@@ -213,12 +213,13 @@ async function assess(
         );
     }
 
-    if (
-      !stale &&
-      !outcome.failed &&
-      JSON.stringify(prior.data) !== JSON.stringify(outcome.data)
-    ) {
-      await saveMetadata(tx, tenant, thread, outcome.data);
+    // Job updates alone don't publish an inbox revision. Record the first
+    // assessment even when no badge was assigned so clients stop loading.
+    const initial = rows.length === 1 && prior.version === null;
+    const changed = JSON.stringify(prior.data) !== JSON.stringify(outcome.data);
+    if (!stale && (initial || (!outcome.failed && changed))) {
+      const data = outcome.failed ? prior.data : outcome.data;
+      await saveMetadata(tx, tenant, thread, data);
     }
 
     await tx.insert(decisionHistory).values({
