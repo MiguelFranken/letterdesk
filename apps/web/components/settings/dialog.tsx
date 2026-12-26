@@ -2,10 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { Component, Suspense } from "react";
+import { Component, lazy, Suspense } from "react";
 
 import { PanelPlaceholder } from "@/components/workspace/placeholders";
-import { SettingsScope } from "@/hooks/use-autosave";
 import type { SettingsClient } from "@/lib/api/settings";
 import type { Destination } from "@/lib/settings/pages";
 import { Button } from "@letterdesk/ui/components/button";
@@ -16,8 +15,10 @@ import {
   DialogTitle,
 } from "@letterdesk/ui/components/dialog";
 
-import { SettingsContent } from "./content";
 import { SettingsNav } from "./navigation";
+
+// Keep the shell synchronous so only the panel can suspend on first open.
+const SettingsContent = lazy(() => import("./content"));
 
 type Props = {
   owner: boolean;
@@ -96,20 +97,16 @@ export default function SettingsDialog({
               Try again
             </Button>
           </div>
-        ) : query.data && query.isFetchedAfterMount ? (
-          <SettingsScope value={query.data.scope}>
-            <PanelBoundary key={channel ?? section}>
-              <Suspense fallback={<PanelPlaceholder />}>
-                <SettingsContent
-                  client={client}
-                  target={target}
-                  panel={query.data.panel}
-                />
-              </Suspense>
-            </PanelBoundary>
-          </SettingsScope>
         ) : (
-          <PanelPlaceholder />
+          <PanelBoundary key={channel ?? section}>
+            <Suspense fallback={<PanelPlaceholder />}>
+              <SettingsContent
+                client={client}
+                target={target}
+                data={query.isFetchedAfterMount ? query.data : undefined}
+              />
+            </Suspense>
+          </PanelBoundary>
         )}
         <DialogClose
           aria-label="Close settings"
