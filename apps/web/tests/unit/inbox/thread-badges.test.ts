@@ -3,24 +3,36 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
 import { DecisionBadges } from "@/components/conversation/thread-decisions";
-import type { Metadata } from "@/lib/decisions/types";
+import type { Catalog, Metadata } from "@/lib/decisions/types";
 
 vi.mock("@/actions/decisions", () => ({
   editDecision: vi.fn<() => Promise<boolean>>(),
 }));
 
-function render(data: Metadata) {
-  const catalog = {
+function render(data?: Metadata, pending = false) {
+  const catalog: Catalog = {
     tags: [
       { id: "cards", name: "Gift cards", color: "#0891b2", archived: false },
     ],
-    records: { thread: { version: "1", data } },
+    records: data ? { thread: { version: "1", data } } : {},
   };
 
   return renderToStaticMarkup(
-    createElement(DecisionBadges, { catalog, thread: "thread" }),
+    createElement(DecisionBadges, { catalog, thread: "thread", pending }),
   );
 }
+
+test("only pending decisions reserve a badge row before metadata arrives", () => {
+  expect(render()).toBe("");
+  const loading = render(undefined, true);
+  expect(loading).toContain('aria-hidden="true"');
+  expect(loading).toContain("min-h-5");
+  expect(loading).toContain("motion-safe:animate-pulse");
+
+  const ready = render({ priority: { value: "high", by: "ai" } }, true);
+  expect(ready).toContain("High priority");
+  expect(ready).not.toContain("animate-pulse");
+});
 
 test("a category uses its color for both the fill and border", () => {
   const html = render({ topic: { value: "cards", by: "ai" } });

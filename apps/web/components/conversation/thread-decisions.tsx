@@ -69,21 +69,31 @@ export function PriorityIcon({
   );
 }
 
-export function DecisionBadges({ catalog, thread }: Props) {
+export function DecisionBadges({
+  catalog,
+  thread,
+  pending = false,
+}: Props & { pending?: boolean }) {
   const data = catalog.records[thread]?.data;
-  if (!data) {
-    return null;
-  }
-
-  const tag = catalog.tags.find((item) => item.id === data.topic?.value);
-  const priority = data.priority?.value;
-  const hasSuggestions = fields.some((field) => data[field]?.suggestion);
-  if (!tag && !priority && !hasSuggestions) {
+  const tag = catalog.tags.find((item) => item.id === data?.topic?.value);
+  const priority = data?.priority?.value;
+  const hasSuggestions = fields.some((field) => data?.[field]?.suggestion);
+  const empty = !tag && !priority && !hasSuggestions;
+  if (empty && !pending) {
     return null;
   }
 
   return (
-    <span className="mt-2 flex min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium">
+    <span className="mt-2 flex min-h-5 min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium">
+      {empty && (
+        <span
+          aria-hidden
+          className="flex items-center gap-1.5 motion-safe:animate-pulse"
+        >
+          <span className="h-5 w-16 rounded-md bg-foreground/10" />
+          <span className="size-5 rounded-md bg-foreground/10" />
+        </span>
+      )}
       {tag && (
         <span
           className="h-5 min-w-0 truncate rounded-md border px-1.5 leading-[18px] text-foreground"

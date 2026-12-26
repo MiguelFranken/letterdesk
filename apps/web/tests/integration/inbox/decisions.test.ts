@@ -98,6 +98,7 @@ test("first mail is classified once and suggestions and overrides advance the in
   expect((await inboxSnapshot(identity())).messages[0].decisionPending).toBe(
     true,
   );
+
   const before = await (await revision()).text();
   decide.mockResolvedValueOnce({ answers });
   await Promise.all([run(), run()]);
