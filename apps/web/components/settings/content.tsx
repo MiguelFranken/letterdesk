@@ -1,7 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import { lazy } from "react";
 
-import { ThemeToggle } from "@/components/workspace/controls";
 import { PanelPlaceholder } from "@/components/workspace/placeholders";
 import { SettingsScope } from "@/hooks/use-autosave";
 import { useSettings } from "@/hooks/use-settings";
@@ -10,38 +9,17 @@ import { catalog } from "@/lib/channels/catalog";
 import { pages } from "@/lib/settings/pages";
 import type { Destination } from "@/lib/settings/pages";
 
-import { ChannelName } from "./connections/channel-name";
-import { Channels } from "./connections/channels";
-import { PasswordSettings, ResendSettings } from "./connections/forms";
-import { InstagramSettings } from "./connections/instagram";
-import { SettingsPanel, SettingsSection } from "./shared";
-import { TeamSettings } from "./workspace/team";
+import { panels } from "./panels";
 
-const Developer = lazy(() =>
-  import("./access/developer").then((m) => ({ default: m.Developer })),
-);
-
-const Drafting = lazy(() =>
-  import("./agent/drafting").then((m) => ({ default: m.DraftingSettings })),
-);
-
-const Memory = lazy(() =>
-  import("./agent/memory").then((m) => ({ default: m.MemorySettings })),
-);
-
-const Profile = lazy(() =>
-  import("./agent/profile").then((m) => ({ default: m.AgentSettings })),
-);
-
-const Connectors = lazy(() =>
-  import("./connections/connectors").then((m) => ({ default: m.Connectors })),
-);
-
-const Decisions = lazy(() =>
-  import("./workspace/decisions").then((m) => ({
-    default: m.DecisionSettings,
-  })),
-);
+const AccountSettings = lazy(panels.account);
+const ChannelSettings = lazy(panels.channels);
+const TeamSettings = lazy(panels.teams);
+const Developer = lazy(panels.developer);
+const Drafting = lazy(panels.drafting);
+const Memory = lazy(panels.memory);
+const Profile = lazy(panels.agent);
+const Connectors = lazy(panels.connectors);
+const Decisions = lazy(panels.decisions);
 
 type Props = {
   panel: Panel;
@@ -70,71 +48,10 @@ function Body({ panel, target, client }: Props) {
           status={target.section === "connectors" ? target.status : undefined}
         />
       );
-    case "channels": {
-      const data = panel.data;
-      if (!data.owner || target.section !== "channels" || !target.channel) {
-        return (
-          <Channels
-            owner={data.owner}
-            names={data.names}
-            enabled={data.enabled}
-          />
-        );
-      }
-
-      const kind = target.channel;
-
-      return (
-        <>
-          {data.enabled[kind] && (
-            <ChannelName
-              kind={kind}
-              name={data.names[kind] ?? null}
-              fallback={kind === "instagram" ? "Instagram" : "Resend"}
-            />
-          )}
-          {kind === "instagram" ? (
-            <InstagramSettings
-              channel={data.instagram}
-              ready={data.ready}
-              status={target.status}
-              workspace={data.workspace}
-            />
-          ) : (
-            <ResendSettings
-              channel={data.resend}
-              base={data.base}
-              tenant={data.tenant}
-            />
-          )}
-        </>
-      );
-    }
+    case "channels":
+      return <ChannelSettings data={panel.data} target={target} />;
     case "account":
-      return (
-        <div className="space-y-10 text-ui">
-          <SettingsPanel>
-            <div className="space-y-1 p-4 wrap-anywhere">
-              <p className="font-medium">{panel.data.email}</p>
-              <p className="text-muted-foreground">
-                {panel.data.workspace} · {panel.data.owner ? "Owner" : "Member"}
-              </p>
-            </div>
-            <div className="flex items-center justify-between gap-3 p-4">
-              <div>
-                <p className="font-medium">Appearance</p>
-                <p className="text-muted-foreground">
-                  Choose a theme for this browser.
-                </p>
-              </div>
-              <ThemeToggle />
-            </div>
-          </SettingsPanel>
-          <SettingsSection title="Security">
-            <PasswordSettings />
-          </SettingsSection>
-        </div>
-      );
+      return <AccountSettings {...panel.data} />;
   }
 }
 
