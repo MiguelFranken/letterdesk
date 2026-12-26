@@ -7,7 +7,7 @@ test("docs utilities stay out of the homepage after client navigation", async ({
   await page.goto("/");
 
   const header = page.getByRole("banner");
-  const workflow = header.getByRole("link", { name: "Workflow" });
+  const workflow = header.getByRole("link", { name: "How it works" });
   await expect(workflow).toBeVisible();
   await header.getByRole("link", { name: "Docs" }).click();
   await expect(page.getByRole("heading", { name: "Quickstart" })).toBeVisible();
