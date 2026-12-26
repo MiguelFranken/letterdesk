@@ -5,32 +5,32 @@ import { heading } from "./styles";
 
 const guides = [
   {
-    title: "REST API",
+    title: "Custom dashboards",
     detail:
-      "Build a dashboard that shows which conversations still need a reply.",
+      "Use the Letterdesk API to show unanswered conversations in your dashboard.",
     href: "/docs",
-    link: "Make your first request",
+    link: "Make your first API request",
   },
   {
-    title: "Letterdesk MCP",
+    title: "AI assistants",
     detail:
-      "Let your assistant read a thread and prepare a draft for your team to review.",
+      "Use the Model Context Protocol (MCP) to let your assistant read messages and draft replies.",
     href: "/docs/mcp",
     link: "Connect an assistant",
   },
   {
     title: "Access controls",
     detail:
-      "Choose which integrations can read messages, save drafts or send email.",
+      "Give an integration permission to save drafts without letting it send email.",
     href: "/docs/access",
-    link: "Explore permissions",
+    link: "Review permissions",
   },
 ];
 
 export function Developers() {
   return (
-    <section id="developers" className="scroll-mt-20 border-b py-24 sm:py-36">
-      <h2 className={heading}>Connect the tools you use.</h2>
+    <section id="developers" className="scroll-mt-20 border-b py-20 sm:py-28">
+      <h2 className={heading}>Connect your inbox to other tools</h2>
       <div className="mt-12 grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x">
         {guides.map(({ title, detail, href, link }) => (
           <div

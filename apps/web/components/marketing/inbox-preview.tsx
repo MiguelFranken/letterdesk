@@ -6,18 +6,10 @@ import { useEffect, useState } from "react";
 import { Avatar, initials } from "@letterdesk/ui/components/avatar";
 import { cn } from "@letterdesk/ui/lib/utils";
 
+import { workshop } from "./workshop";
+
 const threads = [
-  {
-    channel: "Email",
-    name: "Mira Chen",
-    subject: "Saturday workshop",
-    time: "10:12",
-    message:
-      "Do you still have two spots for Saturday? My sister and I would love to join.",
-    note: "Two seats just opened up. I’ve held them for Mira until Friday.",
-    draft:
-      "Hi Mira, I’ve saved two spots for you and your sister. Can you confirm by Friday?",
-  },
+  workshop,
   {
     channel: "Instagram",
     name: "Leo Park",
@@ -25,8 +17,7 @@ const threads = [
     time: "09:48",
     message: "Can I print my gift voucher? It’s a birthday present.",
     note: "The confirmation email includes a printable PDF.",
-    draft:
-      "Hi Leo, you can print the PDF attached to your confirmation email. Happy gifting!",
+    draft: "Hi Leo, you can print the PDF attached to your confirmation email.",
   },
   {
     channel: "Email",
@@ -60,7 +51,7 @@ export function InboxPreview() {
       <div className="min-w-0 border-b bg-background md:border-r md:border-b-0">
         <h2 className="flex h-toolbar items-center gap-2 border-b px-5 font-heading">
           <Inbox className="size-4 text-identity" />
-          Inbox
+          Shared inbox
           <span className="ml-auto font-mono text-meta text-muted-foreground">
             {threads.length}
           </span>
@@ -97,7 +88,9 @@ export function InboxPreview() {
                     {item.message}
                   </span>
                 </span>
-                <span className="md:hidden">{item.name.split(" ")[0]}</span>
+                <span className="truncate md:hidden">
+                  {item.name.split(" ")[0]}
+                </span>
               </button>
             );
           })}
@@ -122,13 +115,13 @@ export function InboxPreview() {
           </div>
           <div className="rounded-xl border border-warning/20 bg-warning/5 px-4 py-3 text-ui text-body sm:mx-8">
             <p className="mb-1.5 flex items-center gap-2 text-meta text-warning">
-              <Lock className="size-3.5" /> Internal note · Alex
+              <Lock className="size-3.5" /> Private note · Alex
             </p>
             {thread.note}
           </div>
           <div className="rounded-xl border border-input bg-elevated px-4 py-4 text-reading shadow-lg md:ml-12">
             <p className="mb-2 flex items-center gap-2 text-meta text-identity">
-              <PenLine className="size-3.5" /> Suggested reply
+              <PenLine className="size-3.5" /> AI draft
             </p>
             {thread.draft}
           </div>

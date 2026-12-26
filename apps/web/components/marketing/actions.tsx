@@ -20,7 +20,7 @@ export function Actions() {
           className: "rounded-full!",
         })}
       >
-        Try sample inbox
+        Try the demo
       </Link>
     </div>
   );

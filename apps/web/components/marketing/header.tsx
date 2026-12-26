@@ -18,19 +18,19 @@ export function Header() {
               className="hidden hover:text-foreground sm:block"
               href="#product"
             >
-              Product
+              Shared inbox
             </a>
             <a
               className="hidden hover:text-foreground md:block"
               href="#workflow"
             >
-              Workflow
+              How it works
             </a>
             <a
               className="hidden hover:text-foreground sm:block"
               href="#drafting"
             >
-              AI drafting
+              AI drafts
             </a>
             <a
               className="hidden hover:text-foreground md:block"

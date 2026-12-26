@@ -9,8 +9,8 @@ const footer = [
     title: "Product",
     links: [
       ["Shared inbox", "#product"],
-      ["Workflow", "#workflow"],
-      ["AI drafting", "#drafting"],
+      ["How it works", "#workflow"],
+      ["AI drafts", "#drafting"],
     ],
   },
   {
@@ -26,7 +26,7 @@ const footer = [
     links: [
       ["Quickstart", "/docs"],
       ["Prepare a reply", "/docs/replies"],
-      ["MCP", "/docs/mcp"],
+      ["Connect an assistant", "/docs/mcp"],
     ],
   },
   {
