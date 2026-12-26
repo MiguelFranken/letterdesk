@@ -1,16 +1,16 @@
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 
-import { Gate } from "@/components/inbox/desk";
+import { LoginFrame } from "@/components/auth/login-frame";
+import { Welcome } from "@/components/auth/welcome";
 import { currentSession, identity } from "@/lib/workspace/session";
 
 export const metadata = { title: "Sign in · Letterdesk" };
 
 export default function Login() {
   return (
-    <Suspense fallback={null}>
+    <LoginFrame>
       <SignIn />
-    </Suspense>
+    </LoginFrame>
   );
 }
 
@@ -22,6 +22,8 @@ async function SignIn() {
   const user = (await currentSession())?.user;
 
   return (
-    <Gate person={user ? { name: user.name, email: user.email } : undefined} />
+    <Welcome
+      person={user ? { name: user.name, email: user.email } : undefined}
+    />
   );
 }

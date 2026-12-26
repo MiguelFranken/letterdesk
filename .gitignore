@@ -13,3 +13,4 @@ coverage/
 
 .eve/
 .workflow/
+/apps/web/test-results/
