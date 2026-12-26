@@ -23,7 +23,7 @@ export function Timestamp({
     <time
       dateTime={value}
       title={date.toUTCString()}
-      className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums"
+      className="shrink-0 text-meta font-normal text-muted-foreground tabular-nums"
     >
       {day.format(date)}
       {extended && <span> · {time.format(date)} UTC</span>}

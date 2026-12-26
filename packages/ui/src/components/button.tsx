@@ -5,7 +5,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "@letterdesk/ui/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-ui font-medium whitespace-nowrap select-none motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-ui font-medium whitespace-nowrap select-none motion-safe:transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4",
   {
     variants: {
       variant: {
@@ -13,6 +13,8 @@ const buttonVariants = cva(
           "bg-primary text-primary-foreground hover:enabled:bg-foreground active:enabled:bg-body",
         outline:
           "border-input bg-elevated text-body hover:enabled:bg-selected hover:enabled:text-foreground",
+        destructive:
+          "text-destructive hover:enabled:bg-destructive/10 active:enabled:bg-destructive/15",
         ghost:
           "text-muted-foreground hover:enabled:bg-selected hover:enabled:text-foreground active:enabled:bg-muted",
       },

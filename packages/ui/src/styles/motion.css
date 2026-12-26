@@ -1,0 +1,13 @@
+@theme {
+  --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease-out);
+}
+
+/* Use duration-(--motion-*) with motion-safe transition utilities. */
+:root {
+  --motion-quick: 100ms;
+  --motion-expand: 180ms;
+  --motion-pane: 210ms;
+}

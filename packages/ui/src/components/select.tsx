@@ -4,6 +4,7 @@ import { Select as Primitive } from "@base-ui/react/select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "../lib/utils";
+import { menuItem, menuPanel } from "./menu-styles";
 
 type SelectProps<Value extends string> = {
   "aria-label": string;
@@ -69,18 +70,21 @@ export function Select<const Value extends string>({
         >
           <Primitive.Popup
             data-slot="select-content"
-            className="max-h-(--available-height) w-max max-w-[min(24rem,var(--available-width))] min-w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-lg border border-input bg-elevated text-ui text-foreground shadow-lg outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+            className={cn(
+              menuPanel,
+              "max-h-(--available-height) w-max max-w-[min(24rem,var(--available-width))] min-w-(--anchor-width) overflow-hidden p-1 text-foreground",
+            )}
           >
             <Primitive.ScrollUpArrow className="top-0 z-10 flex justify-center bg-elevated py-1">
               <ChevronUp className="size-4" />
             </Primitive.ScrollUpArrow>
-            <Primitive.List className="max-h-[min(20rem,var(--available-height))] overflow-y-auto overscroll-contain p-1">
+            <Primitive.List className="max-h-[min(20rem,var(--available-height))] overflow-y-auto overscroll-contain">
               {items.map((item) => (
                 <Primitive.Item
                   key={item.value}
                   value={item.value}
                   data-slot="select-item"
-                  className="relative flex cursor-default items-center rounded-md py-1.5 pr-8 pl-2 outline-none select-none data-highlighted:bg-selected pointer-coarse:min-h-11"
+                  className={cn(menuItem, "relative pr-8 pl-2 select-none")}
                 >
                   <Primitive.ItemText className="min-w-0 wrap-anywhere">
                     {item.label}

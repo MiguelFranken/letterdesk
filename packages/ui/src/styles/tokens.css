@@ -1,14 +1,5 @@
 @custom-variant dark (&:where(.dark,.dark *));
 
-@theme {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", monospace;
-  --text-ui: 0.8125rem;
-  --text-ui--line-height: 1.25rem;
-  --text-reading: 0.9375rem;
-  --text-reading--line-height: 1.6;
-  --font-weight-heading: 540;
-}
 @theme inline {
   --color-background: var(--background);
   --color-outgoing: var(--outgoing);
@@ -27,10 +18,21 @@
   --color-primary-foreground: var(--background);
   --color-identity: var(--identity);
   --color-destructive: var(--destructive);
+  --color-overlay: var(--overlay);
+  --color-skeleton: var(--skeleton);
+  --color-success: var(--success);
+  --shadow-popover: var(--popover-shadow);
+  --shadow-dialog: var(--dialog-shadow);
   --color-warning: var(--warning);
 }
 :root,
 .dark {
+  color-scheme: dark;
+  --overlay: rgb(0 0 0 / 60%);
+  --skeleton: rgb(255 255 255 / 12%);
+  --success: #8edab1;
+  --popover-shadow: 0 4px 12px rgb(0 0 0 / 25%), 0 12px 32px rgb(0 0 0 / 32%);
+  --dialog-shadow: 0 24px 80px rgb(0 0 0 / 55%);
   --background: #08090a;
   --outgoing: #19352e;
   --panel: #101112;
@@ -50,6 +52,13 @@
   --warning: #eac48c;
 }
 .light {
+  color-scheme: light;
+  --overlay: rgb(12 15 19 / 36%);
+  --skeleton: rgb(12 15 19 / 10%);
+  --success: #17613e;
+  --popover-shadow:
+    0 2px 6px rgb(12 15 19 / 6%), 0 12px 32px rgb(12 15 19 / 10%);
+  --dialog-shadow: 0 24px 80px rgb(12 15 19 / 20%);
   --background: #f5f6f7;
   --outgoing: #d9f1e7;
   --panel: #fff;

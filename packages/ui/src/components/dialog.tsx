@@ -13,12 +13,12 @@ export function DialogContent({ className, ...props }: Primitive.Popup.Props) {
     <Primitive.Portal>
       <Primitive.Backdrop
         data-slot="dialog-overlay"
-        className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+        className="fixed inset-0 z-50 bg-overlay motion-safe:transition-opacity data-starting-style:opacity-0 data-ending-style:opacity-0"
       />
       <Primitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 bg-background shadow-2xl outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[.985] data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
+          "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 bg-background shadow-dialog outline-none motion-safe:transition-[opacity,scale] motion-safe:ease-enter data-starting-style:scale-[.985] data-starting-style:opacity-0 data-ending-style:opacity-0",
           className,
         )}
         {...props}

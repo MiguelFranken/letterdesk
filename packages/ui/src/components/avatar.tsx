@@ -31,7 +31,7 @@ export function Avatar({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-full border text-xs font-medium uppercase",
+        "grid size-7 shrink-0 place-items-center rounded-full border text-meta font-medium uppercase",
         tone === "accent"
           ? "border-identity/20 bg-identity/10 text-identity"
           : "bg-selected text-body",

@@ -65,7 +65,7 @@ export function CopyButton({
       <span
         role="status"
         className={cn(
-          "text-xs text-muted-foreground",
+          "text-meta text-muted-foreground",
           !showStatus && feedback?.copied !== false && "sr-only",
         )}
       >
