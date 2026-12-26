@@ -1,31 +1,30 @@
 "use client";
 
+import { ArrowRight, Check, Inbox, Lock, Mail, Users } from "lucide-react";
 import {
-  BookOpen,
-  ArrowRight,
-  Check,
-  Inbox,
-  Lock,
-  Mail,
-  Users,
-} from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+  createContext,
+  lazy,
+  Suspense,
+  use,
+  useEffect,
+  useState,
+  useTransition,
+} from "react";
 
 import { onboard, confirmAddress } from "@/actions/auth";
 import { setupChannels } from "@/actions/settings/channels";
-import { Brand, ThemeToggle } from "@/components/workspace/controls";
+import { InboxPlaceholder } from "@/components/workspace/placeholders";
 import { textField } from "@/lib/form";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 
 type Person = { name: string; email: string };
 
-function Preview({ team, name }: { team: string; name: string }) {
+export function Preview({ team, name }: { team: string; name: string }) {
   return (
     <aside
       aria-hidden
-      className="hidden min-w-0 place-items-center rounded-2xl bg-elevated bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[18px_18px] p-10 lg:grid"
+      className="row-span-2 col-start-2 row-start-1 hidden min-w-0 place-items-center rounded-2xl bg-elevated bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[18px_18px] p-10 lg:grid"
     >
       <div className="w-full max-w-md">
         <div className="mb-4 flex items-center justify-between px-1 text-meta text-muted-foreground">
@@ -93,13 +92,30 @@ function Entry({
   );
 }
 
-export function Welcome({
-  person,
-  demo,
-}: {
-  person?: Person;
-  demo: () => void;
-}) {
+const SampleInbox = lazy(() =>
+  import("@/components/inbox/desk").then(({ SampleInbox }) => ({
+    default: SampleInbox,
+  })),
+);
+
+const OpenDemo = createContext<() => void>(() => {});
+
+export function LoginGate({ children }: { children: React.ReactNode }) {
+  const [demo, setDemo] = useState(false);
+
+  if (demo) {
+    return (
+      <Suspense fallback={<InboxPlaceholder />}>
+        <SampleInbox exit={() => setDemo(false)} />
+      </Suspense>
+    );
+  }
+
+  return <OpenDemo value={() => setDemo(true)}>{children}</OpenDemo>;
+}
+
+export function Welcome({ person }: { person?: Person }) {
+  const demo = use(OpenDemo);
   const account = person;
   const [notice, inform] = useState("");
   const [invite, setInvite] = useState("");
@@ -187,309 +203,277 @@ export function Welcome({
   }
 
   return (
-    <main className="min-h-dvh bg-background p-2 sm:p-3">
-      <div className="grid min-h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl border bg-panel lg:grid-cols-[minmax(28rem,44%)_1fr] lg:p-2">
-        <section className="flex min-w-0 flex-col">
-          <header className="flex items-center justify-between px-6 py-5 sm:px-10">
-            <Link href="/">
-              <Brand />
-            </Link>
-            <nav className="flex flex-wrap items-center justify-end gap-2">
-              <Link
-                href="/privacy-policy"
-                className="px-2 py-1.5 text-ui font-medium text-muted-foreground hover:text-foreground"
-              >
-                Privacy
-              </Link>
-              <Link
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ui font-medium text-muted-foreground hover:bg-selected hover:text-foreground"
-                href="/docs"
-                prefetch={false}
-              >
-                <BookOpen size={16} />
-                Docs
-              </Link>
-              <ThemeToggle />
-            </nav>
-          </header>
-          <div className="mx-auto my-auto w-full max-w-lg px-6 py-10 sm:px-10">
-            {!verification && (account || register) && (
-              <p className="mb-4 text-meta font-medium text-identity">
-                Step {done ? 3 : account ? 2 : 1} of 3
-              </p>
-            )}
-            <h1 className="text-display">{title}</h1>
-            <p className="mt-3 mb-8 text-copy leading-relaxed text-muted-foreground">
-              {subtitle}
+    <>
+      <section className="flex min-w-0 flex-col">
+        <div className="mx-auto my-auto w-full max-w-lg px-6 py-10 sm:px-10">
+          {!verification && (account || register) && (
+            <p className="mb-4 text-meta font-medium text-identity">
+              Step {done ? 3 : account ? 2 : 1} of 3
             </p>
-            {notice && (
-              <p
-                role="status"
-                className="mb-5 rounded-lg border bg-elevated p-3 text-ui text-identity"
-              >
-                {notice}
-              </p>
-            )}
-            {verification ? (
-              <Button
-                className="w-full"
-                size="lg"
-                disabled={busy}
-                onClick={() =>
-                  start(async () => {
-                    const ok = await confirmAddress(verification).catch(
-                      () => false,
-                    );
+          )}
+          <h1 className="text-display">{title}</h1>
+          <p className="mt-3 mb-8 text-copy leading-relaxed text-muted-foreground">
+            {subtitle}
+          </p>
+          {notice && (
+            <p
+              role="status"
+              className="mb-5 rounded-lg border bg-elevated p-3 text-ui text-identity"
+            >
+              {notice}
+            </p>
+          )}
+          {verification ? (
+            <Button
+              className="w-full"
+              size="lg"
+              disabled={busy}
+              onClick={() =>
+                start(async () => {
+                  const ok = await confirmAddress(verification).catch(
+                    () => false,
+                  );
 
-                    setVerification("");
-                    if (ok) {
-                      inform("Email confirmed. Sign in to continue.");
-                    } else {
-                      showError(
-                        "That link is invalid or expired. Sign in to request another.",
-                      );
-                    }
-                  })
-                }
+                  setVerification("");
+                  if (ok) {
+                    inform("Email confirmed. Sign in to continue.");
+                  } else {
+                    showError(
+                      "That link is invalid or expired. Sign in to request another.",
+                    );
+                  }
+                })
+              }
+            >
+              Confirm email
+              <ArrowRight />
+            </Button>
+          ) : done ? (
+            <div className="grid gap-3">
+              <Button size="lg" onClick={() => start(() => setupChannels())}>
+                <Mail />
+                Connect a channel
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => location.replace("/inbox")}
               >
-                Confirm email
+                Open inbox
+              </Button>
+            </div>
+          ) : account ? (
+            <form
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = new FormData(e.currentTarget).get("code");
+                showError("");
+                start(async () => {
+                  const ok = await onboard(
+                    mode === "create" ? { mode, name: team } : { mode, code },
+                  ).catch(() => false);
+
+                  if (!ok) {
+                    showError(
+                      mode === "join"
+                        ? "Check the code. It may have expired or already been used."
+                        : "Couldn’t create the team. Check the name and try again.",
+                    );
+                  } else if (mode === "join") {
+                    sessionStorage.removeItem("invite");
+                    location.replace("/inbox");
+                  } else {
+                    sessionStorage.removeItem("invite");
+                    finish(true);
+                  }
+                });
+              }}
+            >
+              <div className="flex gap-2 rounded-xl bg-muted p-1">
+                {(["create", "join"] as const).map((value) => (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    key={value}
+                    aria-pressed={mode === value}
+                    className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg text-ui text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
+                    onClick={() => {
+                      choose(value);
+                      showError("");
+                    }}
+                  >
+                    {value === "create" ? (
+                      <>
+                        <Users size={15} />
+                        Create team
+                      </>
+                    ) : (
+                      "Join team"
+                    )}
+                  </button>
+                ))}
+              </div>
+              {mode === "create" ? (
+                <Entry
+                  key="team"
+                  label="Team name"
+                  value={team}
+                  maxLength={80}
+                  onChange={(e) => setTeam(e.target.value)}
+                  placeholder="Studio support"
+                />
+              ) : (
+                <Entry
+                  key="code"
+                  value={invite}
+                  onChange={(e) => setInvite(e.target.value)}
+                  name="code"
+                  label="Invitation code"
+                  autoComplete="off"
+                  placeholder="Paste your one-use code"
+                />
+              )}
+              <div className="flex items-center gap-3 rounded-xl border p-4">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-identity/10 text-identity uppercase">
+                  {account.name[0]}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{account.name}</p>
+                  <p className="truncate text-meta text-muted-foreground">
+                    {account.email}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="submit"
+                size="lg"
+                disabled={busy || (mode === "create" && !team.trim())}
+              >
+                {busy
+                  ? "Please wait…"
+                  : mode === "create"
+                    ? "Create shared inbox"
+                    : "Join workspace"}
                 <ArrowRight />
               </Button>
-            ) : done ? (
-              <div className="grid gap-3">
-                <Button size="lg" onClick={() => start(() => setupChannels())}>
-                  <Mail />
-                  Connect a channel
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  onClick={() => location.replace("/inbox")}
-                >
-                  Open inbox
-                </Button>
-              </div>
-            ) : account ? (
-              <form
-                className="grid gap-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const code = new FormData(e.currentTarget).get("code");
-                  showError("");
-                  start(async () => {
-                    const ok = await onboard(
-                      mode === "create" ? { mode, name: team } : { mode, code },
-                    ).catch(() => false);
+            </form>
+          ) : (
+            <form
+              className="grid gap-4"
+              method="post"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                const email = textField(form, "email").trim();
+                showError("");
+                start(async () => {
+                  const response = await fetch(
+                    register
+                      ? "/api/auth/sign-up/email"
+                      : "/api/auth/sign-in/email",
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        email,
+                        password: form.get("password"),
+                        name: register ? name.trim() : undefined,
+                      }),
+                    },
+                  ).catch(() => null);
 
-                    if (!ok) {
-                      showError(
-                        mode === "join"
-                          ? "Check the code. It may have expired or already been used."
-                          : "Couldn’t create the team. Check the name and try again.",
-                      );
-                    } else if (mode === "join") {
-                      sessionStorage.removeItem("invite");
-                      location.replace("/inbox");
-                    } else {
-                      sessionStorage.removeItem("invite");
-                      finish(true);
-                    }
-                  });
-                }}
-              >
-                <div className="flex gap-2 rounded-xl bg-muted p-1">
-                  {(["create", "join"] as const).map((value) => (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      key={value}
-                      aria-pressed={mode === value}
-                      className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg text-ui text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
-                      onClick={() => {
-                        choose(value);
-                        showError("");
-                      }}
-                    >
-                      {value === "create" ? (
-                        <>
-                          <Users size={15} />
-                          Create team
-                        </>
-                      ) : (
-                        "Join team"
-                      )}
-                    </button>
-                  ))}
-                </div>
-                {mode === "create" ? (
-                  <Entry
-                    key="team"
-                    label="Team name"
-                    value={team}
-                    maxLength={80}
-                    onChange={(e) => setTeam(e.target.value)}
-                    placeholder="Studio support"
-                  />
-                ) : (
-                  <Entry
-                    key="code"
-                    value={invite}
-                    onChange={(e) => setInvite(e.target.value)}
-                    name="code"
-                    label="Invitation code"
-                    autoComplete="off"
-                    placeholder="Paste your one-use code"
-                  />
-                )}
-                <div className="flex items-center gap-3 rounded-xl border p-4">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-identity/10 text-identity uppercase">
-                    {account.name[0]}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{account.name}</p>
-                    <p className="truncate text-meta text-muted-foreground">
-                      {account.email}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={busy || (mode === "create" && !team.trim())}
-                >
-                  {busy
-                    ? "Please wait…"
-                    : mode === "create"
-                      ? "Create shared inbox"
-                      : "Join workspace"}
-                  <ArrowRight />
-                </Button>
-              </form>
-            ) : (
-              <form
-                className="grid gap-4"
-                method="post"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = new FormData(e.currentTarget);
-                  const email = textField(form, "email").trim();
-                  showError("");
-                  start(async () => {
-                    const response = await fetch(
+                  const failure: unknown =
+                    response?.status === 403
+                      ? await response.json().catch(() => null)
+                      : null;
+
+                  if (
+                    failure &&
+                    typeof failure === "object" &&
+                    "code" in failure &&
+                    failure.code === "EMAIL_NOT_VERIFIED"
+                  ) {
+                    inform(
+                      "Check your inbox for a new confirmation link. Confirm your email, then sign in.",
+                    );
+                  } else if (!response?.ok) {
+                    showError(
                       register
-                        ? "/api/auth/sign-up/email"
-                        : "/api/auth/sign-in/email",
-                      {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          email,
-                          password: form.get("password"),
-                          name: register ? name.trim() : undefined,
-                        }),
-                      },
-                    ).catch(() => null);
-
-                    const failure: unknown =
-                      response?.status === 403
-                        ? await response.json().catch(() => null)
-                        : null;
-
-                    if (
-                      failure &&
-                      typeof failure === "object" &&
-                      "code" in failure &&
-                      failure.code === "EMAIL_NOT_VERIFIED"
-                    ) {
-                      inform(
-                        "Check your inbox for a new confirmation link. Confirm your email, then sign in.",
-                      );
-                    } else if (!response?.ok) {
-                      showError(
-                        register
-                          ? "Couldn’t register. Try signing in or check your details."
-                          : "Check your email and password or try again later.",
-                      );
-                    } else if (register) {
-                      setRegister(false);
-                      inform(
-                        "Check your email to confirm your account, then sign in. If you already have an account, sign in directly.",
-                      );
-                    } else {
-                      location.replace("/inbox");
-                    }
-                  });
-                }}
-              >
-                {register && (
-                  <Entry
-                    label="Your name"
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    maxLength={100}
-                  />
-                )}
-                <Entry
-                  label="Email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                />
-                <Entry
-                  label="Password"
-                  name="password"
-                  type="password"
-                  minLength={register ? 12 : undefined}
-                  maxLength={128}
-                  placeholder={register ? "At least 12 characters" : undefined}
-                  autoComplete={register ? "new-password" : "current-password"}
-                />
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="mt-2"
-                  disabled={busy}
-                >
-                  {busy ? "Please wait…" : register ? "Continue" : "Sign in"}
-                  <ArrowRight />
-                </Button>
-                {!register && (
-                  <Button variant="ghost" type="button" onClick={demo}>
-                    Explore a sample inbox
-                  </Button>
-                )}
-              </form>
-            )}
-            {error && (
-              <p role="alert" className="mt-4 text-ui text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
-          <footer className="flex items-center justify-between gap-2 border-t px-6 py-4 text-ui text-muted-foreground sm:px-10">
-            <span className="truncate">
-              {account
-                ? account.email
-                : register
-                  ? "Already registered?"
-                  : "New to Letterdesk?"}
-            </span>
-            <Button
-              disabled={busy}
-              variant="outline"
-              onClick={() => void switchAccount()}
+                        ? "Couldn’t register. Try signing in or check your details."
+                        : "Check your email and password or try again later.",
+                    );
+                  } else if (register) {
+                    setRegister(false);
+                    inform(
+                      "Check your email to confirm your account, then sign in. If you already have an account, sign in directly.",
+                    );
+                  } else {
+                    location.replace("/inbox");
+                  }
+                });
+              }}
             >
-              {account ? "Log out" : register ? "Sign in" : "Create account"}
-            </Button>
-          </footer>
-        </section>
-        <Preview
-          name={name.trim()}
-          team={mode === "create" ? team.trim() : ""}
-        />
-      </div>
-    </main>
+              {register && (
+                <Entry
+                  label="Your name"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={100}
+                />
+              )}
+              <Entry
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@company.com"
+              />
+              <Entry
+                label="Password"
+                name="password"
+                type="password"
+                minLength={register ? 12 : undefined}
+                maxLength={128}
+                placeholder={register ? "At least 12 characters" : undefined}
+                autoComplete={register ? "new-password" : "current-password"}
+              />
+              <Button type="submit" size="lg" className="mt-2" disabled={busy}>
+                {busy ? "Please wait…" : register ? "Continue" : "Sign in"}
+                <ArrowRight />
+              </Button>
+              {!register && (
+                <Button variant="ghost" type="button" onClick={demo}>
+                  Explore a sample inbox
+                </Button>
+              )}
+            </form>
+          )}
+          {error && (
+            <p role="alert" className="mt-4 text-ui text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+        <footer className="flex items-center justify-between gap-2 border-t px-6 py-4 text-ui text-muted-foreground sm:px-10">
+          <span className="truncate">
+            {account
+              ? account.email
+              : register
+                ? "Already registered?"
+                : "New to Letterdesk?"}
+          </span>
+          <Button
+            disabled={busy}
+            variant="outline"
+            onClick={() => void switchAccount()}
+          >
+            {account ? "Log out" : register ? "Sign in" : "Create account"}
+          </Button>
+        </footer>
+      </section>
+      <Preview name={name.trim()} team={mode === "create" ? team.trim() : ""} />
+    </>
   );
 }

@@ -23,7 +23,6 @@ import {
 import { cancelAutoSettlement, addNote, reply } from "@/actions/inbox";
 import { sync } from "@/actions/settings/channels";
 import { DraftPanel } from "@/components/agent/draft-panel";
-import { Welcome } from "@/components/auth/welcome";
 import { DraftActivity } from "@/components/conversation/draft-activity";
 import type { AttachDraft } from "@/components/conversation/reply-draft";
 import { scheduledMessage } from "@/components/conversation/settlement-timer";
@@ -100,15 +99,6 @@ export function SampleInbox({ exit }: { exit: () => void }) {
       exit={exit}
     />
   );
-}
-
-export function Gate({ person }: { person?: { name: string; email: string } }) {
-  const [demo, setDemo] = useState(false);
-  if (demo) {
-    return <SampleInbox exit={() => setDemo(false)} />;
-  }
-
-  return <Welcome person={person} demo={() => setDemo(true)} />;
 }
 
 const emptyThread: Array<Message> = [];

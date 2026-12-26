@@ -8,6 +8,7 @@ import type { Destination } from "@/lib/settings/pages";
 import { consumeReturn } from "@/lib/settings/return";
 
 import SettingsDialog from "./dialog";
+import { panels } from "./panels";
 
 export function SettingsProvider({
   owner,
@@ -29,6 +30,9 @@ export function SettingsProvider({
       trigger.current = active;
     }
 
+    // Start the panel chunk alongside the dialog and its session query.
+    // React.lazy handles a failed import through the panel error boundary.
+    void panels[destination.section]().catch(() => {});
     setTarget(destination);
   }, []);
 
@@ -43,12 +47,12 @@ export function SettingsProvider({
     const frame = requestAnimationFrame(() => {
       const destination = consumeReturn(returnCookie);
       if (destination) {
-        setTarget(destination);
+        open(destination);
       }
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [returnCookie]);
+  }, [open, returnCookie]);
 
   return (
     <SettingsContext value={open}>

@@ -148,6 +148,13 @@
       "source": "neondatabase/agent-skills",
       "sourceType": "github"
     },
+    "next-cache-components-optimizer": {
+      "commit": "bc742d672dece384d5b9dbbc00121f3c2b7b26e9",
+      "computedHash": "fb37bb1709345039ee9e172ad97df5e80d49c6066f57ba00fb80e660fac3a85f",
+      "skillPath": "skills/next-cache-components-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
     "orpc": {
       "commit": "79f3ed7a22da11af8f0c4457142270c5fae6c3a0",
       "computedHash": "6ee0f07ce86ab33760820abaeb912314a5d87b0b0be3e3b04462dc2e517284d5",
@@ -223,6 +230,13 @@
       "computedHash": "8e48f4168e89545e4ae8e392e6d50cb8f8add1dbb1d4a4b77ca54d2510776cc9",
       "skillPath": "skills/ui-research/SKILL.md",
       "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
       "sourceType": "github"
     },
     "vercel-react-best-practices": {
