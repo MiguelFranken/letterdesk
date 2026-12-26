@@ -190,7 +190,10 @@ export function Welcome({
     <main className="min-h-dvh bg-background p-2 sm:p-3">
       <div className="grid min-h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl border bg-panel lg:grid-cols-[minmax(28rem,44%)_1fr] lg:p-2">
         <section className="flex min-w-0 flex-col">
-          <header className="flex items-center justify-between px-6 py-5 sm:px-10">
+          <header
+            data-testid="login-header"
+            className="flex items-center justify-between px-6 py-5 sm:px-10"
+          >
             <Link href="/">
               <Brand />
             </Link>

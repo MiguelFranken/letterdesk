@@ -9,6 +9,10 @@ export default withEve(
       cacheComponents: true,
       partialPrefetching: true,
       devIndicators: false,
+      experimental: {
+        exposeTestingApiInProductionBuild:
+          process.env.LETTERDESK_INSTANT_TEST === "1" && !process.env.VERCEL,
+      },
 
       transpilePackages: [
         "@letterdesk/database",

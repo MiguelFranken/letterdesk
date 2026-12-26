@@ -9,6 +9,7 @@
     "db:generate": "pnpm --filter @letterdesk/database run db:generate",
     "db:migrate": "pnpm --filter @letterdesk/database run db:migrate",
     "db:check": "pnpm --filter @letterdesk/database run db:check",
+    "test:instant": "playwright test",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:coverage": "vitest run --coverage",
@@ -72,6 +73,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@next/playwright": "16.5.3",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
