@@ -111,7 +111,7 @@ export function MailList({
           aria-pressed={latest.thread === active}
           onClick={() => select(latest.thread)}
           className={cn(
-            "flex w-full flex-col items-start rounded-xl px-3 py-3 text-left text-ui ring-1 ring-transparent ring-inset motion-safe:transition-colors motion-safe:duration-150",
+            "flex w-full flex-col items-start rounded-xl px-3 py-3 text-left text-ui ring-1 ring-transparent ring-inset motion-safe:transition-colors",
             "group-hover/row:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-selected aria-pressed:ring-border",
             done && "text-muted-foreground",
           )}
@@ -150,7 +150,7 @@ export function MailList({
             ref={field}
             aria-label="Search mail"
             aria-keyshortcuts="/"
-            className="h-9 min-w-0 flex-1 text-base text-body outline-none placeholder:text-muted-foreground md:text-sm"
+            className="h-9 min-w-0 flex-1 text-base text-body outline-none placeholder:text-muted-foreground md:text-copy"
             placeholder="Search"
             value={query}
             onChange={(e) => search(e.target.value)}
@@ -223,7 +223,7 @@ export function MailList({
               className="group-aria-expanded:rotate-90 motion-safe:transition-transform"
             />
           </CollapsibleTrigger>
-          <CollapsibleContent className="settled-panel overflow-hidden">
+          <CollapsibleContent>
             <div className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2">
               {closed.map((ms) => row(ms, true))}
               {!closed.length && (
@@ -237,7 +237,7 @@ export function MailList({
       )}
       {actions}
       <p
-        className="shrink-0 text-xs leading-5 text-muted-foreground not-empty:border-t not-empty:px-4 not-empty:py-3"
+        className="shrink-0 text-meta leading-5 text-muted-foreground not-empty:border-t not-empty:px-4 not-empty:py-3"
         role="status"
       >
         {status}
@@ -268,10 +268,10 @@ const ThreadPreview = memo(function ThreadPreview({
   return (
     <>
       <span className="flex w-full items-center gap-2">
-        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-identity/10 text-[11px] font-medium text-identity uppercase">
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-identity/10 text-caption font-medium text-identity uppercase">
           <ProfileAvatar label={sender} picture={incoming?.senderPicture} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-body pointer-coarse:pr-20">
+        <span className="min-w-0 flex-1 truncate text-meta font-medium text-body pointer-coarse:pr-20">
           {done ? settledTitle || "(No subject)" : sender}
         </span>
         <span className="min-w-20 text-right group-focus-within/row:invisible group-hover/row:invisible pointer-coarse:hidden">
@@ -287,11 +287,11 @@ const ThreadPreview = memo(function ThreadPreview({
       {!done && (
         <>
           <span className="mt-1.5 flex w-full items-center gap-2">
-            <span className="truncate text-sm leading-5 font-semibold tracking-tight">
+            <span className="truncate text-subject">
               {latest.subject || "(No subject)"}
             </span>
             {total > 1 && (
-              <span className="shrink-0 rounded bg-foreground/5 px-1 text-[11px] leading-4 text-muted-foreground tabular-nums">
+              <span className="shrink-0 rounded bg-foreground/5 px-1 text-caption text-muted-foreground tabular-nums">
                 {total}
               </span>
             )}

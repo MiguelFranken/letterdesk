@@ -25,10 +25,36 @@ Import `@letterdesk/ui/theme.css` once. The entry point includes semantic tokens
 
 - Use the semantic palette in `packages/ui/src/theme.css`. The sidebar and reader share one edge-to-edge background. Align both toolbars over a continuous thin rule. Use a single vertical divider between visible panes and subtle horizontal rules under search and composer controls. Use elevated for inputs and the composer. Muted is hover and selected is a persistent selection. Use body for mail and muted-foreground for metadata. Preserve text or icons alongside state colors.
 - Use Tailwind's 4px spacing scale. Toolbar is 48px, mailbox width scales from 19 to 24rem, reading measure caps at 48rem. At md the list and detail appear together. On smaller screens they occupy the same space in sequence.
-- Inter Variable supplies controls, labels and reading text. Use text-ui for 13px controls, text-reading for 15px prose and font-heading for variable weight 540. Reserve JetBrains Mono for keyboard hints and positional counters.
 - Reuse the Base UI button and input wrappers in `@letterdesk/ui/components`. Workspace owns branding and theme selection. Shared icon actions, avatars and timestamps live in the UI package. MailList owns search and row presentation. ConversationBar, History, Composer and EmptyConversation own the reader. apps/web/components/inbox/desk.tsx coordinates actions and drafts.
 - Dark is the first-run theme. The theme button persists the choice in this browser. Respect reduced motion, avoid moving rows on hover and retain visible focus indicators. Slash focuses search outside text fields. Escape clears search. Back restores focus to the originating row. Enter in a reply inserts a newline.
 - Test both themes with the sample inbox. Check narrow screens, long drafts, failed sends, keyboard-only navigation, and refresh while editing. Never send live mail for a visual check.
+
+## Typography
+
+Choose a role from `packages/ui/src/styles/typography.css` independently of the HTML heading level. Inter Variable is the default. Use JetBrains Mono for code, keyboard hints and positional counters. The sizes below assume a 16px root. Keep fields at least 16px on phones to avoid focus zoom.
+
+| Tailwind class  | Size / line height | Use                                          |
+| --------------- | ------------------ | -------------------------------------------- |
+| `text-caption`  | 11 / 16            | Compact badge text and small initials        |
+| `text-meta`     | 12 / 16            | Timestamps, supporting labels and status     |
+| `text-ui`       | 13 / 20            | Controls, menu items and dense settings rows |
+| `text-copy`     | 14 / 20            | Default application text                     |
+| `text-reading`  | 15 / 24            | Messages, notes and reply prose              |
+| `text-subject`  | 14 / 20            | Thread subjects, weight 600                  |
+| `text-subtitle` | 16 / 24            | Card headings and empty states               |
+| `text-section`  | 18 / 26            | Settings groups                              |
+| `text-title`    | 20 / 28            | Standalone prompts and short page titles     |
+| `text-page`     | 24 / 32            | Workspace page headings                      |
+| `text-display`  | 30–36 / 1.2        | Public sections and onboarding               |
+| `text-hero`     | 36–60 / 1.05       | Homepage headline and closing invitation     |
+
+Heading roles include tracking and weight. Pair sizes with semantic colors such as `text-body` or `text-muted-foreground`. Register new sizes in the shared `cn` font-size group so changing color cannot remove the size. The UI theme tests check each role against the CSS source.
+
+## Surfaces and motion
+
+Use `menuPanel` and `menuItem` for Base UI menus, `shadow-popover` for floating controls, and `bg-overlay` with `shadow-dialog` for modals. Use the destructive button variant for removal actions and the success badge for completed work. Reserve `identity` for branding and active accents. Use `Skeleton` with the final content dimensions and provide a loading announcement on the enclosing region when appropriate.
+
+Shared timing and easing live in `packages/ui/src/styles/motion.css`. Use `motion-safe:transition-colors` for controls, the quick duration for menus and the expand duration for collapsibles. State changes must still work with motion disabled. Define keyframes alongside their `--animate-*` theme token. Keep dynamic durations tied to the same value as their application timer. Inbox-specific pane transitions, container queries and scroll geometry live in `apps/web/app/inbox.css`.
 
 ## Conversation and triage
 

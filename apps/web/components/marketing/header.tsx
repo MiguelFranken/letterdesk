@@ -40,6 +40,7 @@ export function Header() {
             </a>
             <Link
               href="/docs"
+              prefetch={false}
               className="hover:text-foreground sm:border-l sm:pl-6"
             >
               Docs

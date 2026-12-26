@@ -20,7 +20,7 @@ export default async function OAuth({
 
   return (
     <main className="mx-auto my-20 max-w-lg space-y-5 rounded-xl border bg-panel p-8">
-      <h1 className="text-xl font-semibold">Connect to Letterdesk</h1>
+      <h1 className="text-title">Connect to Letterdesk</h1>
       <Approval login={login} workspace={member?.workspace} />
     </main>
   );

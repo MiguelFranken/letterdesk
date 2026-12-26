@@ -43,7 +43,7 @@ export function Channels({
           return (
             <div key={item.id} className="flex items-center gap-3 p-4">
               {description}
-              <span className="text-xs text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 {item.available ? "Owners only" : "Coming soon"}
               </span>
             </div>
@@ -61,8 +61,8 @@ export function Channels({
             <span
               className={
                 enabled[item.id]
-                  ? "text-xs text-identity"
-                  : "text-xs text-muted-foreground"
+                  ? "text-meta text-identity"
+                  : "text-meta text-muted-foreground"
               }
             >
               {enabled[item.id] ? "Active" : "Inactive"}

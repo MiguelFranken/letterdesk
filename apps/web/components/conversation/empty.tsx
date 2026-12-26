@@ -24,7 +24,7 @@ export function EmptyConversation({
   return (
     <div className="m-auto flex max-w-sm flex-col items-center gap-2 p-6 text-center">
       <Icon size={22} className="mb-2 text-muted-foreground" />
-      <h2 className="text-base font-heading">
+      <h2 className="text-subtitle">
         {allSettled
           ? "All conversations settled"
           : query || filtering

@@ -66,7 +66,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
 
   return (
     <section className="text-ui">
-      <h2 className="flex items-center gap-2 font-heading text-lg">
+      <h2 className="flex items-center gap-2 text-section">
         <Users size={16} />
         Members
       </h2>
@@ -126,12 +126,12 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                 >
                   <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
                     {m.name}
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-meta text-muted-foreground">
                       {m.email}
                     </div>
                   </div>
                   {m.owner ? (
-                    <span className="text-xs text-identity">Owner</span>
+                    <span className="text-meta text-identity">Owner</span>
                   ) : owner ? (
                     <>
                       <Select
@@ -152,8 +152,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
                         onValueChange={(team) => moveMember(m, team)}
                       />
                       <Button
-                        variant="ghost"
-                        className="text-destructive"
+                        variant="destructive"
                         onClick={() => {
                           if (
                             confirm(
@@ -179,7 +178,7 @@ export function TeamSettings({ groups, members, invites, owner }: Roster) {
               .map((i) => (
                 <div
                   key={i.id}
-                  className="flex items-center justify-between border-t py-2 text-xs text-muted-foreground"
+                  className="flex items-center justify-between border-t py-2 text-meta text-muted-foreground"
                 >
                   <span className="min-w-0 wrap-anywhere">
                     {i.email} · Expires{" "}

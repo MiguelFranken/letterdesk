@@ -46,7 +46,7 @@ const Activity = memo(function Activity({
       ) : (
         <>
           <span className="min-w-0 wrap-anywhere">{step.label}</span>
-          <span className="ml-auto text-xs">{states[step.state]}</span>
+          <span className="ml-auto text-meta">{states[step.state]}</span>
         </>
       )}
       {running && (

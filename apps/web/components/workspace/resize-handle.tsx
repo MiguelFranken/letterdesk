@@ -121,7 +121,7 @@ export function ResizeHandle({
       tabIndex={0}
       data-resizing={active}
       className={cn(
-        "absolute inset-y-0 z-20 hidden w-2.5 cursor-col-resize touch-none select-none items-stretch justify-center outline-none after:w-0.5 after:transition-colors hover:after:bg-foreground/30 focus-visible:after:bg-foreground/50 data-[resizing=true]:after:bg-foreground/45 md:flex",
+        "absolute inset-y-0 z-20 hidden w-2.5 cursor-col-resize touch-none select-none items-stretch justify-center outline-none after:w-0.5 motion-safe:after:transition-colors hover:after:bg-foreground/30 focus-visible:after:bg-foreground/50 data-[resizing=true]:after:bg-foreground/45 md:flex",
         left ? "-right-1.5" : "-left-1.5",
       )}
       onPointerDown={(e) => {

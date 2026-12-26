@@ -17,6 +17,7 @@ import { useSettings } from "@/hooks/use-settings";
 import type { Catalog, InboxFilters } from "@/lib/decisions/types";
 import { displayAddress } from "@/lib/inbox/mail";
 import { Button } from "@letterdesk/ui/components/button";
+import { menuItem, menuPanel } from "@letterdesk/ui/components/menu-styles";
 import { cn } from "@letterdesk/ui/lib/utils";
 
 import { priorityOptions } from "../conversation/thread-decisions";
@@ -35,12 +36,6 @@ type Group = {
   icon: React.ReactNode;
   options: Array<Option>;
 };
-
-const row =
-  "flex min-h-[34px] cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-ui outline-none data-highlighted:bg-selected data-popup-open:bg-selected pointer-coarse:min-h-10";
-
-const panel =
-  "rounded-xl border border-input bg-elevated p-1.5 text-body shadow-lg outline-none";
 
 function groups(
   channels: Array<string>,
@@ -114,7 +109,7 @@ function FilterGroup({
   const searchable = field === "channel" || options.length > 10;
   const submenu = (
     <Menu.SubmenuRoot>
-      <Menu.SubmenuTrigger openOnHover className={row}>
+      <Menu.SubmenuTrigger openOnHover className={menuItem}>
         <span className="text-muted-foreground">{icon}</span>
         {name}
         <span className="ml-auto flex items-center gap-1">
@@ -130,7 +125,9 @@ function FilterGroup({
           collisionPadding={8}
           className="z-50"
         >
-          <Menu.Popup className={cn(panel, "w-56 max-w-[calc(100vw-1rem)]")}>
+          <Menu.Popup
+            className={cn(menuPanel, "w-56 max-w-[calc(100vw-1rem)]")}
+          >
             {searchable && (
               <Menu.Input
                 aria-label={"Search " + name.toLowerCase()}
@@ -151,7 +148,7 @@ function FilterGroup({
                     label={option.label}
                     value={option.value}
                     closeOnClick
-                    className={row}
+                    className={menuItem}
                   >
                     {option.icon && (
                       <span aria-hidden className="shrink-0">
@@ -178,7 +175,7 @@ function FilterGroup({
                 <Menu.Separator className="my-1 border-t" />
                 <Menu.Item
                   onClick={() => openSettings({ section: "channels" })}
-                  className={row}
+                  className={menuItem}
                 >
                   <Settings size={16} /> Manage channels
                 </Menu.Item>
@@ -229,7 +226,7 @@ export function FilterMenu({
           collisionPadding={8}
           className="z-50"
         >
-          <Menu.Popup className={cn(panel, "w-[200px] whitespace-nowrap")}>
+          <Menu.Popup className={cn(menuPanel, "w-[200px] whitespace-nowrap")}>
             {groups(channels, props.catalog, props.names).map((group) => (
               <FilterGroup
                 key={group.field}
@@ -239,7 +236,7 @@ export function FilterMenu({
               />
             ))}
             <Menu.Separator className="my-1 border-t" />
-            <Menu.Item className={row} onClick={() => props.onChange({})}>
+            <Menu.Item className={menuItem} onClick={() => props.onChange({})}>
               <Inbox size={16} /> All conversations
               {!active && <Check size={14} className="ml-auto text-identity" />}
             </Menu.Item>
@@ -273,7 +270,7 @@ export function FilterChips({ filters, catalog, names, onChange }: Props) {
               type="button"
               aria-label={"Clear " + name + " filter " + label}
               onClick={() => onChange({ ...filters, [field]: undefined })}
-              className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-identity/10 px-2 py-1 text-xs text-identity"
+              className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-identity/10 px-2 py-1 text-meta text-identity"
             >
               <span className="truncate">{label}</span>
               <X size={12} className="shrink-0" />

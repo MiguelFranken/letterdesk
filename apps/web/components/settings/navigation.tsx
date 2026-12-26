@@ -80,7 +80,7 @@ export function SettingsNav({
           </label>
           {Array.from(new Set(visible.map((p) => p.group))).map((group) => (
             <div key={group} className="mt-5 space-y-0.5">
-              <h2 className="mb-1 px-3 text-xs font-medium text-muted-foreground">
+              <h2 className="mb-1 px-3 text-meta font-medium text-muted-foreground">
                 {group}
               </h2>
               {visible

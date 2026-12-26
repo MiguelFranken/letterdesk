@@ -95,7 +95,7 @@ export function Connectors({
   return (
     <section id="connectors" className="scroll-mt-6 text-ui">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-heading">MCP servers</h2>
+        <h2 className="text-section">MCP servers</h2>
         <Button
           disabled={pending}
           variant="outline"
@@ -128,7 +128,7 @@ export function Connectors({
       >
         {pending ? (
           <>
-            <LoaderCircle className="size-4 animate-spin" />
+            <LoaderCircle className="size-4 motion-safe:animate-spin" />
             Updating connector…
           </>
         ) : (
@@ -143,7 +143,7 @@ export function Connectors({
           }
         }}
         aria-labelledby="add-server"
-        className="m-auto w-full max-w-md rounded-xl border bg-panel p-5 text-foreground backdrop:bg-black/60"
+        className="m-auto w-full max-w-md rounded-xl border bg-panel p-5 text-foreground shadow-dialog backdrop:bg-overlay"
       >
         <form
           className="space-y-4"
@@ -157,7 +157,7 @@ export function Connectors({
             });
           }}
         >
-          <h3 id="add-server" className="text-lg font-heading">
+          <h3 id="add-server" className="text-section">
             Add an MCP server
           </h3>
           <p className="text-ui text-muted-foreground">
@@ -260,15 +260,15 @@ function Connector({
         <Server className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{value.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
+          <span className="block truncate text-meta text-muted-foreground">
             {s.url}
           </span>
         </span>
         <span
           className={
             s.status === "connected"
-              ? "text-xs text-identity"
-              : "text-xs text-muted-foreground"
+              ? "text-meta text-identity"
+              : "text-meta text-muted-foreground"
           }
         >
           {labels[s.status]}
@@ -304,8 +304,7 @@ function Connector({
           )}
           <Button
             disabled={pending}
-            variant="ghost"
-            className="text-destructive"
+            variant="destructive"
             onClick={() => {
               if (
                 window.confirm(
@@ -320,7 +319,9 @@ function Connector({
             Remove
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">{s.tools.length} tools</p>
+        <p className="text-meta text-muted-foreground">
+          {s.tools.length} tools
+        </p>
         {s.status === "connected" && (
           <div className="space-y-3">
             <label className="block text-ui">
@@ -379,12 +380,12 @@ function ToolPermissions({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-medium">Tool permissions</h4>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           {count} automatic · {modes.filter((m) => m === "ask").length} ask ·{" "}
           {modes.filter((m) => m === "off").length} off
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         Automatic tools run without confirmation for everyone in this workspace.
         Automatic drafts can only use allowed reads. “Reads only” turns off
         every tool without a read-only classification.
@@ -432,7 +433,7 @@ function ToolPermissions({
                 <span className="min-w-0 wrap-anywhere">
                   {t.name}{" "}
                   {t.readOnly && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-meta text-muted-foreground">
                       Read-only
                     </span>
                   )}

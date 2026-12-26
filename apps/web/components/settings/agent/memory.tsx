@@ -90,7 +90,7 @@ function MemoryEditor({ team, memory }: { team: string; memory: Memory }) {
         placeholder="Add a writing preference or a fact…"
         onChange={(text) => update(text, typingDelay)}
       />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         Used in reply drafts. Leave out personal data and secrets. Clearing the
         editor removes all entries.
       </p>

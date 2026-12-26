@@ -86,19 +86,19 @@ export function AgentReply({
         onChange={(e) => edit(e.target.value)}
       />
       {error && (
-        <p role="alert" className="px-3 pb-2 text-xs text-warning">
+        <p role="alert" className="px-3 pb-2 text-meta text-warning">
           Check delivery and the latest draft before trying again.
         </p>
       )}
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2">
         {submitted ? (
           <>
-            <span className="mr-auto text-xs text-muted-foreground wrap-anywhere">
+            <span className="mr-auto text-meta text-muted-foreground wrap-anywhere">
               To {recipient}
             </span>
             <span
               role="status"
-              className="flex min-h-9 items-center gap-1.5 px-1 text-xs font-medium text-identity md:min-h-8 pointer-coarse:min-h-11"
+              className="flex min-h-9 items-center gap-1.5 px-1 text-meta font-medium text-identity md:min-h-8 pointer-coarse:min-h-11"
             >
               <CheckCircle2 size={15} aria-hidden />
               Submitted for delivery
@@ -107,7 +107,7 @@ export function AgentReply({
         ) : (
           <>
             {confirm && (
-              <span className="mr-auto text-xs text-muted-foreground wrap-anywhere">
+              <span className="mr-auto text-meta text-muted-foreground wrap-anywhere">
                 Send to {recipient}?
               </span>
             )}

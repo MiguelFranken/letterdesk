@@ -27,7 +27,7 @@ export function Preview({ team, name }: { team: string; name: string }) {
       className="row-span-2 col-start-2 row-start-1 hidden min-w-0 place-items-center rounded-2xl bg-elevated bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[18px_18px] p-10 lg:grid"
     >
       <div className="w-full max-w-md">
-        <div className="mb-4 flex items-center justify-between px-1 text-xs text-muted-foreground">
+        <div className="mb-4 flex items-center justify-between px-1 text-meta text-muted-foreground">
           <span>Inbox preview</span>
           <span>Sample conversation</span>
         </div>
@@ -38,11 +38,11 @@ export function Preview({ team, name }: { team: string; name: string }) {
           </div>
           <div className="grid gap-6 p-6">
             <div className="flex items-end gap-2">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-selected text-xs">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-selected text-meta">
                 M
               </span>
               <div>
-                <div className="mb-1.5 text-xs text-muted-foreground">
+                <div className="mb-1.5 text-meta text-muted-foreground">
                   Mira · 10:12
                 </div>
                 <p className="rounded-xl rounded-bl-sm border bg-elevated px-4 py-3">
@@ -51,21 +51,21 @@ export function Preview({ team, name }: { team: string; name: string }) {
               </div>
             </div>
             <div className="mx-9 rounded-xl border border-warning/20 bg-warning/5 p-3 text-ui">
-              <div className="mb-1.5 flex items-center gap-2 text-xs text-warning">
+              <div className="mb-1.5 flex items-center gap-2 text-meta text-warning">
                 <Lock size={13} />
                 Internal note · Alex
               </div>
               Two seats just opened up. I’ve held them for Mira.
             </div>
             <div className="justify-self-end">
-              <div className="mb-1.5 text-right text-xs text-muted-foreground wrap-anywhere">
+              <div className="mb-1.5 text-right text-meta text-muted-foreground wrap-anywhere">
                 {name || "You"} · 10:16
               </div>
               <p className="rounded-xl rounded-br-sm bg-outgoing px-4 py-3">
                 Yes! I’ve saved two places for you.
               </p>
             </div>
-            <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center justify-center gap-1.5 text-meta text-muted-foreground">
               <Check className="text-identity" size={14} />
               Settled
             </div>
@@ -84,7 +84,7 @@ function Entry({
     <label className="grid gap-1.5 text-ui font-medium">
       {label}
       <Input
-        className="rounded-lg font-normal md:h-11 md:text-sm"
+        className="rounded-lg font-normal md:h-11 md:text-copy"
         required
         {...props}
       />
@@ -207,14 +207,12 @@ export function Welcome({ person }: { person?: Person }) {
       <section className="flex min-w-0 flex-col">
         <div className="mx-auto my-auto w-full max-w-lg px-6 py-10 sm:px-10">
           {!verification && (account || register) && (
-            <p className="mb-4 text-xs font-medium text-identity">
+            <p className="mb-4 text-meta font-medium text-identity">
               Step {done ? 3 : account ? 2 : 1} of 3
             </p>
           )}
-          <h1 className="text-3xl font-heading tracking-tight sm:text-4xl">
-            {title}
-          </h1>
-          <p className="mt-3 mb-8 text-sm leading-relaxed text-muted-foreground">
+          <h1 className="text-display">{title}</h1>
+          <p className="mt-3 mb-8 text-copy leading-relaxed text-muted-foreground">
             {subtitle}
           </p>
           {notice && (
@@ -342,7 +340,7 @@ export function Welcome({ person }: { person?: Person }) {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate font-medium">{account.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="truncate text-meta text-muted-foreground">
                     {account.email}
                   </p>
                 </div>

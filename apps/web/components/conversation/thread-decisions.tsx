@@ -14,6 +14,9 @@ import {
 } from "@/lib/decisions/types";
 import type { Catalog, Field } from "@/lib/decisions/types";
 import { Button } from "@letterdesk/ui/components/button";
+import { menuItem, menuPanel } from "@letterdesk/ui/components/menu-styles";
+import { Skeleton } from "@letterdesk/ui/components/skeleton";
+import { cn } from "@letterdesk/ui/lib/utils";
 
 type Props = { catalog: Catalog; thread: string };
 
@@ -84,15 +87,12 @@ export function DecisionBadges({
   }
 
   return (
-    <span className="mt-2 flex min-h-5 min-w-0 max-w-full items-center gap-1.5 text-[11px] font-medium">
+    <span className="mt-2 flex min-h-5 min-w-0 max-w-full items-center gap-1.5 text-caption font-medium">
       {empty && (
-        <span
-          aria-hidden
-          className="flex items-center gap-1.5 motion-safe:animate-pulse"
-        >
-          <span className="h-5 w-16 rounded-md bg-foreground/10" />
-          <span className="size-5 rounded-md bg-foreground/10" />
-        </span>
+        <>
+          <Skeleton className="h-5 w-16" />
+          <Skeleton className="size-5" />
+        </>
       )}
       {tag && (
         <span
@@ -165,7 +165,7 @@ export function ThreadDecisions({
     <section
       id="conversation-details"
       aria-label="Conversation details"
-      className="max-h-[inherit] overflow-y-auto rounded-2xl border border-input bg-elevated p-1.5 text-ui text-body shadow-lg"
+      className="max-h-[inherit] overflow-y-auto rounded-2xl border border-input bg-elevated p-1.5 text-ui text-body shadow-popover"
     >
       {fields.map((field) => {
         const item = data[field];
@@ -212,7 +212,7 @@ export function ThreadDecisions({
           </div>
         );
       })}
-      <p role="status" className="text-xs not-empty:p-2">
+      <p role="status" className="text-meta not-empty:p-2">
         {notice}
       </p>
     </section>
@@ -307,7 +307,10 @@ function ValuePicker({
           className="z-50"
         >
           <Menu.Popup
-            className="max-h-[min(60dvh,var(--available-height))] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-input bg-elevated p-1.5 text-ui text-body shadow-xl outline-none"
+            className={cn(
+              menuPanel,
+              "max-h-[min(60dvh,var(--available-height))] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto",
+            )}
             onKeyDown={(event) => {
               if (!priority || event.metaKey || event.ctrlKey || event.altKey) {
                 return;
@@ -328,7 +331,7 @@ function ValuePicker({
                   value={option.value}
                   label={option.label}
                   closeOnClick
-                  className="flex min-h-[34px] cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-highlighted:bg-selected pointer-coarse:min-h-10"
+                  className={menuItem}
                 >
                   <span
                     aria-hidden
@@ -343,7 +346,10 @@ function ValuePicker({
                     <Check size={14} />
                   </Menu.RadioItemIndicator>
                   {priority && (
-                    <kbd aria-hidden className="text-xs text-muted-foreground">
+                    <kbd
+                      aria-hidden
+                      className="text-meta text-muted-foreground"
+                    >
                       {index}
                     </kbd>
                   )}

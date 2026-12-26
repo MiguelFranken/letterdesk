@@ -88,7 +88,7 @@ function Section(props: Props) {
 
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto max-w-3xl px-5 py-6 md:px-12 md:py-12">
+      <div className="mx-auto max-w-reading px-5 py-6 md:px-12 md:py-12">
         {detail && (
           <button
             type="button"
@@ -98,9 +98,7 @@ function Section(props: Props) {
             <ChevronLeft size={16} /> Channels
           </button>
         )}
-        <h1 className="text-2xl font-heading tracking-tight">
-          {detail?.name ?? page?.title}
-        </h1>
+        <h1 className="text-page">{detail?.name ?? page?.title}</h1>
         <p className="mt-2 mb-6 text-ui text-muted-foreground">
           {detail?.description ?? page?.description}
         </p>

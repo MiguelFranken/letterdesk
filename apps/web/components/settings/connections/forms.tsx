@@ -207,7 +207,7 @@ export function ResendSettings({
           </>
         )}
         {incomplete && (
-          <p className="text-xs text-warning">
+          <p className="text-meta text-warning">
             Complete the required fields to apply these changes.
           </p>
         )}

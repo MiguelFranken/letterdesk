@@ -166,7 +166,7 @@ function Toolbar({ label }: { label: string }) {
 }
 
 const area =
-  "min-h-28 max-h-80 overflow-y-auto px-3 py-2.5 text-sm leading-6 wrap-anywhere outline-none";
+  "min-h-28 max-h-80 overflow-y-auto px-3 py-2.5 wrap-anywhere outline-none";
 
 export function MarkdownEditor({
   name,
@@ -203,7 +203,7 @@ export function MarkdownEditor({
           variant="ghost"
           aria-label={source ? "Edit rich text" : "Edit Markdown"}
           title={source ? "Edit rich text" : "Edit Markdown"}
-          className="h-7 gap-1.5 px-2 text-xs"
+          className="h-7 gap-1.5 px-2 text-meta"
           onClick={() => setSource(!source)}
         >
           {source ? (
@@ -256,8 +256,8 @@ export function MarkdownEditor({
                   code: "rounded bg-selected px-1 font-mono text-ui",
                 },
                 heading: {
-                  h1: "text-lg font-semibold",
-                  h2: "text-base font-semibold",
+                  h1: "text-section",
+                  h2: "text-subtitle",
                   h3: "font-semibold",
                   h4: "font-semibold",
                   h5: "font-semibold",
@@ -282,12 +282,12 @@ export function MarkdownEditor({
                     id={name}
                     aria-label={label}
                     aria-invalid={invalid}
-                    className={area}
+                    className={area + " text-reading"}
                   />
                 }
                 placeholder={
                   value ? null : (
-                    <div className="pointer-events-none absolute inset-x-3 top-2.5 text-sm leading-6 text-muted-foreground">
+                    <div className="pointer-events-none absolute inset-x-3 top-2.5 text-reading text-muted-foreground">
                       {placeholder}
                     </div>
                   )
@@ -307,7 +307,7 @@ export function MarkdownEditor({
         )}
       </div>
       {invalid && (
-        <p role="alert" className="mt-1 text-xs text-destructive">
+        <p role="alert" className="mt-1 text-meta text-destructive">
           Remove {value.length - maxLength} characters to fit the{" "}
           {maxLength.toLocaleString("en")} character Markdown limit.
         </p>
