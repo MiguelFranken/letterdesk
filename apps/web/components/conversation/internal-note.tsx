@@ -46,7 +46,7 @@ export function NoteEntry({
             variant={null}
             className="max-w-[95%] sm:max-w-[84%]"
           >
-            <BubbleContent className="rounded-tr-sm border-warning/20 bg-warning/10 px-3.5 py-2.5 text-reading leading-6 whitespace-pre-wrap text-body wrap-anywhere">
+            <BubbleContent className="rounded-tr-sm border-warning/20 bg-warning/10 px-3.5 py-2.5 text-reading whitespace-pre-wrap text-body wrap-anywhere">
               {note.body}
             </BubbleContent>
           </Bubble>

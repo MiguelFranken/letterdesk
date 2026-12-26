@@ -14,7 +14,7 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="bg-background font-sans text-sm text-foreground antialiased">
+      <body className="bg-background font-sans text-copy text-foreground antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

@@ -37,7 +37,7 @@ export function Developers() {
             className="flex flex-col items-start gap-3 md:px-8 md:first:pl-0 md:last:pr-0"
             key={title}
           >
-            <h3 className="text-base font-heading">{title}</h3>
+            <h3 className="text-subtitle">{title}</h3>
             <p className="mb-2 grow text-reading text-muted-foreground">
               {detail}
             </p>

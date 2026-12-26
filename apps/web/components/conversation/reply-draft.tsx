@@ -115,7 +115,7 @@ export function ReplySuggestion({
       aria-label="Suggested reply"
       className="mx-auto flex max-w-reading flex-col items-end gap-1 pr-[38px]"
     >
-      <div className="flex h-7 items-center gap-2 -mr-[38px] text-xs font-medium text-muted-foreground">
+      <div className="flex h-7 items-center gap-2 -mr-[38px] text-meta font-medium text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <PenLine aria-hidden size={13} /> Draft
         </span>
@@ -129,7 +129,7 @@ export function ReplySuggestion({
             <Bot aria-hidden size={15} />
           </Avatar>
           {editedBy && (
-            <Avatar className="relative text-[11px] ring-2 ring-background">
+            <Avatar className="relative text-caption ring-2 ring-background">
               {initials(editedBy)}
             </Avatar>
           )}
@@ -156,7 +156,7 @@ export function ReplySuggestion({
         )}
         {conflict ? (
           <>
-            <span className="mr-0.5 text-xs text-warning">
+            <span className="mr-0.5 text-meta text-warning">
               A teammate changed this draft.
             </span>
             <Button
@@ -242,12 +242,8 @@ export function ReplySuggestion({
                       strokeWidth="1.5"
                       pathLength="1"
                       strokeDasharray="1"
-                      style={{
-                        animation:
-                          "confirm-countdown " +
-                          confirmationMs +
-                          "ms linear forwards",
-                      }}
+                      className="motion-safe:animate-confirm-countdown"
+                      style={{ animationDuration: confirmationMs + "ms" }}
                     />
                   </svg>
                 </>
@@ -259,7 +255,7 @@ export function ReplySuggestion({
         )}
       </div>
       {error && (
-        <p role="alert" className="text-xs text-warning">
+        <p role="alert" className="text-meta text-warning">
           Couldn’t update the draft. Refresh to check the latest reply.
         </p>
       )}

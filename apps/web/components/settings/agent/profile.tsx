@@ -68,7 +68,7 @@ function Instructions({ team, profile }: { team: string; profile?: Profile }) {
         defaultValue={value.voice}
         placeholder="Describe your style or paste examples of customer messages and replies…"
       />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         Included with every team draft. Leave out secrets and personal data.
       </p>
     </div>

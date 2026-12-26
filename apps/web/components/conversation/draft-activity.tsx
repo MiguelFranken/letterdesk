@@ -31,7 +31,7 @@ export function DraftActivity({
     status === "queued" ? "Draft queued" : "Agent is writing a draft";
 
   return (
-    <div className="mx-auto flex max-w-reading items-center justify-end gap-2 text-xs">
+    <div className="mx-auto flex max-w-reading items-center justify-end gap-2 text-meta">
       <div
         role="status"
         aria-atomic="true"

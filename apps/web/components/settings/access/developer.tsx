@@ -28,7 +28,7 @@ export function Developer({ checkedAt, keys, apps, owner, url }: Access) {
     <div className="space-y-10 text-ui">
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-lg">Connected apps</h2>
+          <h2 className="text-section">Connected apps</h2>
           <a
             href="/docs/mcp"
             target="_blank"
@@ -80,7 +80,7 @@ export function Developer({ checkedAt, keys, apps, owner, url }: Access) {
       {owner && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-heading text-lg">API keys</h2>
+            <h2 className="text-section">API keys</h2>
             <a
               href="/docs"
               target="_blank"
@@ -102,7 +102,7 @@ export function Developer({ checkedAt, keys, apps, owner, url }: Access) {
                   <p className="text-muted-foreground">
                     {k.scopes.join(" · ")}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {k.expires.getTime() < checkedAt ? "Expired" : "Expires"}{" "}
                     {k.expires.toISOString().slice(0, 10)} · Last used{" "}
                     {k.lastUsed?.toISOString().slice(0, 10) ?? "never"}

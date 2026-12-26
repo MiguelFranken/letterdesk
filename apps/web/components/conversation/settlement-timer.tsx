@@ -27,7 +27,7 @@ export function SettlementTimer({ deadline }: { deadline: string }) {
     <span
       role="timer"
       title="Time until automatic settlement"
-      className="font-mono text-xs tabular-nums"
+      className="font-mono text-meta tabular-nums"
     >
       {seconds === undefined ? "…" : seconds + "s"}
     </span>

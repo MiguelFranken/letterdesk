@@ -268,9 +268,7 @@ export default function PrivacyPolicy() {
             <p className="text-ui text-muted-foreground">
               Last updated 23 December 2026
             </p>
-            <h1 className="text-4xl font-heading tracking-tight">
-              Privacy policy
-            </h1>
+            <h1 className="text-display">Privacy policy</h1>
             <p>
               Letterdesk is a shared inbox for email and Instagram direct
               messages. This page explains who sees your messages and how to{" "}
@@ -283,7 +281,7 @@ export default function PrivacyPolicy() {
               id={id}
               className="scroll-mt-8 space-y-4 border-t pt-7"
             >
-              <h2 className="text-xl font-heading tracking-tight">{title}</h2>
+              <h2 className="text-title">{title}</h2>
               {body}
             </section>
           ))}

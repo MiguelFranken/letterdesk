@@ -60,7 +60,7 @@ export function DraftingSettings({
       </div>
       {settings && (
         <div className="mt-7">
-          <h2 className="flex items-center gap-2 text-lg font-heading">
+          <h2 className="flex items-center gap-2 text-section">
             <PenLine size={18} className="text-identity" />
             Draft a reply
           </h2>
@@ -83,14 +83,14 @@ export function DraftingSettings({
                 >
                   <div>
                     Message received{" "}
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {new Date(r.started).toUTCString()}
                     </p>
                   </div>
                   <div className="text-right capitalize">
                     {r.status === "completed" ? "Draft added" : r.status}
                     {r.finished && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-meta text-muted-foreground">
                         {Math.ceil(
                           (Date.parse(r.finished) - Date.parse(r.started)) /
                             1000,
@@ -189,7 +189,7 @@ function DraftForm({
             <span className="block w-6">
               <span
                 className={
-                  "block size-3 rounded-full bg-background motion-safe:transition-transform motion-safe:duration-150 " +
+                  "block size-3 rounded-full bg-background motion-safe:transition-transform " +
                   (enabled ? "translate-x-3" : "")
                 }
               />
@@ -231,7 +231,7 @@ function DraftForm({
             <label key={s.id} className="flex items-center gap-3 p-4">
               <Server size={16} />
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 {s.reads} eligible
               </span>
               <input

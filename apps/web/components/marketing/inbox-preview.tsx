@@ -61,7 +61,7 @@ export function InboxPreview() {
         <h2 className="flex h-toolbar items-center gap-2 border-b px-5 font-heading">
           <Inbox className="size-4 text-identity" />
           Inbox
-          <span className="ml-auto font-mono text-xs text-muted-foreground">
+          <span className="ml-auto font-mono text-meta text-muted-foreground">
             {threads.length}
           </span>
         </h2>
@@ -86,7 +86,7 @@ export function InboxPreview() {
                 <span className="min-w-0 flex-1 max-md:hidden">
                   <span className="flex justify-between gap-2 font-medium">
                     {item.name}
-                    <span className="text-xs font-normal text-muted-foreground">
+                    <span className="text-meta font-normal text-muted-foreground">
                       {item.time}
                     </span>
                   </span>
@@ -107,13 +107,13 @@ export function InboxPreview() {
         <h3 className="flex h-toolbar items-center gap-2 border-b px-5 font-heading">
           <ChannelIcon className="size-4 text-muted-foreground" />
           {thread.subject}
-          <span className="ml-auto text-xs font-normal text-muted-foreground">
+          <span className="ml-auto text-meta font-normal text-muted-foreground">
             {thread.channel}
           </span>
         </h3>
         <div className="grid gap-6 p-5 sm:p-9">
           <div>
-            <p className="mb-2 text-xs text-muted-foreground">
+            <p className="mb-2 text-meta text-muted-foreground">
               {thread.name} · {thread.time}
             </p>
             <p className="w-fit max-w-sm rounded-xl rounded-bl-sm border bg-elevated px-4 py-3 text-reading">
@@ -121,13 +121,13 @@ export function InboxPreview() {
             </p>
           </div>
           <div className="rounded-xl border border-warning/20 bg-warning/5 px-4 py-3 text-ui text-body sm:mx-8">
-            <p className="mb-1.5 flex items-center gap-2 text-xs text-warning">
+            <p className="mb-1.5 flex items-center gap-2 text-meta text-warning">
               <Lock className="size-3.5" /> Internal note · Alex
             </p>
             {thread.note}
           </div>
           <div className="rounded-xl border border-input bg-elevated px-4 py-4 text-reading shadow-lg md:ml-12">
-            <p className="mb-2 flex items-center gap-2 text-xs text-identity">
+            <p className="mb-2 flex items-center gap-2 text-meta text-identity">
               <PenLine className="size-3.5" /> Suggested reply
             </p>
             {thread.draft}

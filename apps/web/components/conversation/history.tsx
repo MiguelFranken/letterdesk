@@ -85,7 +85,7 @@ function ChatEntry({
             {m.status === "sent" && (
               <span
                 className={cn(
-                  "text-identity motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out",
+                  "text-identity motion-safe:transition-opacity",
                   !recent && "opacity-0",
                 )}
               >
@@ -107,7 +107,7 @@ function ChatEntry({
           >
             <BubbleContent
               className={cn(
-                "border-border px-3.5 py-2.5 text-reading leading-6 whitespace-pre-wrap text-body wrap-anywhere",
+                "border-border px-3.5 py-2.5 text-reading whitespace-pre-wrap text-body wrap-anywhere",
                 own ? "rounded-tr-sm" : "rounded-tl-sm",
               )}
             >
@@ -295,7 +295,7 @@ export const History = memo(function History({
             )}
           </MessageScrollerContent>
         </MessageScrollerViewport>
-        <MessageScrollerButton className="rounded-full bg-elevated/70 backdrop-blur-md hover:enabled:bg-selected/80 data-[direction=end]:bottom-[calc(var(--composer-height,0px)+1rem)] data-[direction=start]:top-[calc(var(--history-top,0px)+1rem)] motion-reduce:transition-none" />
+        <MessageScrollerButton className="rounded-full bg-elevated/70 backdrop-blur-md hover:enabled:bg-selected/80 data-[direction=end]:bottom-[calc(var(--composer-height,0px)+1rem)] data-[direction=start]:top-[calc(var(--history-top,0px)+1rem)]" />
       </MessageScroller>
     </MessageScrollerProvider>
   );

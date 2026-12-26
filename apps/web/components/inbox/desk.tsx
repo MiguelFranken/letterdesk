@@ -460,7 +460,7 @@ export function Desk({
         data-collapsed={collapsed}
         data-agent={agent && !!current}
         className={cn(
-          "mail-pane relative w-full shrink-0 flex-col max-md:h-full max-md:!w-full md:max-w-[var(--pane-max,33vw)] md:flex md:w-mailbox md:border-r",
+          "mail-pane motion-safe:transition-pane relative w-full shrink-0 flex-col max-md:h-full max-md:!w-full md:max-w-[var(--pane-max,33vw)] md:flex md:w-mailbox md:border-r",
           selected && current ? "hidden" : "flex",
         )}
       >
@@ -602,7 +602,7 @@ export function Desk({
                       {account.name}
                     </div>
                     <div
-                      className="truncate text-xs text-muted-foreground"
+                      className="truncate text-meta text-muted-foreground"
                       title={account.email}
                     >
                       {account.email}
@@ -699,7 +699,7 @@ export function Desk({
             back={back}
           />
         )}
-        <div className="conversation-content flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="conversation-content flex min-h-0 min-w-0 flex-1 flex-col motion-safe:transition-[margin-inline-end]">
           {current ? (
             client ? (
               <ThreadHistory

@@ -164,7 +164,7 @@ export function DecisionSettings({
             </label>
           )}
         </SettingsPanel>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           Changes dismiss pending suggestions and stop active timers.
         </p>
       </div>

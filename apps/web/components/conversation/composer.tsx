@@ -78,7 +78,7 @@ export function Composer({
 
   const input = "col-start-1 row-start-1 min-h-12 px-1 py-1";
   const mode =
-    "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground pointer-coarse:h-9";
+    "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-muted-foreground hover:text-foreground pointer-coarse:h-9";
 
   return (
     <div
@@ -169,7 +169,7 @@ export function Composer({
         </div>
         <span
           role="status"
-          className="text-xs text-muted-foreground empty:hidden"
+          className="text-meta text-muted-foreground empty:hidden"
         >
           {noteError ? "Couldn’t save note. Try again." : status}
         </span>

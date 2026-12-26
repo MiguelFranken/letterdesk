@@ -80,7 +80,7 @@ export function DraftPanel({
       inert={!session.open}
       aria-label="Reply agent"
       className={cn(
-        "agent-pane relative flex min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
+        "agent-pane motion-safe:transition-pane relative flex min-h-0 shrink-0 flex-col border-t max-md:!w-full md:max-w-[var(--pane-max,35vw)] max-md:h-[54dvh] md:w-[clamp(20rem,28vw,28rem)] md:border-t-0 md:border-l",
         desktopOnly && "max-md:hidden",
       )}
       onKeyDown={(e) => {
@@ -521,7 +521,7 @@ function DraftSession({
               <div key={messageId} className="space-y-4">
                 <p className={bubble}>
                   {usedDraft && (
-                    <span className="mr-2 text-xs font-medium text-identity">
+                    <span className="mr-2 text-meta font-medium text-identity">
                       @Draft
                     </span>
                   )}
@@ -603,7 +603,7 @@ function DraftSession({
                         <span>Run {name}?</span>
                       </div>
                       {args.length > 0 && (
-                        <details className="mt-1 text-xs text-muted-foreground">
+                        <details className="mt-1 text-meta text-muted-foreground">
                           <summary className="cursor-pointer hover:text-foreground">
                             View arguments
                           </summary>
@@ -615,7 +615,7 @@ function DraftSession({
                     </div>
                   );
                 })}
-                <p className="text-xs text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   Only for this request.
                 </p>
               </ConfirmationRequest>
@@ -653,7 +653,7 @@ function DraftSession({
           className="pointer-events-auto max-h-[35dvh] overflow-y-auto rounded-xl border border-input bg-elevated/70 p-3 backdrop-blur-md focus-within:border-ring md:max-h-[60dvh]"
         >
           {disconnected.length > 0 && (
-            <p className="mb-2 text-xs text-warning">
+            <p className="mb-2 text-meta text-warning">
               Ask a workspace owner to reconnect{" "}
               {disconnected.map((s) => s.name).join(", ")}.
             </p>
@@ -668,7 +668,7 @@ function DraftSession({
               title={subject}
               onClick={toggleThread}
               className={cn(
-                "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium hover:border-ring [&_svg]:shrink-0",
+                "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-meta font-medium hover:border-ring [&_svg]:shrink-0",
                 includeThread
                   ? "bg-selected"
                   : "border-dashed text-muted-foreground",
@@ -683,7 +683,7 @@ function DraftSession({
             {attached && (
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 rounded-full border bg-selected px-2 py-1 text-xs font-medium hover:border-ring"
+                className="inline-flex items-center gap-1.5 rounded-full border bg-selected px-2 py-1 text-meta font-medium hover:border-ring"
                 disabled={locked}
                 aria-label="Remove draft context"
                 onClick={() => {
@@ -697,7 +697,7 @@ function DraftSession({
               </button>
             )}
             {stale && (
-              <span role="alert" className="text-xs text-warning">
+              <span role="alert" className="text-meta text-warning">
                 Draft changed. Reattach it or remove the context.
               </span>
             )}

@@ -108,14 +108,14 @@ export function ConversationBar({
             className="shrink-0 text-muted-foreground"
           />
           <span className="max-w-[30%] truncate font-medium">{name}</span>
-          <span aria-hidden className="text-xs text-muted-foreground">
+          <span aria-hidden className="text-meta text-muted-foreground">
             •
           </span>
           <span className="truncate font-medium">{contact}</span>
-          <span aria-hidden className="text-xs text-muted-foreground">
+          <span aria-hidden className="text-meta text-muted-foreground">
             •
           </span>
-          <h2 id="subject" tabIndex={-1} className="truncate font-medium">
+          <h2 id="subject" tabIndex={-1} className="truncate text-subject">
             {subject}
           </h2>
         </div>
@@ -164,7 +164,10 @@ export function ConversationBar({
         )}
       </header>
       {details && (
-        <div className="conversation-details" inert={!showDetails}>
+        <div
+          className="conversation-details inert:translate-x-8 inert:opacity-0 motion-safe:transition-[translate,opacity,display] motion-safe:transition-discrete starting:translate-x-8 starting:opacity-0"
+          inert={!showDetails}
+        >
           {details}
         </div>
       )}

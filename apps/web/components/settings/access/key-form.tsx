@@ -112,7 +112,7 @@ export function KeyForm({ empty }: { empty: boolean }) {
                 <span className={s === "messages:send" ? "text-warning" : ""}>
                   {descriptions[s]}
                 </span>
-                <code className="text-xs text-muted-foreground">{s}</code>
+                <code className="text-meta text-muted-foreground">{s}</code>
               </span>
             </label>
           ))}
