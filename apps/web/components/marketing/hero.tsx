@@ -1,25 +1,17 @@
-import { ArrowRight } from "lucide-react";
-
 import { Actions } from "./actions";
 
 export function Hero() {
   return (
-    <section className="pt-20 pb-16 sm:pt-32 sm:pb-24">
-      <h1 className="max-w-3xl text-hero text-balance">
-        One shared inbox for email <br className="hidden sm:block" />
-        and Instagram messages.
+    <section className="pt-14 pb-14 sm:pt-20 sm:pb-20">
+      <h1 className="max-w-4xl text-hero text-balance">
+        A shared inbox for email and Instagram messages
       </h1>
-      <div className="mt-9 flex flex-wrap items-center justify-between gap-6">
+      <p className="mt-5 max-w-xl text-reading text-pretty text-body sm:text-subtitle sm:font-normal">
+        See which customers still need a reply. Leave private notes for your
+        team and review AI drafts before you send.
+      </p>
+      <div className="mt-7">
         <Actions />
-        <a
-          href="#drafting"
-          className="hidden items-center gap-2 rounded-full border p-1 pr-3 text-ui text-muted-foreground hover:text-foreground sm:flex"
-        >
-          <span className="rounded-full bg-elevated px-2 py-1 text-meta text-body">
-            AI
-          </span>
-          See how drafts work <ArrowRight className="size-3.5" />
-        </a>
       </div>
     </section>
   );

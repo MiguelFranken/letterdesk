@@ -11,9 +11,9 @@ import { publicRobots } from "@/lib/site";
 
 export const metadata = {
   robots: publicRobots,
-  title: "Letterdesk · Shared inbox for teams",
+  title: "Letterdesk · Shared inbox for email and Instagram",
   description:
-    "Handle email and Instagram messages together. Share private notes, review AI drafts and keep track of conversations that need a reply.",
+    "Reply to email and Instagram messages in one shared inbox. See who needs a reply, leave private notes for teammates and review AI drafts.",
 };
 
 export default function Home() {
@@ -35,12 +35,11 @@ export default function Home() {
         </div>
         <Workflow />
         <section id="drafting" className="scroll-mt-28">
-          <h2 className={heading}>
-            AI drafts in your team’s voice.
-            <span className="block text-muted-foreground">
-              You decide what to send.
-            </span>
-          </h2>
+          <h2 className={heading}>Review the draft before you send</h2>
+          <p className="mt-4 max-w-xl text-reading text-body">
+            Start with an AI draft or write your own reply. You choose the
+            wording your customer sees.
+          </p>
           <DraftExample />
         </section>
         <Developers />
