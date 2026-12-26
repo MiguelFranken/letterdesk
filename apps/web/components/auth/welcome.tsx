@@ -204,6 +204,7 @@ export function Welcome({
               <Link
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ui font-medium text-muted-foreground hover:bg-selected hover:text-foreground"
                 href="/docs"
+                prefetch={false}
               >
                 <BookOpen size={16} />
                 Docs

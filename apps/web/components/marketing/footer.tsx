@@ -58,6 +58,7 @@ export function Footer() {
                 <Link
                   key={href}
                   href={href}
+                  prefetch={href.startsWith("/docs") ? false : undefined}
                   className="text-muted-foreground hover:text-foreground"
                 >
                   {label}

@@ -1,19 +1,6 @@
 @import "tailwindcss";
-@import "fumadocs-ui/css/neutral.css";
-@import "fumadocs-ui/css/preset.css";
-@import "fumadocs-openapi/css/preset.css";
 @import "@letterdesk/ui/theme.css";
 @import "./inbox.css";
-
-:root,
-.dark {
-  --color-fd-primary: var(--identity);
-  --color-fd-primary-foreground: var(--background);
-  --color-fd-background: var(--background);
-  --color-fd-foreground: var(--foreground);
-  --color-fd-card: var(--panel);
-  --color-fd-border: var(--border);
-}
 
 @theme {
   --spacing-toolbar: 3rem;

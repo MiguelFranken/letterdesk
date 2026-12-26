@@ -1,0 +1,23 @@
+/* Use the presets' inline sources without scanning the app or repeating Preflight. */
+@import "tailwindcss/theme.css" layer(theme.docs);
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+
+:root,
+.dark {
+  --color-fd-primary: var(--identity);
+  --color-fd-primary-foreground: var(--background);
+  --color-fd-background: var(--background);
+  --color-fd-foreground: var(--foreground);
+  --color-fd-card: var(--panel);
+  --color-fd-border: var(--border);
+}
+
+/* Next keeps route styles after navigation. Limit generated utilities to the
+   docs tree and Fumadocs popups that Base UI mounts outside it. */
+@layer utilities {
+  :where([data-docs], [data-base-ui-portal]:has([class*="fd-"])) {
+    @tailwind utilities source(none);
+  }
+}

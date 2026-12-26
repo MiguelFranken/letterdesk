@@ -1,9 +1,11 @@
 import { RootProvider } from "fumadocs-ui/provider/next";
 
+import "./docs.css";
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <RootProvider theme={{ enabled: false }}>
-      <div className="flex flex-col min-h-screen">{children}</div>
-    </RootProvider>
+    <div data-docs className="flex min-h-screen flex-col">
+      <RootProvider theme={{ enabled: false }}>{children}</RootProvider>
+    </div>
   );
 }

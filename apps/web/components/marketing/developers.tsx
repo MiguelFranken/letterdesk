@@ -43,6 +43,7 @@ export function Developers() {
             </p>
             <Link
               href={href}
+              prefetch={false}
               className="flex items-center gap-2 text-ui text-body hover:text-foreground"
             >
               {link} <ArrowRight className="size-3.5" />
