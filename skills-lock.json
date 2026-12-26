@@ -148,6 +148,13 @@
       "source": "neondatabase/agent-skills",
       "sourceType": "github"
     },
+    "next-cache-components-optimizer": {
+      "commit": "bc742d672dece384d5b9dbbc00121f3c2b7b26e9",
+      "computedHash": "fb37bb1709345039ee9e172ad97df5e80d49c6066f57ba00fb80e660fac3a85f",
+      "skillPath": "skills/next-cache-components-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
     "orpc": {
       "commit": "79f3ed7a22da11af8f0c4457142270c5fae6c3a0",
       "computedHash": "6ee0f07ce86ab33760820abaeb912314a5d87b0b0be3e3b04462dc2e517284d5",
