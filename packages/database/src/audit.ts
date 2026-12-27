@@ -31,12 +31,16 @@ const scope = z.enum(["workspace", "conversation"]);
 export const auditDetails = z.discriminatedUnion("action", [
   z.strictObject({
     ...mutation,
-    action: z.enum(["membership.add", "membership.change", "membership.remove"]),
+    action: z.enum([
+      "membership.add",
+      "membership.change",
+      "membership.remove",
+    ]),
     targetKind: z.literal("membership"),
   }),
   z.strictObject({
     ...mutation,
-    action: z.enum(["invite.create", "invite.remove"]),
+    action: z.enum(["invite.create", "invite.change", "invite.remove"]),
     targetKind: z.literal("invite"),
   }),
   z.strictObject({
@@ -51,7 +55,11 @@ export const auditDetails = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     ...mutation,
-    action: z.enum(["connector.create", "connector.change", "connector.remove"]),
+    action: z.enum([
+      "connector.create",
+      "connector.change",
+      "connector.remove",
+    ]),
     targetKind: z.literal("connector"),
   }),
   z.strictObject({
@@ -122,16 +130,41 @@ export const auditDetails = z.discriminatedUnion("action", [
   }),
 ]);
 
-export const securityEvent = z.strictObject({
-    id: z.uuid(),
-    occurredAt: z.date(),
-    workspaceRef: z.uuid(),
-    actorRef: z.string().regex(/^[0-9a-f]{64}$/),
-    targetRef: z.string().regex(/^[0-9a-f]{64}$/),
-    correlationId: z.uuid(),
-    eventKey: z.uuid(),
-    schemaVersion: z.literal(1),
-    details: auditDetails,
+const columns = z.strictObject({
+  id: z.uuid(),
+  occurred_at: z.date(),
+  workspace_ref: z.uuid(),
+  actor_ref: z.string().regex(/^[0-9a-f]{64}$/),
+  target_ref: z.string().regex(/^[0-9a-f]{64}$/),
+  correlation_id: z.uuid(),
+  event_key: z.uuid(),
+  schema_version: z.literal(1),
+  actor_kind: z.string(),
+  action: z.string(),
+  target_kind: z.string(),
+  outcome: z.string(),
+  affected_count: z.number().nullable(),
+  reason: z.string().nullable(),
 });
 
+function details(row: z.infer<typeof columns>) {
+  return {
+    actorKind: row.actor_kind,
+    action: row.action,
+    targetKind: row.target_kind,
+    outcome: row.outcome,
+    affectedCount: row.affected_count,
+    reason: row.reason,
+  };
+}
+
+export const securityRow = columns.refine(
+  (row) => auditDetails.safeParse(details(row)).success,
+);
+
+export function rowDetails(row: SecurityRow) {
+  return auditDetails.parse(details(row));
+}
+
 export type AuditDetails = z.infer<typeof auditDetails>;
+export type SecurityRow = z.infer<typeof securityRow>;

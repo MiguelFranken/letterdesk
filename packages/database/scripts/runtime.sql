@@ -28,3 +28,16 @@ GRANT SELECT, INSERT ON decision_history TO letterdesk_runtime;
 GRANT SELECT, INSERT, DELETE ON instagram_routes TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON instagram_profiles TO letterdesk_runtime;
 GRANT SELECT, INSERT, UPDATE ON inbox_versions TO letterdesk_runtime;
+
+REVOKE ALL ON erasure_requests, erased_deliveries FROM letterdesk_runtime;
+GRANT EXECUTE ON FUNCTION public.erasure_fenced, public.memory_review_pending,
+  public.request_workspace_erasure, public.advance_workspace_erasure TO letterdesk_runtime;
+
+-- Ledger access is exclusively through scoped, session-bound routines.
+REVOKE CREATE ON SCHEMA public FROM letterdesk_runtime;
+REVOKE ALL ON public.security_audit_events,public.audit_salts,public.security_expiry_runs FROM letterdesk_runtime;
+REVOKE ALL ON FUNCTION public.audit_mutation,public.audit_member,public.append_security_event,
+  public.audit_erasure,public.expire_security_history FROM letterdesk_runtime;
+GRANT EXECUTE ON FUNCTION public.security_history,public.deny_erasure,
+  public.deny_access,public.deny_scope TO letterdesk_runtime;
+GRANT SELECT, INSERT, DELETE ON public.learning_contexts TO letterdesk_runtime;

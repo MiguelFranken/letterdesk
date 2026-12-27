@@ -66,6 +66,34 @@ export async function verifyGrants(client: Client) {
   const { rows } = await client.query<{ allowed: boolean }>(
     `
       select rolcanlogin and not rolsuper and not rolbypassrls
+        and not rolcreaterole and not rolcreatedb and not rolreplication
+        and not has_schema_privilege(oid, 'public', 'CREATE')
+        and not exists (select from pg_auth_members where member = r.oid)
+        and not has_table_privilege(oid, 'public.security_audit_events',
+          'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        and not has_table_privilege(oid, 'public.audit_salts',
+          'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        and not has_table_privilege(oid, 'public.security_expiry_runs',
+          'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        and not has_function_privilege(oid, 'public.expire_security_history()', 'EXECUTE')
+        and has_table_privilege(oid, 'public.learning_contexts', 'SELECT')
+        and has_table_privilege(oid, 'public.learning_contexts', 'INSERT')
+        and has_table_privilege(oid, 'public.learning_contexts', 'DELETE')
+        and not has_any_column_privilege(oid, 'public.security_audit_events',
+          'SELECT,INSERT,UPDATE,REFERENCES')
+        and not has_any_column_privilege(oid, 'public.audit_salts',
+          'SELECT,INSERT,UPDATE,REFERENCES')
+        and (select bool_and(relrowsecurity and relforcerowsecurity and relowner <> r.oid)
+             from pg_class where oid in ('public.security_audit_events'::regclass, 'public.audit_salts'::regclass))
+        and (select count(*) = 8 and bool_and(
+               has_function_privilege(r.oid,p.oid,'EXECUTE') =
+                 (proname in ('security_history','deny_erasure','deny_access','deny_scope'))
+               and proowner = 'letterdesk_auditor'::regrole
+               and proconfig @> array['search_path=pg_catalog']
+             )
+             from pg_proc p where pronamespace = 'public'::regnamespace
+               and proname in ('security_history','deny_erasure','deny_access','deny_scope',
+                 'audit_member','audit_mutation','audit_erasure','append_security_event'))
         and has_schema_privilege(oid, 'public', 'USAGE')
         and has_schema_privilege(oid, 'drizzle', 'USAGE')
         and has_column_privilege(oid, 'drizzle.__drizzle_migrations', 'hash', 'SELECT')

@@ -111,6 +111,15 @@ export default async function setup(project: TestProject) {
     await rejects(migrate, /Missing or unsafe runtime grants/);
     await execute("grant select on decision_jobs to letterdesk_runtime");
 
+    await execute(
+      "grant truncate on security_audit_events to letterdesk_runtime",
+    );
+
+    await rejects(migrate, /Missing or unsafe runtime grants/);
+    await execute(
+      "revoke truncate on security_audit_events from letterdesk_runtime",
+    );
+
     // Reproduce a missing inbox column even when the ledger looks current.
     const rename = (from: string, to: string) =>
       execute(`alter table workspace_messages rename column ${from} to ${to}`);
