@@ -162,6 +162,13 @@
       "when": 1798194224692,
       "tag": "0022_draft_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798378200354,
+      "tag": "0023_resend_signature",
+      "breakpoints": true
     }
   ]
 }

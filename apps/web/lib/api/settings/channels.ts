@@ -21,6 +21,7 @@ export async function channelSettings(
     ready: who.owner && available(),
     names: { resend: mail?.displayName, instagram: direct?.displayName },
     enabled: { resend: !!mail?.enabled, instagram: !!direct?.enabled },
+    signature: mail?.signature ?? null,
     resend: mail?.summary ?? null,
     instagram: direct?.summary ?? null,
   };

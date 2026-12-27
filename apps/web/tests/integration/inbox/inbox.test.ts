@@ -8,7 +8,12 @@ import {
   reply,
   cancelAutoSettlement,
 } from "@/actions/inbox";
-import { configure, renameChannel, sync } from "@/actions/settings/channels";
+import {
+  configure,
+  renameChannel,
+  saveResendSignature,
+  sync,
+} from "@/actions/settings/channels";
 import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { active, saveChannel } from "@/lib/channels/resend";
@@ -199,6 +204,29 @@ test("channel names are owner-managed and independent of delivery versions", asy
   );
 
   await expect(renameChannel("resend", "Support", "  ")).resolves.toBeNull();
+});
+
+test("Resend signatures are owner-managed and scoped to the mailbox", async () => {
+  const { tenant } = await mailbox();
+  const other = await mailbox();
+  const { version } = await active(tenant);
+  const signature = "Regards,\nSupport";
+  session.mockReturnValue({ tenant, owner: false });
+  await expect(saveResendSignature(null, signature)).rejects.toThrow(
+    "permissions",
+  );
+
+  session.mockReturnValue({ tenant, owner: true });
+  await saveResendSignature(null, signature);
+  expect((await active(tenant, version)).signature).toBe(signature);
+  expect((await inboxSnapshot({ tenant, team: tenant })).signature).toBe(
+    signature,
+  );
+  expect((await active(other.tenant)).signature).toBeNull();
+  await expect(saveResendSignature(null, "stale")).rejects.toThrow(
+    "Channel changed",
+  );
+  await expect(saveResendSignature(signature, "  ")).resolves.toBeNull();
 });
 
 test("only owners can reconfigure mail and manual sync queues unseen recipients oldest first", async () => {
