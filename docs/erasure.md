@@ -104,3 +104,6 @@ clears temporary review IDs on completion. If interrupted or conflicting,
 repeat inventory and review against the latest versions. Dispose of the
 temporary file and confirm the audit outcome and any separate provider or
 backup obligations before closing the case.
+
+See [retention and recovery](retention.md) for the operator expiry procedure,
+the processor inventory and the restore checklist.
