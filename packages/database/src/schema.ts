@@ -157,6 +157,8 @@ export const messages = pgTable(
     recipient: text().notNull(),
     subject: text().notNull(),
     body: text().notNull(),
+    // Snapshot when queued so retries and public history match the delivered email.
+    signature: text(),
     status: text({ enum: ["received", "pending", "sent", "failed"] }).notNull(),
     created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },

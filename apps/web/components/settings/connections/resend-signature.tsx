@@ -33,7 +33,8 @@ export function ResendSignature({ signature }: { signature: string | null }) {
         onChange={(text) => update(text, typingDelay)}
       />
       <p className="text-meta text-muted-foreground">
-        Your team can insert this signature into individual email replies.
+        Automatically added to every email reply. Leave blank to send without a
+        signature.
       </p>
     </div>
   );

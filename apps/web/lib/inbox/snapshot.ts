@@ -90,7 +90,6 @@ export async function inboxSnapshot(
       resend: channel?.displayName,
       instagram: direct?.displayName,
     },
-    signature: channel?.enabled ? channel.signature : null,
     mailbox: channel?.enabled ? channel.config.address : undefined,
     instagram: direct?.enabled
       ? instagramAddress(direct.config.accountId)

@@ -191,7 +191,8 @@ async function sendReply(tenant: string, version: string, id: string) {
       parent: string | null;
       internetId: string | null;
     }>(sql`
-      select reply.sender, reply.recipient, reply.subject, reply.body, reply.status,
+      select reply.sender, reply.recipient, reply.subject, reply.status,
+             concat_ws(${"\n\n"}, reply.body, reply.signature) as body,
              reply.created_at > now() - interval '23 hours' as fresh,
              parent.created_at > now() - interval '24 hours' as open,
              parent.id as parent, parent.internet_id as "internetId"

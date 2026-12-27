@@ -124,7 +124,8 @@ export async function history(
     tx.execute<Message>(sql`
       with page as (
         select
-          id, status, sender, recipient, subject, created_at, body,
+          id, status, sender, recipient, subject, created_at,
+          concat_ws(${"\n\n"}, body, signature) as body,
           case
             when id = ${after?.id ?? null}::uuid then ${after?.offset ?? 0}::int
             else 0

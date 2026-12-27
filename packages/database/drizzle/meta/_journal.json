@@ -169,6 +169,13 @@
       "when": 1798378200354,
       "tag": "0023_resend_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798378405556,
+      "tag": "0024_reply_signature",
+      "breakpoints": true
     }
   ]
 }
