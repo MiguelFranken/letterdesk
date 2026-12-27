@@ -66,6 +66,7 @@ export async function verifyGrants(client: Client) {
   const { rows } = await client.query<{ allowed: boolean }>(
     `
       select rolcanlogin and not rolsuper and not rolbypassrls
+        and has_table_privilege(oid, 'channels', 'DELETE')
         and has_schema_privilege(oid, 'public', 'USAGE')
         and has_schema_privilege(oid, 'drizzle', 'USAGE')
         and has_column_privilege(oid, 'drizzle.__drizzle_migrations', 'hash', 'SELECT')

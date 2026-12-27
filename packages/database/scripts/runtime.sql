@@ -5,7 +5,8 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON auth_session,auth_rate_limit,auth_verificat
 GRANT SELECT ON auth_user,auth_account TO letterdesk_runtime;
 GRANT UPDATE(password,updated_at) ON auth_account TO letterdesk_runtime;
 GRANT SELECT,INSERT ON workspace_notes TO letterdesk_runtime;
-GRANT SELECT,INSERT,UPDATE ON workspace_messages,channels TO letterdesk_runtime;
+GRANT SELECT,INSERT,UPDATE ON workspace_messages TO letterdesk_runtime;
+GRANT SELECT,INSERT,UPDATE,DELETE ON channels TO letterdesk_runtime;
 GRANT SELECT,INSERT,UPDATE,DELETE ON workspace_settlements TO letterdesk_runtime;
 GRANT INSERT ON auth_user,auth_account,tenants TO letterdesk_runtime;
 GRANT INSERT,DELETE,UPDATE(team_id) ON membership TO letterdesk_runtime;
