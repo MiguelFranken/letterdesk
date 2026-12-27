@@ -10,7 +10,13 @@ import {
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
 import type { DehydratedState } from "@tanstack/react-query";
-import { useState, useCallback, useMemo, useTransition } from "react";
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useTransition,
+} from "react";
 
 import { setSettled } from "@/actions/inbox";
 import { SettingsProvider } from "@/components/settings/provider";
@@ -76,6 +82,20 @@ function LiveInbox({
   } = useSuspenseInfiniteQuery(options);
 
   const first = data.pages[0];
+  const [initialErasure] = useState(first.erasureVersion);
+  const erased = data.pages.some(
+    (page) => page.erasureVersion !== initialErasure,
+  );
+
+  useEffect(() => {
+    if (erased) {
+      // Discard inactive searches, conversation pages and local editor state.
+      // A hard reload also replaces the old server hydration snapshot.
+      cache.clear();
+      location.reload();
+    }
+  }, [cache, erased]);
+
   const visible = useMemo(() => {
     const { pages } = data;
     // A new arrival can shift offset boundaries during "load more".
@@ -152,6 +172,10 @@ function LiveInbox({
     refresh();
 
     return true;
+  }
+
+  if (erased) {
+    return null;
   }
 
   return (

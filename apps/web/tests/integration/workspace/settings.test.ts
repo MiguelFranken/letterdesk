@@ -7,8 +7,9 @@ import { router } from "@/lib/api/router";
 import { settingsRouter } from "@/lib/api/settings";
 import { saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
+import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import { pages } from "@/lib/settings/pages";
-import { apiKeys, teams } from "@letterdesk/database/schema";
+import { apiKeys, inboxVersions, teams } from "@letterdesk/database/schema";
 
 import { addMember, createTenant } from "../support/fixtures";
 
@@ -32,6 +33,28 @@ async function workspace(owner: boolean) {
     settings: createRouterClient(settingsRouter, { context: { who } }),
   };
 }
+
+test("erasure advances the cache version only in the affected workspace", async () => {
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
+  const { who } = await workspace(true);
+  const other = await workspace(true);
+  const before = await inboxSnapshot(who);
+  const unrelated = await inboxSnapshot(other.who);
+  const version = randomUUID();
+  await scoped(who.tenant, (tx) =>
+    tx.insert(inboxVersions).values({
+      tenantId: who.tenant,
+      scope: "erasure",
+      version,
+      pending: false,
+    }),
+  );
+
+  const after = await inboxSnapshot(who);
+  expect(after.revision).not.toBe(before.revision);
+  expect(after.erasureVersion).toBe(version);
+  expect(await inboxSnapshot(other.who)).toEqual(unrelated);
+});
 
 test("workspace settings are session-only and isolated by tenant and role", async () => {
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");

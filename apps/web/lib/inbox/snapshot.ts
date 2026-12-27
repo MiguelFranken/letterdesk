@@ -5,7 +5,7 @@ import { inboxProfiles } from "@/lib/channels/instagram-profiles";
 import { readChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { environment } from "@/lib/mcp/credentials";
-import { readVersion } from "@/lib/realtime/version";
+import { inboxVersionsFor } from "@/lib/realtime/version";
 import { drafts, mcpConnectors } from "@letterdesk/database/schema";
 
 import { catalog } from "../decisions/store";
@@ -21,7 +21,7 @@ export async function inboxSnapshot(
 ) {
   const [
     page,
-    revision,
+    versions,
     channel,
     direct,
     servers,
@@ -36,7 +36,7 @@ export async function inboxSnapshot(
 
       return [
         page,
-        await readVersion(database, who),
+        await inboxVersionsFor(database, who),
         await readChannel(who.tenant, database),
         await instagram.readChannel(who.tenant, database),
         await database
@@ -97,7 +97,7 @@ export async function inboxSnapshot(
     suggestions,
     progress,
     decisions,
-    revision,
+    ...versions,
     realtime: Boolean(process.env.REDIS_URL),
     openCount,
     closedCount,
