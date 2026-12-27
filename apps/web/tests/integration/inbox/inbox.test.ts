@@ -295,6 +295,7 @@ test("only owners can reconfigure mail and manual sync queues unseen recipients 
     ),
   );
 
+  start.mockClear();
   expect(await sync()).toBe(2);
   expect(start.mock.calls.map((call) => call[1])).toEqual([
     [tenant, version, oldest],

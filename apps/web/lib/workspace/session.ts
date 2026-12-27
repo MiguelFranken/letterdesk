@@ -29,6 +29,12 @@ function createAuth() {
 
   return betterAuth({
     baseURL,
+    logger: {
+      level: "warn",
+      log(level) {
+        console.warn("Authentication service diagnostic", { level });
+      },
+    },
     plugins: [
       oauthProvider({
         disableJwtPlugin: true,

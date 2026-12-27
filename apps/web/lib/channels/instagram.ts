@@ -139,6 +139,13 @@ async function subscription(
   );
 }
 
+export async function unsubscribe(config: Config) {
+  // A retry can follow a successful DELETE whose response was lost.
+  if ((await checkFields(config)) !== "missing") {
+    await subscription(config, false);
+  }
+}
+
 async function subscribe(config: Config) {
   try {
     await subscription(config, true);

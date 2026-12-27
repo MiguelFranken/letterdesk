@@ -398,7 +398,9 @@ export const apiReceipts = pgTable(
     actor: text().notNull(),
     requestId: uuid("request_id").notNull(),
     fingerprint: text().notNull(),
-    result: jsonb().$type<{ id: string; version?: string }>().notNull(),
+    result: jsonb()
+      .$type<{ id: string; version?: string; thread?: string }>()
+      .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -521,10 +523,17 @@ export const securityAuditEvents = pgTable(
   },
   (t) => [
     unique().on(t.workspaceRef, t.eventKey),
-    index("security_history_cursor").on(t.workspaceRef, t.occurredAt.desc(), t.id.desc()),
+    index("security_history_cursor").on(
+      t.workspaceRef,
+      t.occurredAt.desc(),
+      t.id.desc(),
+    ),
     index("security_correlation").on(t.workspaceRef, t.correlationId),
     check("security_version", sql`schema_version = 1`),
-    check("security_refs", sql`actor_ref ~ '^[0-9a-f]{64}$' AND target_ref ~ '^[0-9a-f]{64}$'`),
+    check(
+      "security_refs",
+      sql`actor_ref ~ '^[0-9a-f]{64}$' AND target_ref ~ '^[0-9a-f]{64}$'`,
+    ),
     pgPolicy("audit_boundary", {
       using: sql`workspace_ref = nullif(current_setting('app.tenant_id', true),'')::uuid`,
     }),
@@ -533,3 +542,24 @@ export const securityAuditEvents = pgTable(
 
 export type SecurityAuditEvent = typeof securityAuditEvents.$inferSelect;
 export * from "./erasure";
+
+// This sealed draft comparison stays in the workspace until learning takes
+// it, delivery fails, or the parent message is erased. Never send it to Workflow.
+export const learningContexts = pgTable(
+  "learning_contexts",
+  {
+    tenantId: tenantId(),
+    messageId: uuid("message_id")
+      .primaryKey()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    context: text().notNull(),
+  },
+  () => [
+    tenantPolicy(),
+    pgPolicy("same_workspace_message", {
+      as: "restrictive",
+      for: "insert",
+      withCheck: sql`exists (select from workspace_messages where id = message_id and tenant_id = learning_contexts.tenant_id)`,
+    }),
+  ],
+);

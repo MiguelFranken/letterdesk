@@ -416,9 +416,10 @@ test("OAuth binds login to one workspace, owner, state and channel version", asy
 test("routing is exclusive and failed subscriptions leave no credentials", async () => {
   const { tenant, version, api } = await setup();
   const other = await createTenant();
-  await expect(connect(other, null, credentials)).rejects.toThrow(
-    /instagram_routes/,
-  );
+  await expect(connect(other, null, credentials)).rejects.toMatchObject({
+    message: "Workspace query failed",
+    cause: { code: "23505" },
+  });
 
   expect(await instagram.readChannel(other)).toBeNull();
   expect(await destination(credentials.accountId)).toBe(tenant);

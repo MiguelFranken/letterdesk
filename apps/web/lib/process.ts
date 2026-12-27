@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { sleep } from "workflow";
 import { z } from "zod";
 
-import { messages } from "@letterdesk/database/schema";
+import { learningContexts, messages } from "@letterdesk/database/schema";
 import { renderReply } from "@letterdesk/emails";
 
 import { learn } from "./agent/memory";
@@ -15,7 +15,7 @@ import { active, resendAdapter } from "./channels/resend";
 import { checkConversation } from "./check-conversation";
 import { scoped } from "./db";
 import { generateDraft } from "./drafts/runner";
-import { saveIncoming, pendingWork } from "./inbox/events";
+import { erasedDelivery, saveIncoming, pendingWork } from "./inbox/events";
 import type { InboxWork } from "./inbox/events";
 import { address, parentId, replyHeaders } from "./inbox/mail";
 import { inbound } from "./inbox/validation";
@@ -66,9 +66,16 @@ async function importEmail(tenant: string, version: string, id: string) {
   "use step";
 
   const { config } = await active(tenant, version);
-  const existing = await scoped(tenant, (tx) => pendingWork(tx, id));
-  if (existing) {
-    return existing;
+  const existing = await scoped(tenant, async (tx) => {
+    if (await erasedDelivery(tx, tenant, id)) {
+      return null;
+    }
+
+    return pendingWork(tx, id);
+  });
+
+  if (existing !== undefined) {
+    return existing ?? undefined;
   }
 
   const { data: m, error } = await resendAdapter
@@ -76,7 +83,7 @@ async function importEmail(tenant: string, version: string, id: string) {
     .emails.receiving.get(id);
 
   if (error) {
-    throw Error(error.name);
+    throw Error("Email provider unavailable");
   }
 
   const inbox = config.address;
@@ -117,7 +124,7 @@ export async function deliver(
   tenant: string,
   version: string,
   id: string,
-  context?: string,
+  legacyContext?: string,
 ) {
   "use workflow";
 
@@ -132,14 +139,27 @@ export async function deliver(
 
   await Promise.all([
     email ? updateHeaders(tenant, version, id) : undefined,
-    context ? learnReply(tenant, id, context) : undefined,
+    learnReply(tenant, id, legacyContext),
   ]);
 }
 
-async function learnReply(tenant: string, id: string, context: string) {
+async function learnReply(tenant: string, id: string, legacyContext?: string) {
   "use step";
 
   try {
+    // Learning is best-effort. Consume once, even if the AI request fails.
+    const [saved] = await scoped(tenant, (tx) =>
+      tx
+        .delete(learningContexts)
+        .where(eq(learningContexts.messageId, id))
+        .returning(),
+    );
+
+    const context = saved?.context ?? legacyContext;
+    if (!context) {
+      return;
+    }
+
     const { team, draft } = z
       .object({
         team: z.string(),
@@ -165,12 +185,13 @@ async function learnReply(tenant: string, id: string, context: string) {
 async function fail(tenant: string, id: string) {
   "use step";
 
-  await scoped(tenant, (tx) =>
-    tx
+  await scoped(tenant, async (tx) => {
+    await tx.delete(learningContexts).where(eq(learningContexts.messageId, id));
+    await tx
       .update(messages)
       .set({ status: "failed" })
-      .where(and(eq(messages.id, id), eq(messages.status, "pending"))),
-  );
+      .where(and(eq(messages.id, id), eq(messages.status, "pending")));
+  });
 }
 
 async function sendReply(tenant: string, version: string, id: string) {
@@ -248,8 +269,9 @@ async function sendReply(tenant: string, version: string, id: string) {
       throw Error("Instagram delivery already attempted");
     }
 
-    const providerId = await sendInstagram(config, m.recipient, m.body);
-    await markSent(tenant, id, providerId);
+    await sendPending(tenant, id, () =>
+      sendInstagram(config, m.recipient, m.body),
+    );
 
     return false;
   }
@@ -259,34 +281,53 @@ async function sendReply(tenant: string, version: string, id: string) {
     throw Error("Mailbox changed");
   }
 
-  const { data, error } = await resendAdapter.client(config).emails.send(
-    {
-      from: m.sender,
-      to: m.recipient,
-      text: m.body,
-      html: await renderReply(m.body),
-      subject: m.subject,
-      headers: replyHeaders(m.internetId),
-    },
-    { idempotencyKey: id },
-  );
+  await sendPending(tenant, id, async () => {
+    const { data, error } = await resendAdapter.client(config).emails.send(
+      {
+        from: m.sender,
+        to: m.recipient,
+        text: m.body,
+        html: await renderReply(m.body),
+        subject: m.subject,
+        headers: replyHeaders(m.internetId),
+      },
+      { idempotencyKey: id },
+    );
 
-  if (error) {
-    throw Error(error.name);
-  }
+    if (error) {
+      throw Error("Email provider unavailable");
+    }
 
-  await markSent(tenant, id, data.id);
+    return data.id;
+  });
 
   return true;
 }
 
-async function markSent(tenant: string, id: string, providerId: string) {
-  await scoped(tenant, (tx) =>
-    tx
+// The Instagram claim must commit before this transaction. Keep the shared
+// workspace lock through the external call so a purge cannot overtake it.
+async function sendPending(
+  tenant: string,
+  id: string,
+  send: () => Promise<string>,
+) {
+  await scoped(tenant, async (tx) => {
+    const [pending] = await tx
+      .select({ id: messages.id })
+      .from(messages)
+      .where(and(eq(messages.id, id), eq(messages.status, "pending")))
+      .for("update");
+
+    if (!pending) {
+      throw Error("Reply unavailable");
+    }
+
+    const providerId = await send();
+    await tx
       .update(messages)
       .set({ status: "sent", providerId })
-      .where(eq(messages.id, id)),
-  );
+      .where(eq(messages.id, id));
+  });
 }
 
 async function updateHeaders(tenant: string, version: string, id: string) {
