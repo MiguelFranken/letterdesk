@@ -532,3 +532,4 @@ export const securityAuditEvents = pgTable(
 );
 
 export type SecurityAuditEvent = typeof securityAuditEvents.$inferSelect;
+export * from "./erasure";

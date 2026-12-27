@@ -183,6 +183,13 @@
       "when": 1798380124910,
       "tag": "0025_security_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798380156995,
+      "tag": "0026_scoped_erasure",
+      "breakpoints": true
     }
   ]
 }
