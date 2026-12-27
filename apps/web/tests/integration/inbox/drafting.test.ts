@@ -194,9 +194,9 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
 
   vi.stubGlobal("fetch", send);
   const { version } = await active(tenant);
-  const context = start.mock.calls[0][1][3];
+  expect(start.mock.calls[0][1]).toEqual([tenant, version, d.id]);
   expect(learn).not.toHaveBeenCalled();
-  await deliver(tenant, version, d.id, context);
+  await deliver(tenant, version, d.id);
   expect(learn).toHaveBeenCalledWith(
     tenant,
     owner.team,
@@ -206,6 +206,7 @@ test("a new team gets one draft, edits require a fresh member-bound confirmation
   );
 
   await deliver(tenant, version, d.id);
+  expect(learn).toHaveBeenCalledOnce();
   expect(send).toHaveBeenCalledOnce();
   expect(await scoped(tenant, (tx) => tx.select().from(drafts))).toEqual([]);
 });

@@ -115,7 +115,12 @@ export async function destination(accountId: string) {
     const [route] = await tx
       .select()
       .from(instagramRoutes)
-      .where(eq(instagramRoutes.accountId, accountId));
+      .where(
+        and(
+          eq(instagramRoutes.accountId, accountId),
+          sql`not public.erasure_fenced(${instagramRoutes.tenantId})`,
+        ),
+      );
 
     return route?.tenantId;
   });
@@ -137,6 +142,13 @@ async function subscription(
         : undefined,
     },
   );
+}
+
+export async function unsubscribe(config: Config) {
+  // A retry can follow a successful DELETE whose response was lost.
+  if ((await checkFields(config)) !== "missing") {
+    await subscription(config, false);
+  }
 }
 
 async function subscribe(config: Config) {

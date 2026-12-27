@@ -50,7 +50,7 @@ import { scoped } from "@/lib/db";
 import { isPublic, publicUrl } from "@/lib/mcp/network";
 import { begin, finish, list, manage, invoke } from "@/lib/mcp/store";
 
-import { addMember, createTenant } from "../support/fixtures";
+import { signedIn, addMember, createTenant } from "../support/fixtures";
 
 const { identity, remote } = vi.hoisted(() => ({
   identity:
@@ -119,6 +119,7 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
   );
 
   await addMember(tenant, team, owner.userId, true);
+  await signedIn(owner);
   const origin = "https://letterdesk.example.org";
   const server = "https://tools.example.org";
   const url = server + "/mcp";
@@ -131,7 +132,10 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
     facts: "Hours",
   };
 
-  identity.mockReturnValue({ ...owner, owner: false });
+  identity.mockReturnValue(
+    await signedIn(await addMember(tenant, team, randomUUID())),
+  );
+
   await expect(updateAgent(profile)).rejects.toThrow("Forbidden");
   identity.mockReturnValue(owner);
   await updateAgent(profile);
@@ -426,7 +430,10 @@ test("owner OAuth with Connect, workspace-shared tools and removal", async () =>
 
   await manage(owner, { kind: "disable", id });
   await connectorAction({ kind: "add", ...add });
-  identity.mockReturnValue({ ...owner, owner: false });
+  identity.mockReturnValue(
+    await signedIn(await addMember(tenant, team, randomUUID())),
+  );
+
   await expect(connectorAction({ kind: "test", id })).rejects.toThrow(
     "Forbidden",
   );

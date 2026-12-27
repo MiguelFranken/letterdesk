@@ -10,9 +10,15 @@ type Subscriber = {
   topics: Set<string>;
   authorized: () => Promise<boolean>;
   checking: boolean;
+  pending: boolean;
 };
 
-async function notify(socket: WebSocket, subscriber: Subscriber) {
+async function notify(
+  socket: WebSocket,
+  subscriber: Subscriber,
+  changed = true,
+) {
+  subscriber.pending ||= changed;
   if (subscriber.checking) {
     return;
   }
@@ -26,7 +32,8 @@ async function notify(socket: WebSocket, subscriber: Subscriber) {
     }
 
     // One invalidation covers all commits during the authorization check.
-    if (socket.readyState === socket.OPEN) {
+    if (subscriber.pending && socket.readyState === socket.OPEN) {
+      subscriber.pending = false;
       socket.send("changed");
     }
   } catch {
@@ -53,6 +60,7 @@ export class InboxHub {
       topics: new Set([topic(tenant, "workspace"), topic(tenant, team)]),
       authorized,
       checking: false,
+      pending: false,
     });
 
     socket.on("message", () => socket.close(1008));
@@ -113,6 +121,7 @@ export class InboxHub {
 
   private async listen(reader: Redis, key: string, cursor: string) {
     let heartbeat = Date.now();
+    let lastCheck = heartbeat;
     while (this.reader === reader) {
       const result = await reader.xread(
         "COUNT",
@@ -141,6 +150,13 @@ export class InboxHub {
         heartbeat = Date.now();
       }
 
+      // Workspace deletion removes the outbox itself. Recheck even quiet
+      // sockets so a missed final invalidation cannot leave the inbox open.
+      const recheck = Date.now() - lastCheck >= 60_000;
+      if (recheck) {
+        lastCheck = Date.now();
+      }
+
       for (const [socket, subscriber] of this.sockets) {
         if (socket.readyState !== socket.OPEN) {
           continue;
@@ -152,6 +168,8 @@ export class InboxHub {
 
         if (subscriber.topics.intersection(changed).size) {
           void notify(socket, subscriber);
+        } else if (recheck) {
+          void notify(socket, subscriber, false);
         }
       }
     }

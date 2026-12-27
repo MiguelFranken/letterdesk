@@ -21,6 +21,7 @@ import * as schema from "@letterdesk/database/auth";
 import { membership, tenants } from "@letterdesk/database/schema";
 
 import { db } from "../db";
+import { bindSession } from "./audit";
 import { sendMail } from "./system-mail";
 
 function createAuth() {
@@ -28,6 +29,12 @@ function createAuth() {
 
   return betterAuth({
     baseURL,
+    logger: {
+      level: "warn",
+      log(level) {
+        console.warn("Authentication service diagnostic", { level });
+      },
+    },
     plugins: [
       oauthProvider({
         disableJwtPlugin: true,
@@ -110,12 +117,15 @@ export const identity = cache(async function identity() {
   const row = await membershipFor(session.user.id);
 
   return row
-    ? {
-        ...row,
-        userId: session.user.id,
-        name: session.user.name,
-        email: session.user.email,
-      }
+    ? bindSession(
+        {
+          ...row,
+          userId: session.user.id,
+          name: session.user.name,
+          email: session.user.email,
+        },
+        session.session.token,
+      )
     : null;
 });
 
@@ -142,7 +152,9 @@ export async function membershipFor(userId: string) {
       })
       .from(membership)
       .innerJoin(tenants, eq(tenants.id, membership.tenantId))
-      .where(eq(membership.userId, userId));
+      .where(
+        sql`${membership.userId} = ${userId} and not public.erasure_fenced(${membership.tenantId})`,
+      );
   });
 
   return row;

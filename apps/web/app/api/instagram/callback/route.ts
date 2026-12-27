@@ -7,6 +7,7 @@ import {
   loginCookie,
 } from "@/lib/channels/instagram-login";
 import { settingsReturn } from "@/lib/settings/return-cookie";
+import { asOwner } from "@/lib/workspace/audit";
 import { identity } from "@/lib/workspace/session";
 
 export async function GET(request: Request) {
@@ -18,10 +19,8 @@ export async function GET(request: Request) {
   let status = "failed";
   if (who?.owner && cookie) {
     try {
-      status = await finishLogin(
-        who,
-        cookie,
-        new URL(request.url).searchParams,
+      status = await asOwner(who, () =>
+        finishLogin(who, cookie, new URL(request.url).searchParams),
       );
 
       if (status === "connected") {

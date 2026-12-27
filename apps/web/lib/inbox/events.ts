@@ -60,6 +60,18 @@ export async function pendingWork(
   };
 }
 
+export async function erasedDelivery(
+  tx: Transaction,
+  tenant: string,
+  providerId: string,
+) {
+  const { rows } = await tx.execute<{ erased: boolean }>(
+    sql`select public.erasure_fenced(${tenant}, null, ${providerId}) as erased`,
+  );
+
+  return rows[0].erased;
+}
+
 type InboxEvent = "conversation.created" | "message.received";
 type Context = {
   tx: Transaction;
@@ -212,6 +224,10 @@ async function prepareDecisions({
 export async function saveIncoming(tenant: string, m: z.infer<typeof inbound>) {
   const superseded: Array<Superseded> = [];
   const work = await scoped(tenant, async (database) => {
+    if (await erasedDelivery(database, tenant, m.id)) {
+      return;
+    }
+
     const direct = m.recipient.startsWith("instagram:");
     if (direct) {
       // Serialize the first two DMs even before a thread UUID exists.

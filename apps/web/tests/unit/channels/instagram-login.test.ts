@@ -17,6 +17,16 @@ const session = vi.hoisted(() => ({
 }));
 
 const jar = vi.hoisted(() => new Map<string, string>());
+vi.mock("@/lib/workspace/audit", () => ({
+  asOwner: async (who: typeof session, run: () => Promise<void>) => {
+    if (!who.owner) {
+      throw Error("Forbidden");
+    }
+
+    return run();
+  },
+}));
+
 vi.mock("@/lib/workspace/session", () => ({
   currentSession: () => ({ session: { id: "local-session" } }),
   identity: () => session,
@@ -109,7 +119,7 @@ test("cancelled, tampered and expired callbacks fail closed", async () => {
 test("members cannot manage Instagram", async () => {
   session.owner = false;
   try {
-    await expect(loginInstagram()).rejects.toThrow("Instagram unavailable");
+    await expect(loginInstagram()).rejects.toThrow("Forbidden");
     await expect(refreshInstagram(randomUUID())).rejects.toThrow("Forbidden");
     await expect(disconnectInstagram(randomUUID())).rejects.toThrow(
       "Forbidden",

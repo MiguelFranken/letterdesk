@@ -15,7 +15,12 @@ import { subjectLine } from "@/lib/inbox/mail";
 import { replyInput } from "@/lib/inbox/validation";
 import { deliver } from "@/lib/process";
 import { seal } from "@/lib/workspace/vault";
-import { drafts, messages, apiReceipts } from "@letterdesk/database/schema";
+import {
+  drafts,
+  messages,
+  learningContexts,
+  apiReceipts,
+} from "@letterdesk/database/schema";
 
 import { clearAssessment } from "../inbox/settlement";
 import type { Actor } from "./access";
@@ -101,24 +106,20 @@ async function insertReply(
   return queued.length ? channel.version : undefined;
 }
 
-async function dispatch(
-  tenant: string,
-  version: string,
-  id: string,
-  learning?: string,
-) {
+async function dispatch(tenant: string, version: string, id: string) {
   try {
-    await start(
-      deliver,
-      learning ? [tenant, version, id, learning] : [tenant, version, id],
-    );
+    await start(deliver, [tenant, version, id]);
   } catch {
-    await scoped(tenant, (tx) =>
-      tx
+    await scoped(tenant, async (tx) => {
+      await tx
+        .delete(learningContexts)
+        .where(eq(learningContexts.messageId, id));
+
+      await tx
         .update(messages)
         .set({ status: "failed" })
-        .where(and(eq(messages.id, id), eq(messages.status, "pending"))),
-    );
+        .where(and(eq(messages.id, id), eq(messages.status, "pending")));
+    });
   }
 }
 
@@ -161,11 +162,26 @@ export async function queueReply(
       text = saved.body;
     }
 
-    return insertReply(tx, tenant, thread, id, text, source);
+    const channelVersion = await insertReply(
+      tx,
+      tenant,
+      thread,
+      id,
+      text,
+      source,
+    );
+
+    if (channelVersion && context) {
+      await tx
+        .insert(learningContexts)
+        .values({ tenantId: tenant, messageId: id, context });
+    }
+
+    return channelVersion;
   });
 
   if (version) {
-    await dispatch(tenant, version, id, context);
+    await dispatch(tenant, version, id);
   }
 }
 
@@ -189,6 +205,14 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${actor + requestId},2))`,
     );
+
+    const { rows } = await tx.execute<{ erased: boolean }>(
+      sql`select public.erasure_fenced(${tenant}, ${thread}) as erased`,
+    );
+
+    if (rows[0].erased) {
+      throw new ORPCError("NOT_FOUND");
+    }
 
     const [old] = await tx
       .select()
@@ -249,7 +273,7 @@ async function record(who: Actor, input: Write, kind: "draft" | "reply") {
       actor,
       requestId,
       fingerprint,
-      result: saved,
+      result: { ...saved, thread },
     });
 
     return { ...saved, fresh: true };
@@ -280,6 +304,10 @@ export async function send(who: Actor, input: Write) {
       .from(messages)
       .where(eq(messages.id, id)),
   );
+
+  if (!message) {
+    throw new ORPCError("NOT_FOUND");
+  }
 
   if (message.status === "failed") {
     throw new ORPCError("SERVICE_UNAVAILABLE", { message: "Delivery failed" });

@@ -15,6 +15,7 @@ import { onboard, confirmAddress } from "@/actions/auth";
 import { setupChannels } from "@/actions/settings/channels";
 import { InboxPlaceholder } from "@/components/workspace/placeholders";
 import { textField } from "@/lib/form";
+import { takeReceipt } from "@/lib/settings/receipt";
 import { Button } from "@letterdesk/ui/components/button";
 import { Input } from "@letterdesk/ui/components/input";
 
@@ -129,6 +130,11 @@ export function Welcome({ person }: { person?: Person }) {
   const [busy, start] = useTransition();
   useEffect(() => {
     function readMailLink() {
+      const receipt = takeReceipt();
+      if (receipt) {
+        inform(receipt);
+      }
+
       const token = new URLSearchParams(location.hash.slice(1)).get("verify");
       if (token) {
         inform("");
@@ -218,7 +224,7 @@ export function Welcome({ person }: { person?: Person }) {
           {notice && (
             <p
               role="status"
-              className="mb-5 rounded-lg border bg-elevated p-3 text-ui text-identity"
+              className="mb-5 rounded-lg border bg-elevated p-3 text-ui wrap-anywhere text-identity"
             >
               {notice}
             </p>
@@ -409,7 +415,11 @@ export function Welcome({ person }: { person?: Person }) {
                       "Check your email to confirm your account, then sign in. If you already have an account, sign in directly.",
                     );
                   } else {
-                    location.replace("/inbox");
+                    location.replace(
+                      location.hash === "#privacy"
+                        ? "/settings/privacy"
+                        : "/inbox",
+                    );
                   }
                 });
               }}

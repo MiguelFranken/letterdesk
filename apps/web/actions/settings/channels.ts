@@ -18,6 +18,7 @@ import { active, resendAdapter, writeChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { receive } from "@/lib/process";
 import { returnCookie, returnOptions } from "@/lib/settings/return-cookie";
+import { asOwner } from "@/lib/workspace/audit";
 import { requireIdentity } from "@/lib/workspace/session";
 import { channels, messages } from "@letterdesk/database/schema";
 
@@ -32,7 +33,8 @@ export async function setupChannels() {
 }
 
 export async function loginInstagram() {
-  const login = await beginLogin(await requireIdentity());
+  const who = await requireIdentity();
+  const login = await asOwner(who, () => beginLogin(who));
   const jar = await cookies();
   jar.set(loginCookie, login.cookie, {
     path: callbackPath,
@@ -47,27 +49,25 @@ export async function loginInstagram() {
 
 export async function refreshInstagram(version: string) {
   const who = await requireIdentity();
-  if (!who.owner) {
-    throw Error("Forbidden");
-  }
 
-  const status = await refreshSubscription(who.tenant, version).catch(
-    () => "unverified",
-  );
+  return asOwner(who, async () => {
+    const status = await refreshSubscription(who.tenant, version).catch(
+      () => "unverified",
+    );
 
-  return status;
+    return status;
+  });
 }
 
 export async function disconnectInstagram(version: string) {
   const who = await requireIdentity();
-  if (!who.owner) {
-    throw Error("Forbidden");
-  }
 
-  const status = await disconnect(who.tenant, version);
-  revalidatePath("/inbox");
+  return asOwner(who, async () => {
+    const status = await disconnect(who.tenant, version);
+    revalidatePath("/inbox");
 
-  return status;
+    return status;
+  });
 }
 
 export async function renameChannel(
@@ -76,42 +76,40 @@ export async function renameChannel(
   input: string,
 ) {
   const who = await requireIdentity();
-  const provider = catalog.find((item) => item.available && item.id === kind);
-  if (
-    !who.owner ||
-    !provider ||
-    typeof input !== "string" ||
-    input.length > 64
-  ) {
-    throw Error("Invalid channel name or permissions");
-  }
 
-  const displayName = input.trim() || null;
-  // Renaming must not rotate the version used by in-flight deliveries.
-  const [updated] = await scoped(who.tenant, (tx) =>
-    tx
-      .update(channels)
-      .set({ displayName })
-      .where(
-        and(
-          eq(channels.tenantId, who.tenant),
-          eq(channels.kind, provider.id),
-          eq(channels.enabled, true),
-          previous === null
-            ? isNull(channels.displayName)
-            : eq(channels.displayName, previous),
-        ),
-      )
-      .returning({ name: channels.displayName }),
-  );
+  return asOwner(who, async () => {
+    const provider = catalog.find((item) => item.available && item.id === kind);
+    if (!provider || typeof input !== "string" || input.length > 64) {
+      throw Error("Invalid channel name or permissions");
+    }
 
-  if (!updated) {
-    throw Error("Channel changed");
-  }
+    const displayName = input.trim() || null;
+    // Renaming must not rotate the version used by in-flight deliveries.
+    const [updated] = await scoped(who.tenant, (tx) =>
+      tx
+        .update(channels)
+        .set({ displayName })
+        .where(
+          and(
+            eq(channels.tenantId, who.tenant),
+            eq(channels.kind, provider.id),
+            eq(channels.enabled, true),
+            previous === null
+              ? isNull(channels.displayName)
+              : eq(channels.displayName, previous),
+          ),
+        )
+        .returning({ name: channels.displayName }),
+    );
 
-  revalidatePath("/inbox");
+    if (!updated) {
+      throw Error("Channel changed");
+    }
 
-  return updated.name;
+    revalidatePath("/inbox");
+
+    return updated.name;
+  });
 }
 
 export async function saveResendSignature(
@@ -119,73 +117,74 @@ export async function saveResendSignature(
   input: string,
 ) {
   const who = await requireIdentity();
-  if (!who.owner || typeof input !== "string" || input.length > 2000) {
-    throw Error("Invalid signature or permissions");
-  }
 
-  // Keep the delivery version stable when editing the mailbox signature.
-  const signature = input.trim() ? input : null;
-  const [updated] = await scoped(who.tenant, (tx) =>
-    tx
-      .update(channels)
-      .set({ signature })
-      .where(
-        and(
-          eq(channels.tenantId, who.tenant),
-          eq(channels.kind, "resend"),
-          previous === null
-            ? isNull(channels.signature)
-            : eq(channels.signature, previous),
-        ),
-      )
-      .returning({ signature: channels.signature }),
-  );
+  return asOwner(who, async () => {
+    if (typeof input !== "string" || input.length > 2000) {
+      throw Error("Invalid signature or permissions");
+    }
 
-  if (!updated) {
-    throw Error("Channel changed");
-  }
+    // Keep the delivery version stable when editing the mailbox signature.
+    const signature = input.trim() ? input : null;
+    const [updated] = await scoped(who.tenant, (tx) =>
+      tx
+        .update(channels)
+        .set({ signature })
+        .where(
+          and(
+            eq(channels.tenantId, who.tenant),
+            eq(channels.kind, "resend"),
+            previous === null
+              ? isNull(channels.signature)
+              : eq(channels.signature, previous),
+          ),
+        )
+        .returning({ signature: channels.signature }),
+    );
 
-  revalidatePath("/inbox");
+    if (!updated) {
+      throw Error("Channel changed");
+    }
 
-  return updated.signature;
+    revalidatePath("/inbox");
+
+    return updated.signature;
+  });
 }
 
 export async function deleteResendChannel(version: string) {
   const who = await requireIdentity();
-  if (!who.owner) {
-    throw Error("Forbidden");
-  }
 
-  const [deleted] = await scoped(who.tenant, (tx) =>
-    tx
-      .delete(channels)
-      .where(
-        and(
-          eq(channels.tenantId, who.tenant),
-          eq(channels.kind, "resend"),
-          eq(channels.version, version),
-        ),
-      )
-      .returning({ version: channels.version }),
-  );
+  return asOwner(who, async () => {
+    const [deleted] = await scoped(who.tenant, (tx) =>
+      tx
+        .delete(channels)
+        .where(
+          and(
+            eq(channels.tenantId, who.tenant),
+            eq(channels.kind, "resend"),
+            eq(channels.version, version),
+          ),
+        )
+        .returning({ version: channels.version }),
+    );
 
-  revalidatePath("/inbox");
+    revalidatePath("/inbox");
 
-  return Boolean(deleted);
+    return Boolean(deleted);
+  });
 }
 
 export async function configure(form: FormData) {
   const who = await requireIdentity();
-  if (!who.owner) {
-    throw Error("Forbidden");
-  }
 
-  const version = await writeChannel(who.tenant, form);
-  if (version) {
-    revalidatePath("/inbox");
-  }
+  return asOwner(who, async () => {
+    const version = await writeChannel(who.tenant, form);
+    if (version) {
+      revalidatePath("/inbox");
+    }
 
-  return version;
+    return version;
+  });
 }
 
 export async function sync() {

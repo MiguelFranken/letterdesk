@@ -15,18 +15,30 @@ import { agentProfiles } from "@letterdesk/database/schema";
 import { channelSettings } from "./channels";
 import { developerAccess } from "./developer";
 import { draftingSettings } from "./drafting";
+import { eraseInput, eraseWorkspace, privacySettings } from "./privacy";
+import { ownerSettings, securityHistory } from "./security";
 
 type Member = Awaited<ReturnType<typeof requireIdentity>>;
 const session = os.$context<{ who: Member }>();
 
 async function loadSection(who: Member, section: Section) {
   const page = pages.find((item) => item.id === section);
-  if (!page || ("private" in page && !who.owner)) {
+  if (!page) {
     throw new ORPCError("FORBIDDEN");
   }
 
+  return "private" in page
+    ? ownerSettings(who, () => readSection(who, section))
+    : readSection(who, section);
+}
+
+async function readSection(who: Member, section: Section) {
   const { tenant, team, owner } = who;
   switch (section) {
+    case "security":
+      return { section, data: await securityHistory(who) } as const;
+    case "privacy":
+      return { section, data: await privacySettings(who) } as const;
     case "teams":
       return { section, data: await roster(tenant, owner) } as const;
     case "developer":
@@ -70,17 +82,21 @@ export const settingsRouter = {
       scope: who.tenant + ":" + who.userId,
       panel: await loadSection(who, input),
     })),
-  memory: session
-    .input(z.uuid())
-    .handler(async ({ context: { who }, input }) => {
-      if (!who.owner) {
-        throw new ORPCError("FORBIDDEN");
-      }
-
+  history: session
+    .input(z.string().min(1).max(512))
+    .handler(({ context: { who }, input }) =>
+      ownerSettings(who, () => securityHistory(who, input)),
+    ),
+  eraseWorkspace: session
+    .input(eraseInput)
+    .handler(({ context: { who }, input }) => eraseWorkspace(who, input)),
+  memory: session.input(z.uuid()).handler(({ context: { who }, input }) =>
+    ownerSettings(who, async () => {
       const memory = await loadTeamMemory(who.tenant, input);
 
       return memory && { text: memory.text, revision: memory.revision };
     }),
+  ),
 };
 
 export type SettingsClient = RouterClient<typeof settingsRouter>;

@@ -166,10 +166,11 @@ const sections = [
       <>
         <p>
           Vercel hosts the app, runs background tasks and provides storage and
-          the AI Gateway. Neon hosts the database. Resend handles email. Meta
-          handles Instagram login, messaging and delivery. AI providers used
-          through the gateway include OpenAI and TypeSafe AI. The providers
-          involved depend on which features your workspace uses.
+          the AI Gateway. Neon hosts the database. Upstash carries hashed inbox
+          notifications. Resend handles email. Meta handles Instagram login,
+          messaging and delivery. AI providers used through the gateway include
+          OpenAI and TypeSafe AI. The providers involved depend on which
+          features your workspace uses.
         </p>
         <p>
           Providers may process data outside the European Economic Area,
@@ -192,9 +193,16 @@ const sections = [
           We keep correspondence while needed to handle your request, follow up
           on it, meet record-keeping duties or address potential claims.
           Settling a conversation changes its status. It does not automatically
-          delete it. Workspace records remain in the database until removed by
-          an administrator. Technical logs and backups follow the retention
-          schedules of the services involved.
+          delete it. Drafts and related notes stay with the workspace until
+          removed or no longer needed. Disabling a channel stops its use and can
+          leave saved credentials available for reconnection.
+        </p>
+        <p>
+          We retain a limited security history for 365 days to investigate
+          access changes, misuse and deletion requests. It uses pseudonymous
+          references and excludes message text. We keep limited identifiers to
+          prevent deleted data from returning through retries. Logs, background
+          tasks and backup copies expire separately under provider schedules.
         </p>
         <p>
           The temporary Instagram login cookie expires after ten minutes or is
@@ -210,6 +218,13 @@ const sections = [
     title: "Request deletion or exercise your rights",
     body: (
       <>
+        <p>
+          Owners can request deletion of the entire workspace in Settings → Data
+          &amp; Privacy after a fresh sign-in. This blocks access while we
+          remove active copies. Original email and Instagram messages at the
+          providers are unaffected. For individual conversations, disconnected
+          accounts or help with deletion, use the contact below.
+        </p>
         <p>
           Email <Contact /> with the subject “Letterdesk data deletion”. Tell us
           which Instagram username or email address you used, which account you
@@ -266,7 +281,7 @@ export default function PrivacyPolicy() {
         <article className="min-w-0 space-y-10 text-base leading-7 [&_a]:underline [&_a]:underline-offset-4">
           <header className="space-y-4">
             <p className="text-ui text-muted-foreground">
-              Last updated 23 December 2026
+              Last updated 27 December 2026
             </p>
             <h1 className="text-display">Privacy policy</h1>
             <p>

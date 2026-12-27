@@ -32,7 +32,9 @@ export async function POST(request: Request) {
 
   const result = await handler.handle(request, {
     prefix: "/api/rpc",
-    context: { who: { ...member, actor: "web:" + member.userId, scopes } },
+    context: {
+      who: Object.assign(member, { actor: "web:" + member.userId, scopes }),
+    },
   });
 
   return result.matched ? result.response : new Response(null, { status: 404 });
