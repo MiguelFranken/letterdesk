@@ -39,6 +39,7 @@ export default function ChannelSettings({ data, target }: Props) {
       ) : (
         <ResendSettings
           channel={data.resend}
+          signature={data.signature}
           base={data.base}
           tenant={data.tenant}
         />
