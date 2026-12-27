@@ -150,6 +150,30 @@ export async function saveResendSignature(
   return updated.signature;
 }
 
+export async function deleteResendChannel(version: string) {
+  const who = await requireIdentity();
+  if (!who.owner) {
+    throw Error("Forbidden");
+  }
+
+  const [deleted] = await scoped(who.tenant, (tx) =>
+    tx
+      .delete(channels)
+      .where(
+        and(
+          eq(channels.tenantId, who.tenant),
+          eq(channels.kind, "resend"),
+          eq(channels.version, version),
+        ),
+      )
+      .returning({ version: channels.version }),
+  );
+
+  revalidatePath("/inbox");
+
+  return Boolean(deleted);
+}
+
 export async function configure(form: FormData) {
   const who = await requireIdentity();
   if (!who.owner) {

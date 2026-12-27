@@ -32,10 +32,9 @@ export function ChannelName({
   );
 
   return (
-    <label className="mb-6 block space-y-2 text-ui font-medium">
+    <label className="grid min-w-0 gap-1.5">
       Channel name
       <Input
-        className="mt-2"
         placeholder={fallback}
         maxLength={64}
         value={value}

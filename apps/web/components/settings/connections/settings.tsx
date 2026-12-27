@@ -18,32 +18,33 @@ export default function ChannelSettings({ data, target }: Props) {
     );
   }
 
-  const kind = target.channel;
-
-  return (
-    <>
-      {data.enabled[kind] && (
-        <ChannelName
-          kind={kind}
-          name={data.names[kind] ?? null}
-          fallback={kind === "instagram" ? "Instagram" : "Resend"}
-        />
-      )}
-      {kind === "instagram" ? (
+  if (target.channel === "instagram") {
+    return (
+      <div className="grid gap-6 text-ui">
+        {data.enabled.instagram && (
+          <ChannelName
+            kind="instagram"
+            name={data.names.instagram ?? null}
+            fallback="Instagram"
+          />
+        )}
         <InstagramSettings
           channel={data.instagram}
           ready={data.ready}
           status={target.status}
           workspace={data.workspace}
         />
-      ) : (
-        <ResendSettings
-          channel={data.resend}
-          signature={data.signature}
-          base={data.base}
-          tenant={data.tenant}
-        />
-      )}
-    </>
+      </div>
+    );
+  }
+
+  return (
+    <ResendSettings
+      name={data.names.resend ?? null}
+      channel={data.resend}
+      signature={data.signature}
+      base={data.base}
+      tenant={data.tenant}
+    />
   );
 }
