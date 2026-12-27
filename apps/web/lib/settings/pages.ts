@@ -34,6 +34,14 @@ export const pages = [
     private: true,
   },
   {
+    group: "Workspace",
+    id: "privacy",
+    title: "Data & Privacy",
+    description:
+      "Request help with personal data or permanently delete this workspace.",
+    private: true,
+  },
+  {
     group: "Reply agent",
     id: "agent",
     title: "Instructions",

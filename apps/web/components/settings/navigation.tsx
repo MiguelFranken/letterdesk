@@ -12,6 +12,7 @@ import {
   UserRound,
   Search,
   ShieldCheck,
+  LockKeyhole,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -28,6 +29,7 @@ const icons = {
   teams: Users,
   channels: Plug,
   security: ShieldCheck,
+  privacy: LockKeyhole,
   agent: Bot,
   memory: BookOpen,
   connectors: Server,

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { createRouterClient } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 
 import { router } from "@/lib/api/router";
@@ -18,6 +19,9 @@ import {
 } from "@letterdesk/database/schema";
 
 import { addMember, createTenant } from "../support/fixtures";
+
+const start = vi.hoisted(() => vi.fn<() => Promise<void>>());
+vi.mock("workflow/api", () => ({ start }));
 
 async function workspace(owner: boolean) {
   const tenant = await createTenant();
@@ -52,6 +56,77 @@ async function workspace(owner: boolean) {
     settings: createRouterClient(settingsRouter, { context: { who } }),
   };
 }
+
+test("workspace deletion requires rollout, ownership, explicit confirmation and a fresh session", async () => {
+  const { who, settings, login } = await workspace(true);
+  const member = await workspace(false);
+  const command = {
+    scope: who.tenant + ":" + who.userId,
+    confirmation: "DELETE",
+  };
+
+  vi.stubEnv("LETTERDESK_ERASURE_ENABLED", "false");
+  await expect(settings.eraseWorkspace(command)).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+
+  vi.stubEnv("LETTERDESK_ERASURE_ENABLED", "true");
+  await expect(member.settings.eraseWorkspace(command)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+
+  for (const invalid of [
+    { ...command, scope: member.who.tenant + ":" + member.who.userId },
+    { ...command, confirmation: "" },
+  ]) {
+    await expect(settings.eraseWorkspace(invalid)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  }
+
+  const fresh = await settings.section("privacy");
+  expect(fresh.panel.data).toMatchObject({ fresh: true, available: true });
+
+  await db()
+    .update(session)
+    .set({ createdAt: new Date(Date.now() - 301_000) })
+    .where(eq(session.id, login.id));
+
+  const stale = await settings.section("privacy");
+  expect(stale.panel.data).toMatchObject({ fresh: false, available: true });
+  await expect(settings.eraseWorkspace(command)).rejects.toMatchObject({
+    code: "PRECONDITION_FAILED",
+  });
+
+  expect(start).not.toHaveBeenCalled();
+  const { panel } = await settings.section("security");
+  expect.assert(panel.section === "security");
+  expect(panel.data.entries.slice(0, 3).map((entry) => entry.reason)).toEqual([
+    "reauth_required",
+    "confirmation_required",
+    "confirmation_required",
+  ]);
+});
+
+test("a confirmed deletion fences Settings before returning a request receipt", async () => {
+  vi.stubEnv("LETTERDESK_ERASURE_ENABLED", "true");
+  const { settings, who } = await workspace(true);
+  const { scope } = await settings.section("privacy");
+  const receipt = await settings.eraseWorkspace({
+    scope,
+    confirmation: "DELETE",
+  });
+
+  expect(receipt.queued).toBe(true);
+  expect(start).toHaveBeenCalledWith(expect.any(Function), [
+    who.tenant,
+    receipt.id,
+  ]);
+
+  await expect(settings.section("security")).rejects.toThrow(
+    "Workspace unavailable",
+  );
+});
 
 test("security history preserves the cursor across new events and rechecks access", async () => {
   const { who, settings, login } = await workspace(true);
@@ -178,6 +253,9 @@ test("workspace settings are session-only and isolated by tenant and role", asyn
     code: "FORBIDDEN",
   });
 
-  await expect(other.settings.memory(who.team)).rejects.toThrow("Forbidden");
+  await expect(other.settings.memory(who.team)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+
   expect(await settings.memory(who.team)).toBeNull();
 });

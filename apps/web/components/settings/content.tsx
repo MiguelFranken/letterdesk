@@ -13,6 +13,7 @@ import { panels } from "./panels";
 
 const AccountSettings = lazy(panels.account);
 const SecurityHistory = lazy(panels.security);
+const DataPrivacy = lazy(panels.privacy);
 const ChannelSettings = lazy(panels.channels);
 const TeamSettings = lazy(panels.teams);
 const Developer = lazy(panels.developer);
@@ -32,6 +33,8 @@ function Body({ panel, target, client }: Props) {
   switch (panel.section) {
     case "security":
       return <SecurityHistory initial={panel.data} client={client} />;
+    case "privacy":
+      return <DataPrivacy {...panel.data} client={client} />;
     case "teams":
       return <TeamSettings {...panel.data} />;
     case "agent":

@@ -1,6 +1,7 @@
 export const panels = {
   account: () => import("./account"),
   security: () => import("./workspace/security"),
+  privacy: () => import("./workspace/privacy"),
   channels: () => import("./connections/settings"),
   teams: () =>
     import("./workspace/team").then((m) => ({ default: m.TeamSettings })),

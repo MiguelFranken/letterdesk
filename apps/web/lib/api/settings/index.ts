@@ -15,6 +15,7 @@ import { agentProfiles } from "@letterdesk/database/schema";
 import { channelSettings } from "./channels";
 import { developerAccess } from "./developer";
 import { draftingSettings } from "./drafting";
+import { eraseInput, eraseWorkspace, privacySettings } from "./privacy";
 import { ownerSettings, securityHistory } from "./security";
 
 type Member = Awaited<ReturnType<typeof requireIdentity>>;
@@ -36,6 +37,8 @@ async function readSection(who: Member, section: Section) {
   switch (section) {
     case "security":
       return { section, data: await securityHistory(who) } as const;
+    case "privacy":
+      return { section, data: await privacySettings(who) } as const;
     case "teams":
       return { section, data: await roster(tenant, owner) } as const;
     case "developer":
@@ -84,17 +87,16 @@ export const settingsRouter = {
     .handler(({ context: { who }, input }) =>
       ownerSettings(who, () => securityHistory(who, input)),
     ),
-  memory: session
-    .input(z.uuid())
-    .handler(async ({ context: { who }, input }) => {
-      if (!who.owner) {
-        throw new ORPCError("FORBIDDEN");
-      }
-
+  eraseWorkspace: session
+    .input(eraseInput)
+    .handler(({ context: { who }, input }) => eraseWorkspace(who, input)),
+  memory: session.input(z.uuid()).handler(({ context: { who }, input }) =>
+    ownerSettings(who, async () => {
       const memory = await loadTeamMemory(who.tenant, input);
 
       return memory && { text: memory.text, revision: memory.revision };
     }),
+  ),
 };
 
 export type SettingsClient = RouterClient<typeof settingsRouter>;
