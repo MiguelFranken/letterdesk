@@ -36,22 +36,27 @@ GRANT SELECT, DELETE ON public.tenants, public.teams, public.membership,
   public.agent_profiles, public.mcp_connectors, public.connector_audit, public.api_keys,
   public.api_receipts, public.api_events, public.draft_settings, public.draft_runs,
   public.reply_drafts, public.decision_policies, public.decision_jobs, public.thread_decisions,
-  public.decision_history, public.auth_session, public."oauthAccessToken",
+  public.decision_history, public.auth_rate_limit, public.auth_session, public."oauthAccessToken",
   public."oauthRefreshToken", public."oauthConsent" TO letterdesk_eraser;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.inbox_versions, public.erasure_requests,
   public.erased_deliveries TO letterdesk_eraser;
 --> statement-breakpoint
 CREATE FUNCTION public.erasure_fenced(workspace uuid, conversation uuid DEFAULT NULL, provider text DEFAULT NULL)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET app.tenant_id = '' AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  previous_scope text := current_setting('app.tenant_id', true);
+  fenced boolean;
 BEGIN
   PERFORM set_config('app.tenant_id', workspace::text, true);
-  RETURN EXISTS (
+  fenced := EXISTS (
     SELECT FROM public.erasure_requests
     WHERE tenant_id = workspace AND (thread IS NULL OR thread = conversation)
   ) OR (provider IS NOT NULL AND EXISTS (
     SELECT FROM public.erased_deliveries WHERE tenant_id = workspace
       AND digest = encode(sha256(convert_to(workspace::text || ':' || provider, 'UTF8')), 'hex')
   ));
+  PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
+  RETURN fenced;
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.memory_review_pending(workspace uuid)
@@ -107,8 +112,9 @@ CREATE TRIGGER guard_profile BEFORE INSERT OR UPDATE ON public.instagram_profile
 FOR EACH ROW EXECUTE FUNCTION public.guard_instagram_profile();
 --> statement-breakpoint
 CREATE FUNCTION public.request_workspace_erasure(workspace uuid, actor text, session_token text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET app.tenant_id = '' AS $$
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
+  previous_scope text := current_setting('app.tenant_id', true);
   request_id uuid;
 BEGIN
   PERFORM set_config('app.tenant_id', workspace::text, true);
@@ -125,10 +131,13 @@ BEGIN
   INSERT INTO public.erasure_requests(tenant_id) VALUES(workspace)
     ON CONFLICT DO NOTHING RETURNING id INTO request_id;
   IF request_id IS NULL THEN
-    RETURN (SELECT id FROM public.erasure_requests WHERE tenant_id = workspace AND thread IS NULL);
+    SELECT id INTO STRICT request_id FROM public.erasure_requests WHERE tenant_id = workspace AND thread IS NULL;
+    PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
+    RETURN request_id;
   END IF;
 
   PERFORM public.audit_erasure(workspace, request_id, request_id, 'workspace', 'requested', NULL, NULL, session_token);
+  PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
   RETURN request_id;
 END $$;
 --> statement-breakpoint
@@ -150,6 +159,14 @@ BEGIN
     FROM public.workspace_messages
     WHERE tenant_id = workspace AND thread = conversation AND provider_id IS NOT NULL
     ON CONFLICT DO NOTHING;
+
+    DELETE FROM public.api_receipts WHERE tenant_id = workspace AND (
+      result->>'thread' = conversation::text OR result->>'id' IN (
+        SELECT id::text FROM public.workspace_messages WHERE tenant_id = workspace AND thread = conversation
+        UNION ALL
+        SELECT id::text FROM public.reply_drafts WHERE tenant_id = workspace AND thread = conversation
+      )
+    );
 
     DELETE FROM public.instagram_profiles p
     WHERE p.tenant_id = workspace AND EXISTS (
@@ -187,6 +204,7 @@ DECLARE
 BEGIN
   affected := public.remove_correspondence(workspace, NULL);
   SELECT array_agg(user_id) INTO members FROM public.membership WHERE tenant_id = workspace;
+  DELETE FROM public.auth_rate_limit WHERE key = 'team-invite:' || workspace;
   DELETE FROM public.auth_session WHERE user_id = ANY(members);
   DELETE FROM public."oauthAccessToken" WHERE "referenceId" LIKE workspace::text || ':%';
   DELETE FROM public."oauthRefreshToken" WHERE "referenceId" LIKE workspace::text || ':%';
@@ -222,8 +240,9 @@ END $$;
 -- The workflow can advance only a previously authorized request. Its advisory
 -- lock spans each external step and checkpoint. A lost response can be replayed.
 CREATE FUNCTION public.advance_workspace_erasure(workspace uuid, request_id uuid, operation text)
-RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET app.tenant_id = '' AS $$
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
+  previous_scope text := current_setting('app.tenant_id', true);
   job public.erasure_requests;
   stage text;
   removed integer;
@@ -233,6 +252,7 @@ BEGIN
   SELECT * INTO STRICT job FROM public.erasure_requests
     WHERE tenant_id = workspace AND thread IS NULL AND id = request_id FOR UPDATE;
   IF job.status = 'completed' THEN
+    PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
     RETURN 'completed';
   END IF;
 
@@ -240,6 +260,7 @@ BEGIN
                 WHEN NOT job.memory_removed THEN 'memory'
                 ELSE 'purge' END;
   IF operation = 'inspect' THEN
+    PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
     RETURN stage;
   ELSIF operation = 'begin' THEN
     IF job.attempts > 0 OR job.status = 'failed' THEN
@@ -271,6 +292,7 @@ BEGIN
       memory_removed = memory_removed OR stage = 'memory', updated = now()
       WHERE id = request_id;
   END IF;
+  PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
   RETURN stage;
 END $$;
 --> statement-breakpoint
@@ -278,7 +300,9 @@ END $$;
 -- confirm the exact conversation and version after verifying the request.
 CREATE FUNCTION public.preview_conversation_erasure(workspace uuid, conversation uuid)
 RETURNS TABLE(messages integer, notes integer, drafts integer, revision text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET app.tenant_id = '' AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  previous_scope text := current_setting('app.tenant_id', true);
 BEGIN
   PERFORM set_config('app.tenant_id', workspace::text, true);
   IF conversation IS NULL OR public.erasure_fenced(workspace, conversation) THEN
@@ -299,11 +323,13 @@ BEGIN
       encode(sha256(convert_to(workspace::text || conversation::text ||
         string_agg(i.kind || i.revision, ',' ORDER BY i.kind, i.revision), 'UTF8')), 'hex')
     FROM items i HAVING count(*) FILTER (WHERE kind = 'message') > 0;
+  PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.erase_conversation(workspace uuid, conversation uuid, expected text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET app.tenant_id = '' AS $$
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
+  previous_scope text := current_setting('app.tenant_id', true);
   request_id uuid;
   current_revision text;
   removed integer;
@@ -323,12 +349,14 @@ BEGIN
   UPDATE public.erasure_requests SET affected = removed WHERE id = request_id;
   INSERT INTO public.inbox_versions(tenant_id, scope, pending) VALUES (workspace, 'erasure', false)
     ON CONFLICT (tenant_id, scope) DO UPDATE SET version = excluded.version;
+  PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
   RETURN request_id;
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.review_conversation_erasure(workspace uuid, request_id uuid, operation text)
-RETURNS uuid[] LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET app.tenant_id = '' AS $$
+RETURNS uuid[] LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
+  previous_scope text := current_setting('app.tenant_id', true);
   job public.erasure_requests;
 BEGIN
   PERFORM set_config('app.tenant_id', workspace::text, true);
@@ -336,6 +364,7 @@ BEGIN
   SELECT * INTO STRICT job FROM public.erasure_requests
     WHERE tenant_id = workspace AND id = request_id AND thread IS NOT NULL FOR UPDATE;
   IF job.status = 'completed' THEN
+    PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
     RETURN NULL;
   END IF;
   IF operation = 'complete' THEN
@@ -348,6 +377,7 @@ BEGIN
   ELSIF operation = 'inspect' AND job.attempts > 0 THEN
     PERFORM public.audit_erasure(workspace, request_id, gen_random_uuid(), 'conversation', 'retry', NULL, NULL, NULL);
   END IF;
+  PERFORM set_config('app.tenant_id', coalesce(previous_scope,''), true);
   RETURN job.review_ids;
 END $$;
 --> statement-breakpoint

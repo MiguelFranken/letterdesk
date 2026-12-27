@@ -1,7 +1,9 @@
 import { get, put } from "@vercel/blob";
 import { generateText, Output } from "ai";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { transaction } from "../database";
 import { modelFor } from "./models";
 
 export const memoryText = z.string().max(12_000);
@@ -22,7 +24,7 @@ function path(tenant: string, team: string) {
   return `memory/v1/${z.uuid().parse(tenant)}/${z.uuid().parse(team)}.json`;
 }
 
-export async function readMemory(
+export async function readDocument(
   tenant: string,
   team: string,
 ): Promise<Memory> {
@@ -46,7 +48,11 @@ export async function readMemory(
   };
 }
 
-export async function saveMemory(tenant: string, team: string, data: Memory) {
+export async function writeDocument(
+  tenant: string,
+  team: string,
+  data: Memory,
+) {
   const result = await put(
     path(tenant, team),
     JSON.stringify(documentSchema.parse(data)),
@@ -61,6 +67,35 @@ export async function saveMemory(tenant: string, team: string, data: Memory) {
   );
 
   return result.etag;
+}
+
+// All application access participates in the same erasure lock, including
+// the final write after a potentially long model call. Only verified support
+// review may use the underlying document helpers during a review hold.
+function withMemory<T>(tenant: string, run: () => Promise<T>, source?: string) {
+  return transaction(tenant, async (tx) => {
+    const { rows } = await tx.execute<{ blocked: boolean }>(sql`
+      select public.memory_review_pending(${tenant})
+        or (${source ?? null}::uuid is not null and not exists (
+          select from workspace_messages where id = ${source ?? null}::uuid
+            and status = 'sent'
+        )) as blocked
+    `);
+
+    if (rows[0].blocked) {
+      throw Error("Memory unavailable");
+    }
+
+    return run();
+  });
+}
+
+export function readMemory(tenant: string, team: string) {
+  return withMemory(tenant, () => readDocument(tenant, team));
+}
+
+export function saveMemory(tenant: string, team: string, data: Memory) {
+  return withMemory(tenant, () => writeDocument(tenant, team, data));
 }
 
 export async function guidance(tenant: string, team: string) {
@@ -86,7 +121,12 @@ export async function learn(
     return;
   }
 
-  const current = await readMemory(tenant, team);
+  const current = await withMemory(
+    tenant,
+    () => readDocument(tenant, team),
+    id,
+  );
+
   if (current.recent.includes(id) || current.text.length >= 12_000) {
     return;
   }
@@ -119,9 +159,14 @@ export async function learn(
   }
 
   // Never replay a stale suggestion over an owner's edit.
-  await saveMemory(tenant, team, {
-    text,
-    revision: current.revision,
-    recent: [id, ...current.recent].slice(0, 100),
-  });
+  await withMemory(
+    tenant,
+    () =>
+      writeDocument(tenant, team, {
+        text,
+        revision: current.revision,
+        recent: [id, ...current.recent].slice(0, 100),
+      }),
+    id,
+  );
 }

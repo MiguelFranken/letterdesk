@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { teamMemory } from "@/actions/settings/memory";
 import { learn, guidance } from "@/lib/agent/memory";
 import { scoped } from "@/lib/db";
-import { teams } from "@letterdesk/database/schema";
+import { messages, teams } from "@letterdesk/database/schema";
 
 import { createTenant, addMember } from "../support/fixtures";
 
@@ -77,9 +77,22 @@ test("memory is owner-managed, team scoped and protected against stale edits", a
 
 test("compare human changes, skip unchanged replies, contact details and repeated deliveries", async () => {
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock");
-  const tenant = randomUUID();
+  const tenant = await createTenant();
   const team = randomUUID();
   const id = randomUUID();
+  await scoped(tenant, (tx) =>
+    tx.insert(messages).values({
+      tenantId: tenant,
+      id,
+      thread: randomUUID(),
+      sender: "team@example.org",
+      recipient: "recipient@example.org",
+      subject: "Reply",
+      body: "Hi",
+      status: "sent",
+    }),
+  );
+
   mocks.get.mockResolvedValue(null);
   await learn(tenant, team, id, "Hi", "Hi");
   expect(mocks.generate).not.toHaveBeenCalled();
