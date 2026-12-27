@@ -5,6 +5,7 @@
   "exports": {
     "./schema": "./src/schema.ts",
     "./auth": "./src/auth.ts",
+    "./audit": "./src/audit.ts",
     "./oauth": "./src/oauth.ts",
     "./history": "./src/history.ts",
     "./preview": "./src/preview.ts",

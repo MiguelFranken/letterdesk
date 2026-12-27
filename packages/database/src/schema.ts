@@ -498,3 +498,37 @@ export const inboxVersions = pgTable(
     tenantPolicy(),
   ],
 );
+
+export const securityAuditEvents = pgTable(
+  "security_audit_events",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
+    workspaceRef: uuid("workspace_ref").notNull(),
+    actorKind: text("actor_kind").notNull(),
+    actorRef: text("actor_ref").notNull(),
+    action: text().notNull(),
+    targetKind: text("target_kind").notNull(),
+    targetRef: text("target_ref").notNull(),
+    outcome: text().notNull(),
+    correlationId: uuid("correlation_id").notNull(),
+    eventKey: uuid("event_key").notNull(),
+    schemaVersion: integer("schema_version").default(1).notNull(),
+    affectedCount: integer("affected_count"),
+    reason: text(),
+  },
+  (t) => [
+    unique().on(t.workspaceRef, t.eventKey),
+    index("security_history_cursor").on(t.workspaceRef, t.occurredAt.desc(), t.id.desc()),
+    index("security_correlation").on(t.workspaceRef, t.correlationId),
+    check("security_version", sql`schema_version = 1`),
+    check("security_refs", sql`actor_ref ~ '^[0-9a-f]{64}$' AND target_ref ~ '^[0-9a-f]{64}$'`),
+    pgPolicy("audit_boundary", {
+      using: sql`workspace_ref = nullif(current_setting('app.tenant_id', true),'')::uuid`,
+    }),
+  ],
+);
+
+export type SecurityAuditEvent = typeof securityAuditEvents.$inferSelect;
