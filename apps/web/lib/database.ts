@@ -102,6 +102,10 @@ export type Transaction = Parameters<
   Parameters<ReturnType<typeof db>["transaction"]>[0]
 >[0];
 
+export class WorkspaceUnavailable extends Error {
+  override name = "WorkspaceUnavailable";
+}
+
 export function transaction<T>(
   tenant: string,
   run: (tx: Transaction) => Promise<T>,
@@ -115,17 +119,17 @@ export function transaction<T>(
         // Take the lock before the fence query so READ COMMITTED observes
         // any erasure committed while we waited. Purges take it exclusively.
         await tx.execute(sql`
-        select set_config('app.tenant_id', ${id}, true),
-               set_config('app.audit_session', ${auditSession.getStore() ?? ""}, true),
-               pg_advisory_xact_lock_shared(hashtextextended(${id}::uuid::text, 374))
-      `);
+          select set_config('app.tenant_id', ${id}, true),
+                 set_config('app.audit_session', ${auditSession.getStore() ?? ""}, true),
+                 pg_advisory_xact_lock_shared(hashtextextended(${id}::uuid::text, 374))
+        `);
 
         const { rows } = await tx.execute<{ fenced: boolean }>(
           sql`select public.erasure_fenced(${id}::uuid) as fenced`,
         );
 
         if (rows[0].fenced) {
-          throw Error("Workspace unavailable");
+          throw new WorkspaceUnavailable("Workspace unavailable");
         }
 
         return run(tx);

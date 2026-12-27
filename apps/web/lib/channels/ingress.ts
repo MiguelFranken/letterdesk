@@ -12,7 +12,14 @@ export async function receiver(req: Request, mode: "bridge" | "webhook") {
     return null;
   }
 
-  const channel = await readChannel(id);
+  const channel = await readChannel(id).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "WorkspaceUnavailable") {
+      return null;
+    }
+
+    throw error;
+  });
+
   if (!channel?.enabled || channel.config.mode !== mode) {
     return null;
   }

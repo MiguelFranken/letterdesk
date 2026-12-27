@@ -115,7 +115,12 @@ export async function destination(accountId: string) {
     const [route] = await tx
       .select()
       .from(instagramRoutes)
-      .where(eq(instagramRoutes.accountId, accountId));
+      .where(
+        and(
+          eq(instagramRoutes.accountId, accountId),
+          sql`not public.erasure_fenced(${instagramRoutes.tenantId})`,
+        ),
+      );
 
     return route?.tenantId;
   });

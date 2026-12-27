@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { Client } from "pg";
 import { expect, inject, test, vi } from "vitest";
 
 import { readMemory } from "@/lib/agent/memory";
+import { queueReply } from "@/lib/api/commands";
+import { receiver } from "@/lib/channels/ingress";
+import { destination } from "@/lib/channels/instagram";
 import { db, scoped } from "@/lib/db";
 import { ErasureDenied, requestWorkspaceErasure } from "@/lib/erasure/service";
 import {
@@ -13,6 +17,7 @@ import {
 } from "@/lib/erasure/support";
 import { runErasure } from "@/lib/erasure/worker";
 import { saveIncoming } from "@/lib/inbox/events";
+import { deliver, receive } from "@/lib/process";
 import { seal } from "@/lib/workspace/vault";
 import {
   apiReceipts,
@@ -23,6 +28,7 @@ import {
   drafts,
   instagramProfiles,
   instagramRoutes,
+  learningContexts,
   messages,
   notes,
   session,
@@ -323,6 +329,15 @@ test("workspace fence survives queue and Blob failure, retries skip subscription
       scoped(tenant, (tx) => tx.select().from(messages)),
     ).rejects.toThrow("Workspace unavailable");
 
+    expect(await destination("54")).toBeUndefined();
+    const request = new Request("https://example.org/hook?workspace=" + tenant);
+    expect(await receiver(request, "webhook")).toBeNull();
+    const channelsLeft = await client.query(
+      "select from channels where tenant_id=$1 and enabled",
+      [tenant],
+    );
+
+    expect(channelsLeft.rowCount).toBe(0);
     await expect(runErasure(tenant, id)).rejects.toThrow("incomplete");
     const subscription = await client.query(
       "select status, reason from erasure_requests where id=$1",
@@ -390,6 +405,63 @@ test("workspace fence survives queue and Blob failure, retries skip subscription
       "erasure.retry",
       "erasure.completed",
     ]);
+  } finally {
+    await client.end();
+  }
+});
+
+test("late Resend work cannot dispatch, learn, or restore a reviewed conversation", async () => {
+  const { tenant, team } = await fixture();
+  const client = await administrator();
+  const marker = "synthetic-" + randomUUID();
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const remote = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", remote);
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock");
+  try {
+    const [email] = await scoped(tenant, (tx) =>
+      tx.select().from(messages).where(eq(messages.subject, "Email")),
+    );
+
+    const version = randomUUID();
+    await scoped(tenant, (tx) =>
+      tx.insert(channels).values({
+        tenantId: tenant,
+        kind: "resend",
+        enabled: true,
+        version,
+        config: seal(tenant, "resend", {
+          address: email.recipient,
+          apiKey: "re_" + marker,
+          mode: "manual",
+          secret: "",
+        }),
+      }),
+    );
+
+    const id = randomUUID();
+    await queueReply(tenant, email.thread, id, marker, email.id, {
+      team,
+      draft: marker,
+    });
+
+    expect(mocks.start).toHaveBeenCalledWith(deliver, [tenant, version, id]);
+    const preview = await previewConversation(client, tenant, email.thread);
+    expect(preview.messages).toBe(2);
+    await eraseConversation(client, tenant, email.thread, preview.revision);
+    await deliver(tenant, version, id);
+    expect.assert(email.providerId);
+    await receive(tenant, version, email.providerId);
+    expect(remote).not.toHaveBeenCalled();
+    expect(
+      await scoped(tenant, (tx) => tx.select().from(learningContexts)),
+    ).toEqual([]);
+
+    expect(
+      await scoped(tenant, (tx) => tx.select().from(messages)),
+    ).toHaveLength(1);
+
+    expect(JSON.stringify(warning.mock.calls)).not.toContain(marker);
   } finally {
     await client.end();
   }

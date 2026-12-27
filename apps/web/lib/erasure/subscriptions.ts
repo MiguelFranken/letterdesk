@@ -12,7 +12,7 @@ export async function revokeWorkspaceSubscriptions(
   tx: Transaction,
 ) {
   const account = await instagram.readChannel(tenant, tx);
-  if (account?.enabled) {
+  if (account?.config.accessToken) {
     await unsubscribe(account.config);
   }
 

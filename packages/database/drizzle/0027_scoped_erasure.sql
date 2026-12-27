@@ -38,6 +38,8 @@ GRANT SELECT, DELETE ON public.tenants, public.teams, public.membership,
   public.reply_drafts, public.decision_policies, public.decision_jobs, public.thread_decisions,
   public.decision_history, public.auth_rate_limit, public.auth_session, public."oauthAccessToken",
   public."oauthRefreshToken", public."oauthConsent" TO letterdesk_eraser;
+GRANT UPDATE (enabled, version) ON public.channels TO letterdesk_eraser;
+GRANT UPDATE (status) ON public.draft_runs, public.decision_jobs TO letterdesk_eraser;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.inbox_versions, public.erasure_requests,
   public.erased_deliveries TO letterdesk_eraser;
 --> statement-breakpoint
@@ -126,6 +128,17 @@ BEGIN
       AND s.created_at BETWEEN clock_timestamp() - interval '5 minutes' AND clock_timestamp()
   ) THEN
     RAISE EXCEPTION 'Fresh owner session required';
+  END IF;
+
+  -- Old deployments may have jobs in flight. Invalidate their version and
+  -- claims atomically with the fence, before the guard rejects thread writes.
+  IF NOT public.erasure_fenced(workspace) THEN
+    UPDATE public.channels SET enabled = false, version = gen_random_uuid()
+      WHERE tenant_id = workspace AND enabled;
+    UPDATE public.draft_runs SET status = 'skipped'
+      WHERE tenant_id = workspace AND status IN ('queued','running');
+    UPDATE public.decision_jobs SET status = 'skipped'
+      WHERE tenant_id = workspace AND status IN ('queued','running','scheduled');
   END IF;
 
   INSERT INTO public.erasure_requests(tenant_id) VALUES(workspace)
