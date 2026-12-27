@@ -6,10 +6,16 @@ import { expect, test, vi } from "vitest";
 import { router } from "@/lib/api/router";
 import { settingsRouter } from "@/lib/api/settings";
 import { saveChannel } from "@/lib/channels/resend";
-import { scoped } from "@/lib/db";
+import { db, scoped } from "@/lib/db";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import { pages } from "@/lib/settings/pages";
-import { apiKeys, inboxVersions, teams } from "@letterdesk/database/schema";
+import { bindSession } from "@/lib/workspace/audit";
+import {
+  apiKeys,
+  inboxVersions,
+  session,
+  teams,
+} from "@letterdesk/database/schema";
 
 import { addMember, createTenant } from "../support/fixtures";
 
@@ -21,6 +27,16 @@ async function workspace(owner: boolean) {
   );
 
   const member = await addMember(tenant, team, randomUUID(), owner);
+  const [login] = await db()
+    .insert(session)
+    .values({
+      id: randomUUID(),
+      userId: member.userId,
+      token: randomUUID(),
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+    .returning();
+
   const who = {
     ...member,
     name: "Test",
@@ -28,11 +44,62 @@ async function workspace(owner: boolean) {
     workspace: "Studio",
   };
 
+  bindSession(who, login.token);
+
   return {
     who,
+    login,
     settings: createRouterClient(settingsRouter, { context: { who } }),
   };
 }
+
+test("security history preserves the cursor across new events and rechecks access", async () => {
+  const { who, settings, login } = await workspace(true);
+  const member = await workspace(false);
+  const keys = Array.from({ length: 51 }, () => ({
+    tenantId: who.tenant,
+    userId: who.userId,
+    teamId: who.team,
+    hash: randomUUID(),
+    expires: new Date(Date.now() + 60_000),
+    scopes: ["threads:read"],
+    name: "Synthetic key",
+  }));
+
+  await scoped(who.tenant, (tx) => tx.insert(apiKeys).values(keys));
+
+  const { panel } = await settings.section("security");
+  expect.assert(panel.section === "security" && panel.data.next);
+  const { entries, next } = panel.data;
+  expect(entries).toHaveLength(50);
+  expect(entries[0].action).toBe("key.create");
+  expect(JSON.stringify(entries)).not.toContain(login.token);
+  expect(JSON.stringify(entries)).not.toContain("Synthetic key");
+  expect(JSON.stringify(entries)).not.toContain(who.userId);
+
+  await scoped(who.tenant, (tx) =>
+    tx.insert(apiKeys).values({ ...keys[0], hash: randomUUID() }),
+  );
+
+  const older = await settings.history(next);
+  expect(older.next).toBeNull();
+  expect(older.entries.map((entry) => entry.action)).toEqual([
+    "key.create",
+    "membership.add",
+  ]);
+
+  expect(
+    new Set([...entries, ...older.entries].map((event) => event.id)).size,
+  ).toBe(52);
+
+  await expect(member.settings.history(next)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+
+  await expect(settings.history("invalid")).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+});
 
 test("erasure advances the cache version only in the affected workspace", async () => {
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");

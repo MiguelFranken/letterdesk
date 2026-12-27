@@ -26,6 +26,14 @@ export const pages = [
     description: "Choose where you receive messages and send replies.",
   },
   {
+    group: "Workspace",
+    id: "security",
+    title: "Security history",
+    description:
+      "Review access, channel and deletion events. Expand a row to compare actor and target IDs across events.",
+    private: true,
+  },
+  {
     group: "Reply agent",
     id: "agent",
     title: "Instructions",

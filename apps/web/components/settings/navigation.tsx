@@ -11,6 +11,7 @@ import {
   Server,
   UserRound,
   Search,
+  ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -26,6 +27,7 @@ const icons = {
   drafting: Zap,
   teams: Users,
   channels: Plug,
+  security: ShieldCheck,
   agent: Bot,
   memory: BookOpen,
   connectors: Server,
