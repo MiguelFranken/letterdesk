@@ -1,5 +1,6 @@
 import { finish } from "@/lib/mcp/store";
 import { settingsReturn } from "@/lib/settings/return-cookie";
+import { asOwner } from "@/lib/workspace/audit";
 import { identity } from "@/lib/workspace/session";
 
 export async function GET(req: Request) {
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
       params.getAll("state").length === 1 &&
       params.getAll("code").length <= 1 &&
       params.getAll("iss").length <= 1 &&
-      (await finish(who, state, params.has("error")))
+      (await asOwner(who, () => finish(who, state, params.has("error"))))
     ) {
       status = "connected";
     }

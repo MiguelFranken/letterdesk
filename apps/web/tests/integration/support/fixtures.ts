@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import { db, scoped } from "@/lib/db";
-import { tenants, user, membership } from "@letterdesk/database/schema";
+import { bindSession } from "@/lib/workspace/audit";
+import {
+  tenants,
+  user,
+  membership,
+  session,
+} from "@letterdesk/database/schema";
 
 export async function createTenant() {
   const [tenant] = await db()
@@ -34,4 +40,20 @@ export async function addMember(
   );
 
   return { tenant, userId, owner, team };
+}
+
+export async function signedIn<
+  T extends { tenant: string; userId: string; owner: boolean },
+>(member: T) {
+  const token = randomUUID();
+  await db()
+    .insert(session)
+    .values({
+      id: randomUUID(),
+      userId: member.userId,
+      token,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+  return bindSession(member, token);
 }

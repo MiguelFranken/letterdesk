@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import { and, eq, gt, sql } from "drizzle-orm";
 
 import { apiOrigin, unconfiguredPreview } from "@/lib/api/origin";
+import type { Transaction } from "@/lib/db";
 import { db, scoped } from "@/lib/db";
 import { membershipFor, tokenHash } from "@/lib/workspace/session";
 import { agentScopes } from "@letterdesk/api-contract";
@@ -20,6 +21,14 @@ export type Actor = {
   actor: string;
   scopes: ReadonlyArray<string>;
 };
+
+const credentials = new WeakMap<Actor, string>();
+
+function authenticated(actor: Actor, hash: string) {
+  credentials.set(actor, hash);
+
+  return actor;
+}
 
 export function resource() {
   return new URL("/api/mcp", apiOrigin()).href;
@@ -77,13 +86,16 @@ export async function authenticate(
       return null;
     }
 
-    return {
-      ...member,
-      actor: "mcp:" + grant.userId + ":" + grant.clientId,
-      scopes: agentScopes.filter(
-        (s) => grant.scopes.includes(s) && consent.scopes.includes(s),
-      ),
-    };
+    return authenticated(
+      {
+        ...member,
+        actor: "mcp:" + grant.userId + ":" + grant.clientId,
+        scopes: agentScopes.filter(
+          (s) => grant.scopes.includes(s) && consent.scopes.includes(s),
+        ),
+      },
+      hash,
+    );
   }
 
   const [key] = await db().transaction(async (tx) => {
@@ -125,11 +137,24 @@ export async function authenticate(
     );
   }
 
-  return { ...member, actor: "key:" + key.id, scopes: key.scopes };
+  return authenticated(
+    { ...member, actor: "key:" + key.id, scopes: key.scopes },
+    hash,
+  );
 }
 
 export async function authorize(who: Actor, scope: Scope, operation: string) {
   if (!who.scopes.includes(scope)) {
+    const hash = credentials.get(who);
+    if (hash) {
+      const source = who.actor.startsWith("key:") ? "api" : "mcp";
+      await scoped(who.tenant, (tx) =>
+        tx.execute(
+          sql`select public.deny_scope(${hash}, gen_random_uuid(), ${source})`,
+        ),
+      );
+    }
+
     throw new ORPCError("FORBIDDEN");
   }
 
@@ -158,12 +183,18 @@ export async function authorize(who: Actor, scope: Scope, operation: string) {
   });
 }
 
-export async function disconnect(userId: string, clientId: string) {
-  await db().transaction(async (tx) => {
+export async function disconnect(
+  userId: string,
+  clientId: string,
+  tenant?: string,
+) {
+  async function revoke(tx: Transaction) {
     for (const t of [oauthAccessToken, oauthRefreshToken, oauthConsent]) {
       await tx
         .delete(t)
         .where(and(eq(t.userId, userId), eq(t.clientId, clientId)));
     }
-  });
+  }
+
+  return tenant ? scoped(tenant, revoke) : db().transaction(revoke);
 }

@@ -22,13 +22,14 @@ import { scoped } from "@/lib/db";
 import { conversationPage } from "@/lib/inbox/pages";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import {
+  teams,
   decisionJobs,
   messages,
   notes,
   settlements,
 } from "@letterdesk/database/schema";
 
-import { createTenant } from "../support/fixtures";
+import { addMember, signedIn, createTenant } from "../support/fixtures";
 
 const { session, start } = vi.hoisted(() => ({
   session:
@@ -48,6 +49,17 @@ vi.mock("next/cache", () => ({
 }));
 
 vi.mock("workflow/api", () => ({ start }));
+
+async function channelMember(tenant: string, owner: boolean) {
+  await scoped(tenant, (tx) =>
+    tx
+      .insert(teams)
+      .values({ tenantId: tenant, id: tenant, name: "Team" })
+      .onConflictDoNothing(),
+  );
+
+  return signedIn(await addMember(tenant, tenant, randomUUID(), owner));
+}
 
 async function mailbox() {
   vi.stubEnv("BETTER_AUTH_URL", "https://example.org");
@@ -189,12 +201,12 @@ test("channel names are owner-managed and independent of delivery versions", asy
   const { tenant } = await mailbox();
   const other = await mailbox();
   const { version } = await active(tenant);
-  session.mockReturnValue({ tenant, owner: false });
+  session.mockReturnValue(await channelMember(tenant, false));
   await expect(renameChannel("resend", null, "Support")).rejects.toThrow(
-    "permissions",
+    "Forbidden",
   );
 
-  session.mockReturnValue({ tenant, owner: true });
+  session.mockReturnValue(await channelMember(tenant, true));
   await expect(renameChannel("resend", null, " Support ")).resolves.toBe(
     "Support",
   );
@@ -213,12 +225,12 @@ test("Resend signatures are owner-managed and scoped to the mailbox", async () =
   const other = await mailbox();
   const { version } = await active(tenant);
   const signature = "Regards,\nSupport";
-  session.mockReturnValue({ tenant, owner: false });
+  session.mockReturnValue(await channelMember(tenant, false));
   await expect(saveResendSignature(null, signature)).rejects.toThrow(
-    "permissions",
+    "Forbidden",
   );
 
-  session.mockReturnValue({ tenant, owner: true });
+  session.mockReturnValue(await channelMember(tenant, true));
   await saveResendSignature(null, signature);
   expect((await active(tenant, version)).signature).toBe(signature);
 
@@ -232,7 +244,7 @@ test("Resend signatures are owner-managed and scoped to the mailbox", async () =
 
 test("public history includes the queued signature while inbox bubbles omit it", async () => {
   const { tenant, post, rows } = await mailbox();
-  session.mockReturnValue({ tenant, owner: true, team: tenant });
+  session.mockReturnValue(await channelMember(tenant, true));
   await post();
   const [{ thread }] = await rows();
   const id = randomUUID();
@@ -255,12 +267,12 @@ test("public history includes the queued signature while inbox bubbles omit it",
 
 test("only owners can reconfigure mail and manual sync queues unseen recipients oldest first", async () => {
   const { tenant, post, form } = await mailbox();
-  session.mockReturnValue({ tenant, owner: false });
+  session.mockReturnValue(await channelMember(tenant, false));
   await expect(configure(form)).rejects.toThrow("Forbidden");
   await expect(sync()).rejects.toThrow("Manual import disabled");
   const existing = randomUUID();
   expect(await post({ id: existing })).toBe(204);
-  session.mockReturnValue({ tenant, owner: true });
+  session.mockReturnValue(await channelMember(tenant, true));
   form.set("version", (await active(tenant)).version);
   form.set("mode", "manual");
   const written = await configure(form);

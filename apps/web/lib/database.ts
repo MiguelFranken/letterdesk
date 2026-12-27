@@ -1,9 +1,11 @@
 import { attachDatabasePool } from "@vercel/functions";
-import { sql } from "drizzle-orm";
+import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { PoolClient } from "pg";
 import { z } from "zod";
+
+import { auditSession } from "./audit-context";
 
 type OnConnect = Parameters<Pool["connect"]>[0];
 
@@ -107,14 +109,45 @@ export function transaction<T>(
 ) {
   const id = z.uuid().parse(tenant);
 
-  return db().transaction(
-    async (tx) => {
-      await tx.execute(sql`select set_config('app.tenant_id',${id},true)`);
+  return db()
+    .transaction(
+      async (tx) => {
+        // Take the lock before the fence query so READ COMMITTED observes
+        // any erasure committed while we waited. Purges take it exclusively.
+        await tx.execute(sql`
+        select set_config('app.tenant_id', ${id}, true),
+               set_config('app.audit_session', ${auditSession.getStore() ?? ""}, true),
+               pg_advisory_xact_lock_shared(hashtextextended(${id}::uuid::text, 374))
+      `);
 
-      return run(tx);
-    },
-    mode === "snapshot"
-      ? { isolationLevel: "repeatable read", accessMode: "read only" }
-      : undefined,
-  );
+        const { rows } = await tx.execute<{ fenced: boolean }>(
+          sql`select public.erasure_fenced(${id}::uuid) as fenced`,
+        );
+
+        if (rows[0].fenced) {
+          throw Error("Workspace unavailable");
+        }
+
+        return run(tx);
+      },
+      mode === "snapshot"
+        ? { isolationLevel: "repeatable read", accessMode: "read only" }
+        : undefined,
+    )
+    .catch((error: unknown) => {
+      // Drizzle includes all bound parameters in its exception message.
+      if (error instanceof DrizzleQueryError) {
+        const code =
+          error.cause && "code" in error.cause ? error.cause.code : undefined;
+
+        const cause =
+          typeof code === "string" && /^[A-Z0-9]{5}$/.test(code)
+            ? { code }
+            : undefined;
+
+        throw Error("Workspace query failed", { cause });
+      }
+
+      throw error;
+    });
 }
