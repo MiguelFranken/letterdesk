@@ -151,6 +151,29 @@ export async function saveResendSignature(
   });
 }
 
+export async function deleteResendChannel(version: string) {
+  const who = await requireIdentity();
+
+  return asOwner(who, async () => {
+    const [deleted] = await scoped(who.tenant, (tx) =>
+      tx
+        .delete(channels)
+        .where(
+          and(
+            eq(channels.tenantId, who.tenant),
+            eq(channels.kind, "resend"),
+            eq(channels.version, version),
+          ),
+        )
+        .returning({ version: channels.version }),
+    );
+
+    revalidatePath("/inbox");
+
+    return Boolean(deleted);
+  });
+}
+
 export async function configure(form: FormData) {
   const who = await requireIdentity();
 

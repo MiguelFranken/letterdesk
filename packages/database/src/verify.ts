@@ -111,6 +111,7 @@ export async function verifyGrants(client: Client) {
              from pg_proc p where pronamespace = 'public'::regnamespace
                and proname in ('security_history','deny_erasure','deny_access','deny_scope',
                  'audit_member','audit_mutation','audit_erasure','append_security_event'))
+        and has_table_privilege(oid, 'channels', 'DELETE')
         and has_schema_privilege(oid, 'public', 'USAGE')
         and has_schema_privilege(oid, 'drizzle', 'USAGE')
         and has_column_privilege(oid, 'drizzle.__drizzle_migrations', 'hash', 'SELECT')

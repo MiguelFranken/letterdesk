@@ -8,6 +8,7 @@ import type { Panel, SettingsClient } from "@/lib/api/settings";
 import { catalog } from "@/lib/channels/catalog";
 import { pages } from "@/lib/settings/pages";
 import type { Destination } from "@/lib/settings/pages";
+import { Badge } from "@letterdesk/ui/components/badge";
 
 import { panels } from "./panels";
 
@@ -104,7 +105,16 @@ function Section(props: Props) {
             <ChevronLeft size={16} /> Channels
           </button>
         )}
-        <h1 className="text-page">{detail?.name ?? page?.title}</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-page">{detail?.name ?? page?.title}</h1>
+          {detail?.available && panel.section === "channels" && (
+            <Badge
+              variant={panel.data.enabled[detail.id] ? "success" : "secondary"}
+            >
+              {panel.data.enabled[detail.id] ? "Active" : "Inactive"}
+            </Badge>
+          )}
+        </div>
         <p className="mt-2 mb-6 text-ui text-muted-foreground">
           {detail?.description ?? page?.description}
         </p>

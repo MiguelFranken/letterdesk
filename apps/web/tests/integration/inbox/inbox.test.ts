@@ -10,6 +10,7 @@ import {
 } from "@/actions/inbox";
 import {
   configure,
+  deleteResendChannel,
   renameChannel,
   saveResendSignature,
   sync,
@@ -17,7 +18,7 @@ import {
 import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
 import { history } from "@/lib/api/reads";
-import { active, saveChannel } from "@/lib/channels/resend";
+import { active, readChannel, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
 import { conversationPage } from "@/lib/inbox/pages";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
@@ -218,6 +219,33 @@ test("channel names are owner-managed and independent of delivery versions", asy
   );
 
   await expect(renameChannel("resend", "Support", "  ")).resolves.toBeNull();
+});
+
+test("only owners can delete their current Resend configuration and history survives", async () => {
+  const { tenant, post, rows, form } = await mailbox();
+  const other = await mailbox();
+  const { version } = await active(tenant);
+  await post();
+
+  session.mockReturnValue(await channelMember(tenant, false));
+  await expect(deleteResendChannel(version)).rejects.toThrow("Forbidden");
+
+  session.mockReturnValue(await channelMember(tenant, true));
+  expect(await deleteResendChannel((await active(other.tenant)).version)).toBe(
+    false,
+  );
+
+  expect(await deleteResendChannel(version)).toBe(true);
+  expect(await readChannel(tenant)).toBeNull();
+  expect(await rows()).toHaveLength(1);
+  expect(await active(other.tenant)).toBeDefined();
+
+  form.set("version", version);
+  expect(await configure(form)).toBe(false);
+  form.delete("version");
+  expect(await configure(form)).toBeTruthy();
+  expect(await deleteResendChannel(version)).toBe(false);
+  expect(await active(tenant)).toBeDefined();
 });
 
 test("Resend signatures are owner-managed and scoped to the mailbox", async () => {

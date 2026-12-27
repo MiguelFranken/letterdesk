@@ -13,7 +13,8 @@ import { Input } from "@letterdesk/ui/components/input";
 import { Select } from "@letterdesk/ui/components/select";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
-import { SettingsPanel } from "../shared";
+import { ChannelName } from "./channel-name";
+import { DeleteChannel } from "./delete-channel";
 import { ResendSignature } from "./resend-signature";
 
 type ResendDraft = Pick<Channel, "enabled" | "address" | "mode"> & {
@@ -24,11 +25,13 @@ type ResendDraft = Pick<Channel, "enabled" | "address" | "mode"> & {
 const writes = pendingWrites<ResendDraft>();
 
 export function ResendSettings({
+  name,
   channel,
   signature,
   base,
   tenant,
 }: {
+  name: string | null;
   channel: Channel | null;
   signature: string | null;
   base: string;
@@ -50,7 +53,7 @@ export function ResendSettings({
     async (next, previous) => {
       const form = new FormData();
       form.set("version", previous.version ?? "");
-      form.set("enabled", next.enabled ? "on" : "");
+      form.set("enabled", "on");
       form.set("address", next.address.trim());
       form.set("mode", next.mode);
       form.set("apiKey", next.apiKey);
@@ -85,17 +88,25 @@ export function ResendSettings({
   const { mode } = draft;
   const stored = Boolean(saved.version && saved.value.mode === mode);
 
-  function change(patch: Partial<ResendDraft>, delay = 0) {
-    const next = { ...draft, ...patch };
+  const connected = saved.value.enabled;
+  const connecting = !connected && value.enabled;
+
+  function complete(next: ResendDraft) {
     const needsSecret =
       next.mode !== "manual" &&
       (!saved.version || next.mode !== saved.value.mode);
 
-    if (
-      !next.address.trim() ||
-      (!saved.version && !next.apiKey) ||
-      (needsSecret && !next.secret)
-    ) {
+    return Boolean(
+      next.address.trim() &&
+      (saved.version || next.apiKey) &&
+      (!needsSecret || next.secret),
+    );
+  }
+
+  function change(patch: Partial<ResendDraft>, delay = 0) {
+    const next = { ...draft, ...patch };
+
+    if (!connected || !complete(next)) {
       setPartial({ draft: next, reset });
 
       return;
@@ -112,21 +123,30 @@ export function ResendSettings({
     "?workspace=" +
     tenant;
 
+  function connect() {
+    setPartial(undefined);
+    update({ ...draft, enabled: true });
+  }
+
+  const instructions = {
+    bridge:
+      "Use a sending key. Set the same signing secret in your forwarding service.",
+    webhook:
+      "Use a full-access key. Subscribe to email.received in Resend using the URL below.",
+    manual: "Use a full-access key. Sync mail checks the latest 20 messages.",
+  };
+
   return (
-    <SettingsPanel>
-      <div className="grid gap-5 p-5">
-        <label className="flex items-center gap-2 font-medium">
-          <input
-            className="size-4"
-            type="checkbox"
-            name="enabled"
-            checked={draft.enabled}
-            onChange={(event) => change({ enabled: event.target.checked })}
-          />
-          Enable Resend
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-2">
+    <fieldset
+      disabled={connecting}
+      className="@container grid min-w-0 gap-6 text-ui"
+    >
+      <div className="grid gap-4">
+        <div className="grid gap-4 @lg:grid-cols-2">
+          {connected && (
+            <ChannelName kind="resend" name={name} fallback="Resend" />
+          )}
+          <label className="grid min-w-0 gap-1.5">
             Mailbox address
             <Input
               type="email"
@@ -139,54 +159,62 @@ export function ResendSettings({
               required
             />
           </label>
-          <label className="grid gap-2">
-            API key
-            <Input
-              name="apiKey"
-              type="password"
-              autoComplete="new-password"
-              value={draft.apiKey}
-              onChange={(event) =>
-                change({ apiKey: event.target.value }, typingDelay)
-              }
-              placeholder={
-                saved.version ? "Saved · leave blank to keep" : "re_…"
-              }
-              required={!saved.version}
-            />
-          </label>
+          {!connected && (
+            <p className="self-end pb-2 text-ui text-muted-foreground">
+              Use an address on a verified Resend domain.
+            </p>
+          )}
         </div>
-        <div className="grid gap-2">
-          Receive messages
-          <Select
-            id="resend-mode"
-            aria-label="Receive messages"
-            name="mode"
-            className="h-10 w-full sm:h-9"
-            value={mode}
-            items={[
-              { value: "webhook", label: "Resend webhook" },
-              { value: "bridge", label: "Signed forwarding bridge" },
-              { value: "manual", label: "Manual import" },
-            ]}
-            onValueChange={(mode) => change({ mode, secret: "" })}
-          />
+        {connected && <ResendSignature signature={signature} />}
+      </div>
+      <section className="grid min-w-0 gap-4 border-t pt-5">
+        <h2 className="text-subtitle">Connection</h2>
+        <div className="grid gap-1.5">
+          <div className="grid gap-4 @lg:grid-cols-2">
+            <div className="grid min-w-0 gap-1.5">
+              Receive messages
+              <Select
+                id="resend-mode"
+                aria-label="Receive messages"
+                name="mode"
+                className="h-10 w-full md:h-9"
+                value={mode}
+                items={[
+                  { value: "webhook", label: "Resend webhook" },
+                  { value: "bridge", label: "Signed forwarding bridge" },
+                  { value: "manual", label: "Manual import" },
+                ]}
+                onValueChange={(mode) => change({ mode, secret: "" })}
+              />
+            </div>
+            <label className="grid min-w-0 gap-1.5">
+              API key
+              <Input
+                name="apiKey"
+                type="password"
+                autoComplete="new-password"
+                value={draft.apiKey}
+                onChange={(event) =>
+                  change({ apiKey: event.target.value }, typingDelay)
+                }
+                placeholder={
+                  saved.version ? "Saved · leave blank to keep" : "re_…"
+                }
+                required={!saved.version}
+              />
+            </label>
+          </div>
+          <p className="text-meta text-muted-foreground">
+            {instructions[mode]}
+          </p>
         </div>
-        <p className="text-muted-foreground">
-          {mode === "bridge"
-            ? "Use a sending key for replies. Configure the forwarding service with the same signing secret."
-            : mode === "webhook"
-              ? "Subscribe to email.received in Resend. Use a full-access key to retrieve incoming mail and send replies."
-              : "Use a full-access key. Sync mail checks the latest 20 received messages."}{" "}
-          Send from a verified domain.
-        </p>
         {mode !== "manual" && (
           <>
-            <div className="grid gap-2">
+            <div className="grid min-w-0 gap-1.5">
               Receiving URL
               <CopyValue value={endpoint} label="Copy URL" />
             </div>
-            <label className="grid gap-2">
+            <label className="grid min-w-0 gap-1.5">
               Signing secret
               <Input
                 key={mode}
@@ -209,14 +237,23 @@ export function ResendSettings({
             </label>
           </>
         )}
-        {channel && <ResendSignature signature={signature} />}
-        {incomplete && (
-          <p className="text-meta text-warning">
+        {connected && incomplete && (
+          <p role="status" className="text-meta text-warning">
             Complete the required fields to apply these changes.
           </p>
         )}
-      </div>
-    </SettingsPanel>
+        {!connected && (
+          <Button
+            className="justify-self-start"
+            disabled={connecting || !complete(draft)}
+            onClick={connect}
+          >
+            {connecting ? "Connecting…" : "Connect Resend"}
+          </Button>
+        )}
+      </section>
+      {channel && <DeleteChannel channel={channel} />}
+    </fieldset>
   );
 }
 

@@ -1,6 +1,6 @@
 {
-  "id": "eabbe6be-a490-4406-97f4-8100a8b71ee8",
-  "prevId": "5fe409bf-546f-47f1-b39a-205bcc91db03",
+  "id": "5fe409bf-546f-47f1-b39a-205bcc91db03",
+  "prevId": "2aa69fbf-a8dd-453c-b53e-081ad718130f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1673,84 +1673,6 @@
           ],
           "using": "tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid",
           "withCheck": "tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.learning_contexts": {
-      "name": "learning_contexts",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "context": {
-          "name": "context",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "learning_contexts_tenant_id_tenants_id_fk": {
-          "name": "learning_contexts_tenant_id_tenants_id_fk",
-          "tableFrom": "learning_contexts",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "learning_contexts_message_id_workspace_messages_id_fk": {
-          "name": "learning_contexts_message_id_workspace_messages_id_fk",
-          "tableFrom": "learning_contexts",
-          "tableTo": "workspace_messages",
-          "columnsFrom": [
-            "message_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_boundary": {
-          "name": "tenant_boundary",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid"
-        },
-        "same_workspace_message": {
-          "name": "same_workspace_message",
-          "as": "RESTRICTIVE",
-          "for": "INSERT",
-          "to": [
-            "public"
-          ],
-          "withCheck": "exists (select from workspace_messages where id = message_id and tenant_id = learning_contexts.tenant_id)"
         }
       },
       "checkConstraints": {},

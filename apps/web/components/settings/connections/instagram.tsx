@@ -9,8 +9,6 @@ import {
 import { useRefreshSettings } from "@/hooks/use-settings";
 import { Button } from "@letterdesk/ui/components/button";
 
-import { SettingsPanel } from "../shared";
-
 const feedback = new Map([
   [
     "connected",
@@ -116,50 +114,54 @@ export function InstagramSettings({
   }
 
   return (
-    <SettingsPanel>
-      <div className="grid gap-4 p-5">
-        <h2 className="font-medium">
-          {connected
-            ? "@" + channel.username
-            : "Connect a professional account"}
-        </h2>
-        <p className="text-muted-foreground">
-          Everyone in {workspace} with inbox access can read new direct
-          messages. Workspace automations apply. You can reply within 24 hours
-          of the latest incoming message. If Meta asks you to select a Facebook
-          Page, choose only the Page linked to this Instagram account.{" "}
-          <Link
-            className="underline underline-offset-4"
-            href="/privacy-policy#instagram"
-            target="_blank"
-          >
-            How we use Instagram data
-          </Link>
+    <section className="grid gap-4 border-t pt-5">
+      <h2 className="text-subtitle">
+        {connected ? "@" + channel.username : "Connect a professional account"}
+      </h2>
+      <p className="text-muted-foreground">
+        Everyone in {workspace} with inbox access can read new direct messages.
+        Workspace automations apply. You can reply within 24 hours of the latest
+        incoming message.{" "}
+        <Link
+          className="underline underline-offset-4"
+          href="/privacy-policy#instagram"
+          target="_blank"
+        >
+          How we use Instagram data
+        </Link>
+      </p>
+      {!connected && ready && (
+        <p>
+          If Meta asks for a Facebook Page, choose only the Page linked to this
+          account.
         </p>
-        {!ready && <p>Instagram login is not configured on this deployment.</p>}
-        {notice && <p role="status">{notice}</p>}
-        <div className="flex flex-wrap gap-2">
-          <form action={loginInstagram}>
-            <Button type="submit" disabled={!ready}>
-              {connected ? "Reconnect Instagram" : "Connect Instagram"}
+      )}
+      {!ready && <p>Instagram login is not configured on this deployment.</p>}
+      {notice && <p role="status">{notice}</p>}
+      <div className="flex flex-wrap gap-2">
+        <form action={loginInstagram}>
+          <Button type="submit" disabled={!ready}>
+            {connected ? "Reconnect Instagram" : "Connect Instagram"}
+          </Button>
+        </form>
+        {connected && (
+          <form action={() => update(refreshInstagram)}>
+            <Button type="submit" variant="outline">
+              Refresh subscription
             </Button>
           </form>
-          {connected && (
-            <form action={() => update(refreshInstagram)}>
-              <Button type="submit" variant="outline">
-                Refresh subscription
-              </Button>
-            </form>
-          )}
-          {connected && (
-            <form action={() => update(disconnectInstagram)}>
-              <Button type="submit" variant="outline">
-                Disconnect
-              </Button>
-            </form>
-          )}
-        </div>
+        )}
+        {connected && (
+          <form
+            className="sm:ml-auto"
+            action={() => update(disconnectInstagram)}
+          >
+            <Button type="submit" variant="destructive">
+              Disconnect
+            </Button>
+          </form>
+        )}
       </div>
-    </SettingsPanel>
+    </section>
   );
 }

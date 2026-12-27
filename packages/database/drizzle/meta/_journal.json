@@ -180,22 +180,29 @@
     {
       "idx": 25,
       "version": "7",
-      "when": 1798380124910,
-      "tag": "0025_security_audit",
+      "when": 1798380513352,
+      "tag": "0025_channel_delete",
       "breakpoints": true
     },
     {
       "idx": 26,
       "version": "7",
-      "when": 1798380156995,
-      "tag": "0026_scoped_erasure",
+      "when": 1798381098576,
+      "tag": "0026_security_audit",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
-      "when": 1798380517447,
-      "tag": "0027_learning_contexts",
+      "when": 1798381098577,
+      "tag": "0027_scoped_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798381098578,
+      "tag": "0028_learning_contexts",
       "breakpoints": true
     }
   ]

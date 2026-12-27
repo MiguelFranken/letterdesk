@@ -108,7 +108,7 @@ Migration 0011 renames tables and columns in place. Schedule the migration and a
 
 ## Channels
 
-In Settings, the owner sets a verified Resend sender and receiving mailbox, an API key and a receiving mode. Saving checks the format. A configured channel still requires the correct provider permissions and domain setup. Disabling it stops new intake and sending. Reconfiguration invalidates queued work using the old version.
+In Settings, the owner sets a verified Resend sender and receiving mailbox, an API key and a receiving mode. Saving checks the format. A configured channel still requires the correct provider permissions and domain setup. Delete channel removes the mailbox configuration, credentials and signature from Letterdesk. Existing conversations remain available. Remove the webhook or forwarding rule at the provider separately. Reconfiguration invalidates queued work using the old version.
 
 - **Signed forwarding bridge** uses a sending-only key and a unique random signing secret shared with your existing processor.
 - **Resend webhook** requires a full-access key and the webhook signing secret. Subscribe to email.received at the receiving URL displayed in Settings.

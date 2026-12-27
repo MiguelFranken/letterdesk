@@ -24,7 +24,7 @@ export function ResendSignature({ signature }: { signature: string | null }) {
   );
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       Email signature
       <TextEditor
         key={reset}
@@ -33,8 +33,7 @@ export function ResendSignature({ signature }: { signature: string | null }) {
         onChange={(text) => update(text, typingDelay)}
       />
       <p className="text-meta text-muted-foreground">
-        Automatically added to every email reply. Leave blank to send without a
-        signature.
+        Added to outgoing replies. Leave blank to omit.
       </p>
     </div>
   );
