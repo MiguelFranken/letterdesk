@@ -76,6 +76,23 @@ export async function verifyGrants(client: Client) {
         and not has_table_privilege(oid, 'public.security_expiry_runs',
           'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
         and not has_function_privilege(oid, 'public.expire_security_history()', 'EXECUTE')
+        and (select bool_and(relrowsecurity and relforcerowsecurity and relowner <> r.oid
+               and not has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+               and not has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))
+             from pg_class c where c.oid in (
+               'public.erasure_requests'::regclass, 'public.erased_deliveries'::regclass))
+        and (select count(*) = 9 and bool_and(
+               has_function_privilege(r.oid,p.oid,'EXECUTE') =
+                 (proname in ('erasure_fenced','memory_review_pending',
+                   'request_workspace_erasure','advance_workspace_erasure'))
+               and proowner = 'letterdesk_eraser'::regrole
+               and proconfig @> array['search_path=pg_catalog']
+             )
+             from pg_proc p where pronamespace = 'public'::regnamespace
+               and proname in ('erasure_fenced','memory_review_pending',
+                 'request_workspace_erasure','advance_workspace_erasure',
+                 'remove_workspace','remove_correspondence','preview_conversation_erasure',
+                 'erase_conversation','review_conversation_erasure'))
         and has_table_privilege(oid, 'public.learning_contexts', 'SELECT')
         and has_table_privilege(oid, 'public.learning_contexts', 'INSERT')
         and has_table_privilege(oid, 'public.learning_contexts', 'DELETE')

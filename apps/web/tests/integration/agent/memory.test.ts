@@ -104,6 +104,13 @@ test("compare human changes, skip unchanged replies, contact details and repeate
   expect(mocks.put).not.toHaveBeenCalled();
   mocks.put.mockResolvedValue({ etag: "one" });
   await learn(tenant, team, id, "Hi", "Dear");
+  expect(mocks.generate.mock.calls[1][0]).toMatchObject({
+    providerOptions: {
+      gateway: { transcripts: false },
+      openai: { store: false },
+    },
+  });
+
   expect(JSON.parse(mocks.generate.mock.calls[1][0].prompt)).toMatchObject({
     sent: "Hi",
     draft: "Dear",

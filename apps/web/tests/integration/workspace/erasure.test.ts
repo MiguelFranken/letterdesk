@@ -138,7 +138,7 @@ async function fixture() {
   };
 }
 
-async function operator() {
+async function administrator() {
   const client = new Client({
     connectionString: inject("postgres").DATABASE_URL,
   });
@@ -151,9 +151,26 @@ async function operator() {
 test("support must preview one exact thread and review all memory before closing", async () => {
   const { tenant, team, direct, profile } = await fixture();
   const second = await fixture();
-  const client = await operator();
+  const client = await administrator();
   const { thread } = direct;
   try {
+    await client.query(`
+      create role test_erasure_operator nologin noinherit;
+      grant usage on schema public to test_erasure_operator;
+      grant execute on function public.preview_conversation_erasure,
+        public.erase_conversation, public.review_conversation_erasure
+        to test_erasure_operator;
+      set role test_erasure_operator
+    `);
+
+    await expect(
+      client.query("select * from public.erasure_requests"),
+    ).rejects.toMatchObject({ code: "42501" });
+
+    await expect(
+      client.query("select public.remove_workspace($1)", [tenant]),
+    ).rejects.toMatchObject({ code: "42501" });
+
     await expect(
       db().$client.query("select public.erase_conversation($1,$2,'x')", [
         tenant,
@@ -255,7 +272,7 @@ test("support must preview one exact thread and review all memory before closing
 test("workspace fence survives queue and Blob failure, retries skip subscriptions and preserve the ledger", async () => {
   const { tenant, team, owner } = await fixture();
   const second = await fixture();
-  const client = await operator();
+  const client = await administrator();
   vi.stubEnv("META_APP_ID", "1234");
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock");
   const remote = vi
