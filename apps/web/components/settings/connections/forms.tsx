@@ -14,6 +14,7 @@ import { Select } from "@letterdesk/ui/components/select";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 
 import { SettingsPanel } from "../shared";
+import { ResendSignature } from "./resend-signature";
 
 type ResendDraft = Pick<Channel, "enabled" | "address" | "mode"> & {
   apiKey: string;
@@ -24,10 +25,12 @@ const writes = pendingWrites<ResendDraft>();
 
 export function ResendSettings({
   channel,
+  signature,
   base,
   tenant,
 }: {
   channel: Channel | null;
+  signature: string | null;
   base: string;
   tenant: string;
 }) {
@@ -206,6 +209,7 @@ export function ResendSettings({
             </label>
           </>
         )}
+        {channel && <ResendSignature signature={signature} />}
         {incomplete && (
           <p className="text-meta text-warning">
             Complete the required fields to apply these changes.

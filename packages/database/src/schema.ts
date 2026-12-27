@@ -135,6 +135,7 @@ export const channels = pgTable(
     tenantId: tenantId(),
     kind: text().notNull(),
     displayName: text("display_name"),
+    signature: text("signature"),
     enabled: boolean().default(false).notNull(),
     config: text().notNull(),
     version: uuid().defaultRandom().notNull(),
@@ -156,6 +157,8 @@ export const messages = pgTable(
     recipient: text().notNull(),
     subject: text().notNull(),
     body: text().notNull(),
+    // Snapshot when queued so retries and public history match the delivered email.
+    signature: text(),
     status: text({ enum: ["received", "pending", "sent", "failed"] }).notNull(),
     created_at: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },

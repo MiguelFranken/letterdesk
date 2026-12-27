@@ -8,6 +8,17 @@ import { IconButton } from "@letterdesk/ui/components/icon-button";
 import { Timestamp } from "@letterdesk/ui/components/timestamp";
 import { CopyValue } from "@letterdesk/ui/patterns/clipboard/copy-value";
 import { Bubble } from "@letterdesk/ui/patterns/conversation/bubble";
+import { TextEditor } from "@letterdesk/ui/patterns/editor/text-editor";
+
+test("text editor exposes a multiline textbox without formatting controls", () => {
+  const html = renderToStaticMarkup(
+    <TextEditor label="Signature" initialValue="" onChange={() => {}} />,
+  );
+
+  expect(html).toContain('aria-label="Signature"');
+  expect(html).toContain('aria-multiline="true"');
+  expect(html).not.toContain("<button");
+});
 
 test("icon actions are labelled non-submit buttons", () => {
   const html = renderToStaticMarkup(<IconButton icon={Mail} label="Open" />);

@@ -87,6 +87,7 @@ async function insertReply(
       recipient: m.sender,
       subject: direct ? m.subject : subjectLine(m.subject),
       body: input.text,
+      signature: direct ? null : channel.signature?.trim() || null,
       status: "pending",
     })
     .onConflictDoNothing()

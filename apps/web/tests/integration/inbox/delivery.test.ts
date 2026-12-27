@@ -51,7 +51,7 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
         status: "received",
         internetId: "<parent@example.org>",
       },
-      { ...base, id, status: "pending" },
+      { ...base, id, status: "pending", signature: "Regards,\n<Support>" },
       { ...base, id: stale, status: "pending" },
     ]);
   });
@@ -66,8 +66,9 @@ test("delivery uses the selected workspace and rejects stale jobs", async () => 
       const body = await request.json();
       assert.strictEqual(body.from, sender);
       assert.strictEqual([body.to].flat()[0], recipient);
-      assert.strictEqual(body.text, "Reply text");
+      assert.strictEqual(body.text, "Reply text\n\nRegards,\n<Support>");
       assert.match(body.html, /Reply text/);
+      assert.match(body.html, /Regards,\s*&lt;Support&gt;/);
       assert.strictEqual(body.headers["In-Reply-To"], "<parent@example.org>");
       calls++;
 

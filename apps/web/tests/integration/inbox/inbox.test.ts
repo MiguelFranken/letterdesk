@@ -8,11 +8,18 @@ import {
   reply,
   cancelAutoSettlement,
 } from "@/actions/inbox";
-import { configure, renameChannel, sync } from "@/actions/settings/channels";
+import {
+  configure,
+  renameChannel,
+  saveResendSignature,
+  sync,
+} from "@/actions/settings/channels";
 import { GET } from "@/app/api/inbox/revision/route";
 import { POST } from "@/app/api/webhooks/bridge/route";
+import { history } from "@/lib/api/reads";
 import { active, saveChannel } from "@/lib/channels/resend";
 import { scoped } from "@/lib/db";
+import { conversationPage } from "@/lib/inbox/pages";
 import { inboxSnapshot } from "@/lib/inbox/snapshot";
 import {
   decisionJobs,
@@ -199,6 +206,51 @@ test("channel names are owner-managed and independent of delivery versions", asy
   );
 
   await expect(renameChannel("resend", "Support", "  ")).resolves.toBeNull();
+});
+
+test("Resend signatures are owner-managed and scoped to the mailbox", async () => {
+  const { tenant } = await mailbox();
+  const other = await mailbox();
+  const { version } = await active(tenant);
+  const signature = "Regards,\nSupport";
+  session.mockReturnValue({ tenant, owner: false });
+  await expect(saveResendSignature(null, signature)).rejects.toThrow(
+    "permissions",
+  );
+
+  session.mockReturnValue({ tenant, owner: true });
+  await saveResendSignature(null, signature);
+  expect((await active(tenant, version)).signature).toBe(signature);
+
+  expect((await active(other.tenant)).signature).toBeNull();
+  await expect(saveResendSignature(null, "stale")).rejects.toThrow(
+    "Channel changed",
+  );
+
+  await expect(saveResendSignature(signature, "  ")).resolves.toBeNull();
+});
+
+test("public history includes the queued signature while inbox bubbles omit it", async () => {
+  const { tenant, post, rows } = await mailbox();
+  session.mockReturnValue({ tenant, owner: true, team: tenant });
+  await post();
+  const [{ thread }] = await rows();
+  const id = randomUUID();
+  const signature = "Regards,\nSupport";
+  await saveResendSignature(null, signature);
+  await reply(thread, "Hello", id);
+  await saveResendSignature(signature, "New signature");
+
+  const api = await history(tenant, { threadId: thread });
+  const conversation = await conversationPage(tenant, { thread });
+  const inbox = await inboxSnapshot({ tenant, team: tenant });
+  expect(api.items.find((m) => m.id === id)?.body).toBe(
+    "Hello\n\n" + signature,
+  );
+
+  expect(conversation.messages.find((m) => m.id === id)?.body).toBe("Hello");
+  expect(inbox.messages.find((m) => m.id === id)?.body).toBe("Hello");
+  expect(inbox).not.toHaveProperty("signature");
 });
 
 test("only owners can reconfigure mail and manual sync queues unseen recipients oldest first", async () => {

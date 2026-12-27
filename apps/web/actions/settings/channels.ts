@@ -114,6 +114,42 @@ export async function renameChannel(
   return updated.name;
 }
 
+export async function saveResendSignature(
+  previous: string | null,
+  input: string,
+) {
+  const who = await requireIdentity();
+  if (!who.owner || typeof input !== "string" || input.length > 2000) {
+    throw Error("Invalid signature or permissions");
+  }
+
+  // Keep the delivery version stable when editing the mailbox signature.
+  const signature = input.trim() ? input : null;
+  const [updated] = await scoped(who.tenant, (tx) =>
+    tx
+      .update(channels)
+      .set({ signature })
+      .where(
+        and(
+          eq(channels.tenantId, who.tenant),
+          eq(channels.kind, "resend"),
+          previous === null
+            ? isNull(channels.signature)
+            : eq(channels.signature, previous),
+        ),
+      )
+      .returning({ signature: channels.signature }),
+  );
+
+  if (!updated) {
+    throw Error("Channel changed");
+  }
+
+  revalidatePath("/inbox");
+
+  return updated.signature;
+}
+
 export async function configure(form: FormData) {
   const who = await requireIdentity();
   if (!who.owner) {
